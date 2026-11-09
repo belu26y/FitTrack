@@ -139,7 +139,7 @@ Se completó la validación extremo a extremo contra PostgreSQL 18.6 y un servid
 
 ### Limitaciones vigentes
 
-- La revocación en base de datos no invalida criptográficamente access JWT ya emitidos; pueden conservar validez hasta su expiración de 15 minutos. Se abordará en la fase de SecurityFilterChain/filtro JWT.
+- La revocación en base de datos no invalida criptográficamente access JWT ya emitidos; pueden conservar validez hasta su expiración de 15 minutos. Esta limitación se mantiene tras la Fase 4I, sin blacklist ni revocación inmediata.
 - SMTP se validó con captura local; falta comprobar entrega mediante un proveedor SMTP real.
 - Cooldown por cuenta no reemplaza rate limiting global o por IP.
 
@@ -189,7 +189,58 @@ No se incluyen tokens ni hashes reales.
 - Los access JWT emitidos son stateless y siguen siendo válidos hasta su expiración de 15 minutos tras logout; no existe blacklist ni revocación inmediata.
 - No se probaron manualmente dos solicitudes exactamente paralelas sobre el mismo refresh contra PostgreSQL.
   Hay bloqueo pesimista y pruebas automatizadas relacionadas, pero el E2E manual fue secuencial.
-- Todavía no existe `SecurityFilterChain` ni filtro Bearer/JWT para proteger recursos generales; corresponde a una fase posterior.
-- Logout global conserva soporte interno, sin endpoint público hasta disponer de autenticación Bearer confiable.
+- Al cierre de la Fase 4H todavía no existían `SecurityFilterChain` ni filtro Bearer/JWT para proteger recursos generales; ambos se incorporaron y validaron en la Fase 4I descrita a continuación.
+- Logout global conserva soporte interno; el endpoint público sigue diferido tras la Fase 4I, aunque ya existe autenticación Bearer confiable.
 
 Detalle y alcance de la validación en [SESIONES_REFRESH_LOGOUT.md](fittrack-backend/SESIONES_REFRESH_LOGOUT.md).
+
+## Seguridad Bearer/JWT, usuario autenticado y CORS — Fase 4I completada
+
+### Implementación
+
+- Entorno: Spring Boot 4.1.2, Java 21 y PostgreSQL 18.6.
+- `SecurityFilterChain` y filtro Bearer/JWT con el `TokenService` existente; HS256, claims, secreto configurado y duración de 900 segundos conservados.
+- Validación criptográfica y del usuario actual, estado de cuenta, correo verificado, bloqueo temporal y rol activo; principal inmutable y authorities por rol.
+- Allowlist explícita de endpoints públicos, protección general del resto y respuestas genéricas diferenciadas 401/403.
+- `GET /api/v1/usuarios/me` reutiliza el DTO seguro de login y obtiene la identidad del contexto autenticado.
+- API stateless, sin cookies de autenticación, formulario ni HTTP Basic. CORS configurable mediante `FITTRACK_CORS_ALLOWED_ORIGINS`, por defecto `http://localhost:5173`, sin comodines ni credentials.
+- Flyway V1–V9 intactas, sin V10 ni cambios de esquema; `fittrack-ml` intacto.
+
+### Pruebas automatizadas
+
+- `.\mvnw.cmd test`: 201 pruebas Java aprobadas, 0 fallos, 0 errores y 0 omitidas.
+- Pruebas JS: 4 casos aprobados, dentro de 1 prueba Node.
+- Resultados registrados antes de este cierre documental; no se ejecutaron nuevamente para actualizar estos documentos.
+
+### Empaquetado exitoso
+
+- `.\mvnw.cmd package`: BUILD SUCCESS, con 201 pruebas Java aprobadas, sin fallos, errores ni omisiones.
+- JAR ejecutable generado correctamente: `fittrack-backend/target/fittrack-backend-0.0.1-SNAPSHOT.jar`.
+- El bloqueo anterior del JAR quedó resuelto al detener el backend local y repetir el empaquetado.
+
+### Validación manual real y resultados
+
+El 9 de noviembre de 2026 se validó el flujo contra el backend Spring Boot real, según los resultados proporcionados por el responsable del proyecto.
+
+Sesión controlada: `id_sesion = 5`, `id_usuario = 2`, dispositivo `PowerShell - control Bearer 4I`, `fecha_creacion = 2026-11-09 16:41:25.343291-04` y `fecha_expiracion = 2026-12-09 16:41:25.343291-04`.
+
+1. `POST /api/v1/usuarios/token/refresh` continuó público después de incorporar Spring Security: devolvió access token de 900 segundos y refresh token de 43 caracteres.
+2. `GET /api/v1/usuarios/me` con Bearer válido devolvió HTTP 200, `idUsuario = 2`, correo presente, `rol = USUARIO` y `Cache-Control: no-store`. La identidad procede del contexto autenticado, no de parámetros del cliente.
+3. `/me` sin Bearer devolvió HTTP 401.
+4. `/me` con Bearer malformado que no era un JWT válido devolvió HTTP 401 sin exponer detalles internos.
+5. Preflight desde `http://localhost:5173`, solicitando GET y headers Authorization y Content-Type, devolvió HTTP 200, `Access-Control-Allow-Origin: http://localhost:5173` y métodos permitidos `GET,POST,PUT,PATCH,DELETE,OPTIONS`.
+6. Preflight desde `http://evil.example` devolvió HTTP 403; el origen no autorizado no obtuvo permiso CORS.
+
+Flujo validado: refresh público → access JWT válido → Bearer válido → `/me` 200 → identidad autenticada correcta → Bearer ausente 401 → Bearer inválido 401 → CORS localhost:5173 permitido → origen no autorizado rechazado 403.
+
+Esta validación manual no declara pruebas adicionales de login local/Google, correo, recuperación, logout, expiración ni integración Vue/Vite en navegador. No se incluyen tokens, hashes ni secretos reales.
+
+### Limitaciones pendientes
+
+- Logout y recuperación de contraseña no invalidan instantáneamente access JWT ya emitidos; pueden seguir funcionando hasta un máximo de 15 minutos.
+- No existe blacklist de access JWT.
+- Logout-all público continúa diferido.
+- La autorización granular por rol de módulos futuros todavía no está implementada; se incorporará cuando existan esos módulos.
+- Esta fase valida autenticación Bearer y protección general, no toda la lógica funcional futura del sistema.
+
+Arquitectura, rutas, contrato y alcance detallados en [SEGURIDAD_BEARER_CORS.md](fittrack-backend/SEGURIDAD_BEARER_CORS.md).

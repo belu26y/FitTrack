@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 public class TokenService {
     public static final long ACCESS_SECONDS = 900;
     private final JwtEncoder encoder;
+    private final NimbusJwtDecoder decoder;
     private final SecureRandom random = new SecureRandom();
 
     public TokenService(@Value("${fittrack.auth.jwt-secret}") String secret) {
@@ -23,6 +24,24 @@ public class TokenService {
         }
         encoder = NimbusJwtEncoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
                 .algorithm(MacAlgorithm.HS256).build();
+        decoder = NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
+                .macAlgorithm(MacAlgorithm.HS256).build();
+        decoder.setJwtValidator(new JwtTimestampValidator(java.time.Duration.ZERO));
+    }
+
+    public Jwt validarAccess(String token) {
+        Jwt jwt = decoder.decode(token);
+        Instant ahora = Instant.now();
+        if (jwt.getSubject() == null || !jwt.getSubject().matches("[1-9][0-9]*")
+                || jwt.getExpiresAt() == null || jwt.getIssuedAt() == null
+                || !jwt.getExpiresAt().isAfter(ahora) || jwt.getIssuedAt().isAfter(ahora)
+                || !jwt.getExpiresAt().equals(jwt.getIssuedAt().plusSeconds(ACCESS_SECONDS))
+                || jwt.getId() == null || jwt.getId().isBlank()
+                || !(jwt.getClaims().get("correo") instanceof String correo) || correo.isBlank()
+                || !(jwt.getClaims().get("rol") instanceof String rol) || rol.isBlank()) {
+            throw new BadJwtException("Access inválido.");
+        }
+        return jwt;
     }
 
     public String accessToken(Usuario usuario, Instant ahora) {

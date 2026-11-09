@@ -28,7 +28,7 @@ class FitTrackBackendApplicationTests {
 
 	@Test
 	void contextLoads() {
-	    org.junit.jupiter.api.Assertions.assertFalse(org.springframework.util.ClassUtils.isPresent(
+	    org.junit.jupiter.api.Assertions.assertTrue(org.springframework.util.ClassUtils.isPresent(
 	            "org.springframework.security.web.SecurityFilterChain", getClass().getClassLoader()));
 	}
 
