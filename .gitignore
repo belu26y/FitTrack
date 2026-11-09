@@ -1,0 +1,90 @@
+﻿# =========================================================
+# FitTrack - archivos que NO deben versionarse
+# =========================================================
+
+# ---------- Secretos y configuración local ----------
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+**/secrets/
+**/credentials/
+**/credentials*.json
+**/client_secret*.json
+**/token*.json
+
+**/application-local.properties
+**/application-local.yml
+**/application-local.yaml
+**/application-secrets.properties
+**/application-secrets.yml
+**/application-secrets.yaml
+
+# ---------- Evidencias locales ----------
+# Pueden contener capturas, backups o información de pruebas
+evidencias/
+
+# ---------- Backups de base de datos ----------
+fittrack_bd_respaldo.sql
+*.backup
+*.dump
+
+# ---------- Prueba temporal de Google ----------
+google-test/
+
+# ---------- Java / Maven / Spring Boot ----------
+**/target/
+*.class
+*.jar
+*.war
+*.log
+hs_err_pid*
+
+# ---------- Python ----------
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ---------- Node / Vue ----------
+**/node_modules/
+**/dist/
+**/.vite/
+**/.npm/
+**/.pnpm-store/
+
+# ---------- Flutter / Dart ----------
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/build/
+**/.pub-cache/
+
+# ---------- IDE ----------
+.idea/
+.vscode/
+*.iml
+
+# ---------- Sistema operativo ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Temporales ----------
+*.tmp
+*.temp
+*.swp
+*~
