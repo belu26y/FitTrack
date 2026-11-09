@@ -22,6 +22,8 @@ class FitTrackBackendApplicationTests {
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.usuarios.TokenVerificacionCorreoRepository verificaciones;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.usuarios.TokenRecuperacionContrasenaRepository recuperaciones;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.usuarios.CorreoService correo;
 
 	@Test

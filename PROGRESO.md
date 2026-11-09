@@ -110,3 +110,37 @@ Primer commit:
 `chore: establish FitTrack development baseline`
 
 A partir de este punto, cada nueva fase validada del desarrollo tendrá su propio checkpoint en Git antes de continuar con la siguiente.
+
+
+## Recuperación y restablecimiento de contraseña — Fase 4G
+
+### Implementación
+
+- Endpoints `POST /api/v1/usuarios/contrasena/recuperacion/solicitar` y `POST /api/v1/usuarios/contrasena/recuperacion/restablecer`.
+- Respuesta de solicitud genérica, sin revelar existencia, proveedor, contraseña local ni verificación del usuario. Las cuentas Google-only no adquieren una contraseña local por este flujo.
+- Flyway V9 incorpora `tokens_recuperacion_contrasena`, separada de los tokens de verificación de correo. V1–V8 permanecen intactas.
+- Tokens aleatorios de 256 bits, Base64URL sin padding, persistidos únicamente mediante SHA-256, con uso único, invalidación y expiración configurable de 30 minutos por defecto.
+- Cooldown configurable de 60 segundos por cuenta. Una nueva solicitud fuera del cooldown invalida tokens anteriores activos.
+- Restablecimiento transaccional con las reglas de contraseña existentes, Unicode NFC y Argon2id; invalida otros tokens activos y revoca sesiones sin crear una sesión nueva ni devolver JWT o refresh token.
+- Correos enviados después del commit y fuera del hilo HTTP. La notificación de cambio no contiene contraseña ni tokens; un fallo de correo no revierte el cambio confirmado.
+- Validación automatizada registrada: 174 pruebas Java aprobadas, sin fallos, errores ni omisiones; 4 casos JS aprobados y package completo con BUILD SUCCESS.
+
+### Validación manual real
+
+Se completó la validación extremo a extremo contra PostgreSQL 18.6 y un servidor SMTP local de captura, según los resultados confirmados por el responsable del proyecto:
+
+1. Se creó el backup pre-V9 `evidencias/fase-4g/fittrack_pre_v9.backup`. No se incluye ni se versiona; `evidencias` está ignorado por Git.
+2. Antes de migrar, Flyway estaba en V8 y la tabla de recuperación no existía. Spring Boot validó las 9 migraciones, aplicó V9 correctamente y arrancó en el puerto 8080; el esquema quedó en V9.
+3. PostgreSQL confirmó las siete columnas de la tabla: `id_token`, `id_usuario`, `token_hash`, `fecha_creacion`, `fecha_expiracion`, `fecha_utilizacion` y `fecha_invalidacion`. Se verificaron la PK, FK con ON DELETE CASCADE, UNIQUE del hash, CHECK de expiración y el índice `idx_tokens_recuperacion_usuario`.
+4. La solicitud real para un usuario local devolvió una respuesta HTTP genérica y SMTP capturó el correo generado por el backend.
+5. El token tenía 43 caracteres Base64URL. Su SHA-256 local de 64 caracteres coincidió exactamente con el hash persistido; no se almacenó el token en claro. La expiración fue exactamente de 30 minutos y las fechas de utilización e invalidación eran NULL antes del uso.
+6. El restablecimiento con una contraseña temporal válida de 15 caracteres respondió correctamente. SMTP capturó la notificación posterior. PostgreSQL confirmó utilización del token, hash Argon2id de 97 caracteres, revocación de la sesión activa previa y 0 sesiones activas posteriores al reset.
+7. Login con la nueva contraseña devolvió HTTP 403 por correo local todavía no verificado: la contraseña fue aceptada antes de aplicar esa política. Una contraseña incorrecta devolvió HTTP 401. Reutilizar el token devolvió HTTP 400, confirmando uso único.
+
+### Limitaciones vigentes
+
+- La revocación en base de datos no invalida criptográficamente access JWT ya emitidos; pueden conservar validez hasta su expiración de 15 minutos. Se abordará en la fase de SecurityFilterChain/filtro JWT.
+- SMTP se validó con captura local; falta comprobar entrega mediante un proveedor SMTP real.
+- Cooldown por cuenta no reemplaza rate limiting global o por IP.
+
+El detalle del flujo, configuración y demás límites del prototipo está en [RECUPERACION_CONTRASENA.md](fittrack-backend/RECUPERACION_CONTRASENA.md). No se registran contraseñas, tokens, hashes reales ni credenciales.

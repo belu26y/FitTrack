@@ -4,4 +4,6 @@ import java.time.OffsetDateTime;
 
 public interface CorreoService {
     void enviarVerificacionCorreo(String correo, String token, OffsetDateTime expiracion);
+    void enviarRecuperacionContrasena(String correo, String token, OffsetDateTime expiracion);
+    void enviarContrasenaModificada(String correo);
 }

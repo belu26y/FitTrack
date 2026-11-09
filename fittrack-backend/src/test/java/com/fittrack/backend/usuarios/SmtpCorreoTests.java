@@ -52,4 +52,20 @@ class SmtpCorreoTests {
         var servicio = new SmtpCorreoService(provider(null), "fittrack@example.com", "https://fittrack.example");
         assertThrows(MailSendException.class, () -> servicio.enviarVerificacionCorreo("test@example.com", "token", OffsetDateTime.now()));
     }
+    @Test
+    void recuperacionEnFragmentoYNotificacionSinCredenciales() {
+        var sender = mock(JavaMailSender.class);
+        var servicio = new SmtpCorreoService(provider(sender), "fittrack@example.com", "https://fittrack.example");
+        var expiracion = OffsetDateTime.now().plusMinutes(30);
+        servicio.enviarRecuperacionContrasena("test@example.com", "TOKEN-FICTICIO", expiracion);
+        servicio.enviarContrasenaModificada("test@example.com");
+        var captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(sender, times(2)).send(captor.capture());
+        var mensajes = captor.getAllValues();
+        assertTrue(mensajes.getFirst().getText().contains("https://fittrack.example/restablecer-contrasena.html#token=TOKEN-FICTICIO"));
+        assertTrue(mensajes.getFirst().getText().contains(expiracion.toString()));
+        assertEquals("Tu contraseña de FitTrack fue modificada. Se revocaron tus sesiones. Si no realizaste el cambio, contacta con soporte.",
+                mensajes.getLast().getText());
+        assertFalse(mensajes.getLast().getText().contains("TOKEN-FICTICIO"));
+    }
 }
