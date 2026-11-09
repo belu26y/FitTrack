@@ -1,0 +1,75 @@
+{
+  "common": {
+    "brand": "FitTrack",
+    "skip": "Saltar al contenido",
+    "loading": "Restaurando tu sesión…",
+    "soon": "Próximamente"
+  },
+  "preferences": {
+    "language": "Idioma",
+    "theme": "Tema",
+    "es": "Español",
+    "en": "English",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema",
+    "title": "Preferencias",
+    "appearance": "Apariencia",
+    "esShort": "ES",
+    "enShort": "EN"
+  },
+  "login": {
+    "eyebrow": "CONSTANCIA. EQUILIBRIO. PROGRESO.",
+    "headline": "Tu siguiente paso",
+    "headlineAccent": "empieza contigo.",
+    "intro": "Un espacio para construir tu mejor versión, un entrenamiento a la vez.",
+    "manifesto": "El progreso no es una meta. Es una forma de avanzar.",
+    "space": "TU ESPACIO DE ENTRENAMIENTO",
+    "welcome": "Qué bueno verte.",
+    "subtitle": "Inicia sesión para continuar tu camino.",
+    "email": "Correo electrónico",
+    "emailPlaceholder": "tu{'@'}correo.com",
+    "password": "Contraseña",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "submit": "Iniciar sesión",
+    "submitting": "Iniciando sesión…",
+    "or": "o continúa con",
+    "google": "Continuar con Google",
+    "sessionNote": "Tu sesión se conserva solo en esta pestaña. Nunca guardamos tu contraseña.",
+    "footer": "A tu ritmo. En tu dirección."
+  },
+  "errors": {
+    "credentials": "No pudimos iniciar sesión. Revisa tus credenciales o inténtalo más tarde.",
+    "connection": "No pudimos conectar con el servicio. Inténtalo de nuevo.",
+    "validation": "Introduce un correo válido y una contraseña de hasta 256 caracteres."
+  },
+  "dashboard": {
+    "navigation": "Navegación principal",
+    "overview": "Resumen",
+    "workspace": "Tu espacio personal",
+    "eyebrow": "CADA PASO CUENTA",
+    "greeting": "Tu camino continúa.",
+    "intro": "Este es el inicio de tu espacio de entrenamiento.",
+    "logout": "Cerrar sesión",
+    "signingOut": "Cerrando sesión…",
+    "active": "Sesión activa",
+    "sessionDescription": "Tu cuenta está conectada a FitTrack.",
+    "role": "Rol",
+    "next": "Lo que viene después"
+  },
+  "modules": {
+    "routines": "Rutinas",
+    "routinesDescription": "Un lugar para organizar tu entrenamiento. Módulo próximamente.",
+    "workouts": "Entrenamientos",
+    "workoutsDescription": "Un espacio para acompañar cada sesión. Módulo próximamente.",
+    "progress": "Progreso",
+    "progressDescription": "Una perspectiva de tu recorrido. Módulo próximamente."
+  },
+  "notFound": {
+    "code": "ERROR 404",
+    "title": "Este camino no existe.",
+    "description": "La página que buscas no está disponible.",
+    "back": "Volver al inicio"
+  }
+}

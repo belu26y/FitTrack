@@ -1,0 +1,103 @@
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { ApiError, post, request } from '../api/client'
+import type { LoginRequest, Session, User } from '../types/auth'
+const key = 'fittrack.refresh'
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref<User | null>(null)
+  const accessToken = ref<string | null>(null)
+  const initialized = ref(false)
+  const loading = ref(false)
+  const error = ref('')
+  const authenticated = computed(() => !!user.value && !!accessToken.value)
+  let refreshPromise: Promise<void> | null = null
+  let bootstrapPromise: Promise<void> | null = null
+  let generation = 0
+  function clearSession() {
+    generation++
+    user.value = null
+    accessToken.value = null
+    sessionStorage.removeItem(key)
+  }
+  function accept(session: Session) {
+    if (!session.accessToken || !session.refreshToken || session.tipoToken !== 'Bearer' || !session.usuario?.correo) throw new Error('Invalid session')
+    sessionStorage.setItem(key, session.refreshToken)
+    accessToken.value = session.accessToken
+    user.value = session.usuario
+  }
+  function refreshSession(): Promise<void> {
+    if (refreshPromise) return refreshPromise
+    const current = generation
+    refreshPromise = (async () => {
+      try {
+        const refreshToken = sessionStorage.getItem(key)
+        if (!refreshToken) throw new ApiError(401)
+        const session = await request<Session>('/api/v1/usuarios/token/refresh', post({ refreshToken }))
+        if (current === generation) accept(session)
+      } catch (cause) {
+        if (current === generation) clearSession()
+        throw cause
+      } finally { refreshPromise = null }
+    })()
+    return refreshPromise
+  }
+  async function authorized<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const token = accessToken.value
+    const current = generation
+    try { return await request<T>(path, options, token ?? undefined) }
+    catch (cause) {
+      if (!(cause instanceof ApiError) || cause.status !== 401 || current !== generation) throw cause
+      if (token === accessToken.value) await refreshSession()
+      if (!accessToken.value || current !== generation) throw new ApiError(401)
+      try { return await request<T>(path, options, accessToken.value) }
+      catch (retryError) {
+        if (retryError instanceof ApiError && retryError.status === 401) clearSession()
+        throw retryError
+      }
+    }
+  }
+  async function fetchCurrentUser() {
+    const current = generation
+    const result = await authorized<User>('/api/v1/usuarios/me')
+    if (current === generation) user.value = result
+  }
+  async function login(credentials: LoginRequest) {
+    loading.value = true
+    error.value = ''
+    clearSession()
+    const current = generation
+    try {
+      const session = await request<Session>('/api/v1/usuarios/login', post(credentials))
+      if (current !== generation) return
+      accept(session)
+      await fetchCurrentUser()
+    } catch (cause) {
+      clearSession()
+      error.value = cause instanceof ApiError && [400, 401, 403, 429].includes(cause.status) ? 'errors.credentials' : 'errors.connection'
+      throw cause
+    } finally { loading.value = false }
+  }
+  function bootstrap(): Promise<void> {
+    if (bootstrapPromise) return bootstrapPromise
+    bootstrapPromise = (async () => {
+      loading.value = true
+      try {
+        if (sessionStorage.getItem(key)) { await refreshSession(); await fetchCurrentUser() }
+      } catch { clearSession() }
+      finally { initialized.value = true; loading.value = false }
+    })()
+    return bootstrapPromise
+  }
+  async function logout() {
+    loading.value = true
+    // Wait for rotation before revoking the current refresh token.
+    try { await refreshPromise } catch { /* Session already cleared. */ }
+    const refreshToken = sessionStorage.getItem(key)
+    clearSession()
+    error.value = ''
+    try { if (refreshToken) await request<void>('/api/v1/usuarios/logout', post({ refreshToken })) }
+    catch { /* Local logout succeeds even while offline. */ }
+    finally { loading.value = false }
+  }
+  return { user, accessToken, initialized, loading, error, authenticated, login, bootstrap, refreshSession, fetchCurrentUser, logout, clearSession, authorized }
+})

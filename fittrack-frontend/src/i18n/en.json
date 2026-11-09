@@ -1,0 +1,75 @@
+{
+  "common": {
+    "brand": "FitTrack",
+    "skip": "Skip to content",
+    "loading": "Restoring your session…",
+    "soon": "Coming soon"
+  },
+  "preferences": {
+    "language": "Language",
+    "theme": "Theme",
+    "es": "Español",
+    "en": "English",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "title": "Preferences",
+    "appearance": "Appearance",
+    "esShort": "ES",
+    "enShort": "EN"
+  },
+  "login": {
+    "eyebrow": "CONSISTENCY. BALANCE. PROGRESS.",
+    "headline": "Your next step",
+    "headlineAccent": "starts with you.",
+    "intro": "A space to build your best self, one workout at a time.",
+    "manifesto": "Progress is more than a destination. It is a way forward.",
+    "space": "YOUR TRAINING SPACE",
+    "welcome": "Good to see you.",
+    "subtitle": "Sign in to continue your journey.",
+    "email": "Email address",
+    "emailPlaceholder": "you{'@'}example.com",
+    "password": "Password",
+    "show": "Show",
+    "hide": "Hide",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "or": "or continue with",
+    "google": "Continue with Google",
+    "sessionNote": "Your session stays in this tab only. We never save your password.",
+    "footer": "Your pace. Your direction."
+  },
+  "errors": {
+    "credentials": "We could not sign you in. Check your credentials or try again later.",
+    "connection": "We could not connect to the service. Please try again.",
+    "validation": "Enter a valid email and a password of up to 256 characters."
+  },
+  "dashboard": {
+    "navigation": "Main navigation",
+    "overview": "Overview",
+    "workspace": "Your personal space",
+    "eyebrow": "EVERY STEP COUNTS",
+    "greeting": "Your journey continues.",
+    "intro": "This is the start of your training space.",
+    "logout": "Sign out",
+    "signingOut": "Signing out…",
+    "active": "Session active",
+    "sessionDescription": "Your account is connected to FitTrack.",
+    "role": "Role",
+    "next": "What comes next"
+  },
+  "modules": {
+    "routines": "Routines",
+    "routinesDescription": "A place to organize your training. Module coming soon.",
+    "workouts": "Workouts",
+    "workoutsDescription": "A space to support every session. Module coming soon.",
+    "progress": "Progress",
+    "progressDescription": "A perspective on your journey. Module coming soon."
+  },
+  "notFound": {
+    "code": "ERROR 404",
+    "title": "This path does not exist.",
+    "description": "The page you are looking for is unavailable.",
+    "back": "Back to home"
+  }
+}

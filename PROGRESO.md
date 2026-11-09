@@ -244,3 +244,44 @@ Esta validación manual no declara pruebas adicionales de login local/Google, co
 - Esta fase valida autenticación Bearer y protección general, no toda la lógica funcional futura del sistema.
 
 Arquitectura, rutas, contrato y alcance detallados en [SEGURIDAD_BEARER_CORS.md](fittrack-backend/SEGURIDAD_BEARER_CORS.md).
+
+
+## Frontend F1 + F1.1 completados — 9 de noviembre de 2026
+
+### Implementación F1
+
+Se creó `fittrack-frontend/` con Vue 3, TypeScript, Vite, Vue Router, Pinia, Vue I18n, ESLint, Vitest y pnpm. Incluye login local contra Spring Boot real, access JWT en memoria, refresh únicamente en `sessionStorage`, restauración de sesión, rotación de refresh, consulta `/api/v1/usuarios/me`, logout, guard global, `/login`, `/app` protegida y fallback 404. Se implementaron tema claro/oscuro/sistema, ES/EN y responsive. El dashboard es una shell inicial sin métricas inventadas; Google solo aparece como funcionalidad próxima y deshabilitada.
+
+### Refinamiento visual F1.1
+
+Identidad FitTrack violeta/azul, superficies azul-negro en oscuro y blanco/lavanda en claro, conservando la composición hero + formulario. Preferencias integradas en la card y disponibles en la shell con controles segmentados de idioma y apariencia. Logo oficial integrado mediante `BrandLogo.vue`, sin alteración del archivo ni de su proporción.
+
+### Pruebas automatizadas y controles del cierre
+
+Resultados reales ya obtenidos: 14 pruebas aprobadas, lint sin errores ni advertencias, typecheck correcto, build correcto y `git diff --check` correcto. Las pruebas unitarias simulan red. No se repitieron pruebas de código para este cierre exclusivamente documental.
+
+Backend, `fittrack-ml` y migraciones V1–V9 permanecieron intactos. No se detectaron secretos; `node_modules` y `dist` permanecen ignorados. Sin commit ni push.
+
+### Validación manual real
+
+Realizada el 9 de noviembre de 2026 en Chrome con backend Spring Boot en `http://localhost:8080`, frontend Vite en `http://localhost:5173` y PostgreSQL reales, según los resultados proporcionados por la responsable del proyecto.
+
+Cuenta local controlada creada exclusivamente para pruebas frontend: `id_usuario = 3`, correo `yara.frontend@fittrack.test`, estado `ACTIVO` y correo verificado para permitir la prueba. No se documentan contraseña ni tokens.
+
+1. **Login:** desde `/login` se autenticó contra Spring Boot real, se recibieron las credenciales esperadas y se navegó automáticamente a `/app`. Se mostraron sesión activa, correo correcto y rol `USUARIO`.
+2. **Ruta protegida e identidad:** `/app` accesible tras autenticar, con usuario obtenido mediante Bearer + `/api/v1/usuarios/me`.
+3. **Restauración:** `Ctrl + F5` en `/app` mantuvo la ruta, autenticación, correo y rol; flujo validado: refresh en `sessionStorage` → `/api/v1/usuarios/token/refresh` → rotación → nuevo access JWT → `/api/v1/usuarios/me` → sesión restaurada.
+4. **Logout:** Cerrar sesión devolvió a `/login` y eliminó la sesión local, access en memoria y refresh del frontend.
+5. **Guard después del logout:** al abrir manualmente `http://localhost:5173/app`, redirigió a `/login`; no permitió acceso sin autenticación.
+6. **Autocompletado:** Chrome volvió a mostrar correo y contraseña después del logout, pero en incógnito los campos estaban vacíos. Corresponde al gestor/autocompletado del navegador, no a persistencia de contraseña de FitTrack. La aplicación no guarda contraseñas ni access en localStorage; tema e idioma son preferencias no sensibles.
+7. **Visual:** se validaron logo oficial, identidad violeta/azul, tema oscuro, composición hero + formulario, Preferencias integradas, renderizado del login y shell autenticada.
+
+### Limitaciones pendientes
+
+- Refresh accesible a JavaScript en `sessionStorage`, con riesgo ante XSS; pendiente migrar a cookies HttpOnly/BFF u otra arquitectura equivalente.
+- Google Sign-In todavía no integrado en frontend.
+- Sin interfaces web de registro, verificación de correo ni recuperación/restablecimiento de contraseña.
+- Dashboard funcional, rutinas, entrenamientos, progreso, objetivos e IA aún no implementados en frontend.
+- Responsive exhaustivo y accesibilidad manual detallada pendientes. No se declaran pruebas específicas de tamaños móviles/tablet ni auditoría exhaustiva; tampoco validación manual adicional de tema claro/sistema, todos los cambios ES/EN, expiración/401, logout sin red o 404.
+
+Documentación de ejecución, arquitectura, autenticación, refinamiento visual y validación en [README frontend](fittrack-frontend/README.md).

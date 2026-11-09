@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import BrandLogo from './components/common/BrandLogo.vue'
+import { useAuthStore } from './stores/auth'
+import { usePreferencesStore } from './stores/preferences'
+import { useI18n } from 'vue-i18n'
+usePreferencesStore()
+const auth = useAuthStore()
+const { t } = useI18n()
+</script>
+<template>
+  <a class="skip-link" href="#main">{{ t('common.skip') }}</a>
+  <header class="topbar">
+    <RouterLink class="brand" to="/"><BrandLogo /></RouterLink>
+  </header>
+  <main v-if="!auth.initialized" id="main" class="loading" role="status">
+    {{ t('common.loading') }}
+  </main>
+  <RouterView v-else />
+</template>

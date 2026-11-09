@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '../stores/auth'
+import { ApiError } from '../api/client'
+const session = { accessToken: 'access-test', refreshToken: 'refresh-test', tipoToken: 'Bearer', accessExpiresInSeconds: 900, usuario: { idUsuario: 1, correo: 'test@example.com', rol: 'USUARIO' } }
+function response(body: unknown, status = 200) { return new Response(status === 204 ? null : JSON.stringify(body), { status }) }
+beforeEach(() => setActivePinia(createPinia()))
+describe('auth', () => {
+  it('starts unauthenticated with no session and makes no requests', async () => {
+    const network = vi.fn(); vi.stubGlobal('fetch', network)
+    const auth = useAuthStore(); await auth.bootstrap()
+    expect(auth.authenticated).toBe(false); expect(auth.initialized).toBe(true); expect(network).not.toHaveBeenCalled()
+  })
+  it('restores and rotates refresh then loads me once for simultaneous bootstrap', async () => {
+    sessionStorage.setItem('fittrack.refresh', 'old')
+    const network = vi.fn().mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response(session.usuario)); vi.stubGlobal('fetch', network)
+    const auth = useAuthStore(); await Promise.all([auth.bootstrap(), auth.bootstrap()])
+    expect(auth.authenticated).toBe(true); expect(sessionStorage.getItem('fittrack.refresh')).toBe('refresh-test'); expect(network).toHaveBeenCalledTimes(2)
+    expect(new Headers(network.mock.calls[1]![1].headers).get('Authorization')).toBe('Bearer access-test')
+    expect(localStorage.length).toBe(0)
+  })
+  it('clears credentials after refresh failure', async () => {
+    sessionStorage.setItem('fittrack.refresh', 'old'); vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({}, 401)))
+    const auth = useAuthStore(); await auth.bootstrap()
+    expect(auth.authenticated).toBe(false); expect(auth.accessToken).toBeNull(); expect(sessionStorage.length).toBe(0)
+  })
+  it('login sends exact backend fields and updates state', async () => {
+    const network = vi.fn().mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response(session.usuario)); vi.stubGlobal('fetch', network)
+    const auth = useAuthStore(); await auth.login({ correo: 'test@example.com', contrasena: 'example' })
+    expect(auth.user).toEqual(session.usuario); expect(auth.authenticated).toBe(true)
+    expect(JSON.parse(network.mock.calls[0]![1].body)).toEqual({ correo: 'test@example.com', contrasena: 'example' })
+  })
+  it('clears state even if backend logout fails', async () => {
+    const auth = useAuthStore(); auth.user = session.usuario; auth.accessToken = 'access-test'; sessionStorage.setItem('fittrack.refresh', 'current')
+    const network = vi.fn().mockRejectedValue(new TypeError('offline')); vi.stubGlobal('fetch', network)
+    await auth.logout(); expect(auth.user).toBeNull(); expect(auth.accessToken).toBeNull(); expect(sessionStorage.length).toBe(0)
+    expect(JSON.parse(network.mock.calls[0]![1].body)).toEqual({ refreshToken: 'current' })
+  })
+  it('shares rotation for concurrent 401 requests and retries once', async () => {
+    const auth = useAuthStore(); auth.accessToken = 'old'; sessionStorage.setItem('fittrack.refresh', 'old-refresh')
+    let rotations = 0
+    const network = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/token/refresh')) { rotations++; return response(session) }
+      return new Headers(init.headers).get('Authorization') === 'Bearer old' ? response({}, 401) : response(session.usuario)
+    }); vi.stubGlobal('fetch', network)
+    await Promise.all([auth.fetchCurrentUser(), auth.fetchCurrentUser()])
+    expect(rotations).toBe(1); expect(auth.user).toEqual(session.usuario)
+  })
+  it('does not loop when retry also returns 401', async () => {
+    const auth = useAuthStore(); auth.accessToken = 'old'; sessionStorage.setItem('fittrack.refresh', 'old-refresh')
+    const network = vi.fn().mockResolvedValueOnce(response({}, 401)).mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response({}, 401)); vi.stubGlobal('fetch', network)
+    await expect(auth.fetchCurrentUser()).rejects.toBeInstanceOf(ApiError)
+    expect(network).toHaveBeenCalledTimes(3); expect(auth.authenticated).toBe(false); expect(sessionStorage.length).toBe(0)
+  })
+  it('does not restore credentials from a late request after clearing session', async () => {
+    sessionStorage.setItem('fittrack.refresh', 'old')
+    let finish!: (value: Response) => void
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { finish = resolve })))
+    const auth = useAuthStore(); const pending = auth.refreshSession(); auth.clearSession(); finish(response(session)); await pending
+    expect(auth.accessToken).toBeNull(); expect(sessionStorage.length).toBe(0)
+  })
+})
