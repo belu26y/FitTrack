@@ -42,6 +42,13 @@ public class SesionUsuario {
     }
 
     public Long getIdSesion() { return idSesion; }
+    public boolean activa(OffsetDateTime ahora) {
+        return fechaRevocacion == null && fechaExpiracion.isAfter(ahora);
+    }
+    public void rotar(String hash) { refreshTokenHash = hash; }
+    public void revocar(OffsetDateTime ahora) {
+        if (fechaRevocacion == null) fechaRevocacion = ahora;
+    }
     public Usuario getUsuario() { return usuario; }
     public String getRefreshTokenHash() { return refreshTokenHash; }
     public String getDispositivo() { return dispositivo; }

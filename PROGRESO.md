@@ -144,3 +144,52 @@ Se completó la validación extremo a extremo contra PostgreSQL 18.6 y un servid
 - Cooldown por cuenta no reemplaza rate limiting global o por IP.
 
 El detalle del flujo, configuración y demás límites del prototipo está en [RECUPERACION_CONTRASENA.md](fittrack-backend/RECUPERACION_CONTRASENA.md). No se registran contraseñas, tokens, hashes reales ni credenciales.
+
+## Renovación de sesión, rotación de refresh y logout — Fase 4H completada
+
+### Implementación
+
+- Endpoints `POST /api/v1/usuarios/token/refresh` y `POST /api/v1/usuarios/logout`.
+- Refresh transaccional con validación de formato, búsqueda por SHA-256, bloqueo pesimista y rotación obligatoria de la credencial.
+- Refresh aleatorio de 256 bits, Base64URL de 43 caracteres; persistencia exclusiva de SHA-256 hexadecimal de 64 caracteres.
+- Expiración absoluta original de 30 días, sin extensión por refresh. Access JWT conserva su duración de 900 segundos (15 minutos).
+- Logout revoca la sesión en persistencia y responde 204 sin credenciales; su repetición es idempotente.
+- Revocación global con soporte interno existente; endpoint público diferido hasta disponer de autenticación Bearer confiable.
+- Esquema V9 conservado, sin nueva migración en esta fase.
+
+### Pruebas automatizadas reportadas
+
+- 192 pruebas Java aprobadas y 4 casos JS aprobados, según el reporte de implementación de la fase.
+- Estos resultados son previos a esta actualización documental; no se ejecutaron nuevamente como parte de ella.
+
+### Validación manual real
+
+El 9 de noviembre de 2026 se completó un E2E secuencial contra Spring Boot 4.1.2, Java 21 y PostgreSQL 18.6,
+según los resultados proporcionados por el responsable del proyecto. Flyway validó las 9 migraciones y el esquema permaneció en V9.
+
+Se utilizó una sesión controlada exclusivamente para la prueba: `id_sesion = 4`, `id_usuario = 2`,
+dispositivo `PowerShell - control refresh 4H`, creada en `2026-11-09 15:51:11.235088-04`
+y con expiración original `2026-12-09 15:51:11.235088-04`.
+
+1. El primer refresh respondió con HTTP exitoso, access token de 900 segundos y refresh nuevo de 43 caracteres, distinto del anterior.
+2. PostgreSQL confirmó sustitución del hash, coincidencia con el SHA-256 del refresh nuevo y ausencia de coincidencia del hash anterior.
+   La expiración se mantuvo exactamente en `2026-12-09 15:51:11.235088-04`; la revocación seguía NULL.
+3. Reutilizar el refresh antiguo devolvió HTTP 401 sin emitir tokens. El refresh vigente permitió una segunda rotación exitosa,
+   con otro refresh de 43 caracteres distinto del anterior y access token de 900 segundos.
+4. Logout con la credencial vigente devolvió HTTP 204 No Content. PostgreSQL confirmó
+   `fecha_revocacion = 2026-11-09 16:10:59.374684-04`, conservando la expiración original.
+5. Refresh después del logout devolvió HTTP 401. Repetir logout con el mismo refresh devolvió HTTP 204.
+
+El flujo comprobó sesión válida, dos rotaciones, sustitución del hash, preservación del vencimiento absoluto,
+rechazo del refresh antiguo, revocación persistida, rechazo posterior al logout e idempotencia de logout.
+No se incluyen tokens ni hashes reales.
+
+### Limitaciones pendientes
+
+- Los access JWT emitidos son stateless y siguen siendo válidos hasta su expiración de 15 minutos tras logout; no existe blacklist ni revocación inmediata.
+- No se probaron manualmente dos solicitudes exactamente paralelas sobre el mismo refresh contra PostgreSQL.
+  Hay bloqueo pesimista y pruebas automatizadas relacionadas, pero el E2E manual fue secuencial.
+- Todavía no existe `SecurityFilterChain` ni filtro Bearer/JWT para proteger recursos generales; corresponde a una fase posterior.
+- Logout global conserva soporte interno, sin endpoint público hasta disponer de autenticación Bearer confiable.
+
+Detalle y alcance de la validación en [SESIONES_REFRESH_LOGOUT.md](fittrack-backend/SESIONES_REFRESH_LOGOUT.md).
