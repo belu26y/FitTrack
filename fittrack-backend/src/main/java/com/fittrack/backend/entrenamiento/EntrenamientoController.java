@@ -1,0 +1,47 @@
+package com.fittrack.backend.entrenamiento;
+
+import jakarta.validation.Valid;
+import java.util.*;
+import org.springframework.http.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
+import com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen;
+import static com.fittrack.backend.entrenamiento.EntrenamientoDto.*;
+
+@RestController
+@RequestMapping("/api/v1")
+public class EntrenamientoController {
+    private final EntrenamientoService service;
+    public EntrenamientoController(EntrenamientoService service) { this.service=service; }
+    private <T> ResponseEntity<T> ok(T body) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body); }
+    @GetMapping("/rutinas") public ResponseEntity<?> routines(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.routines(u.idUsuario())); }
+    @GetMapping("/rutinas/{id}") public ResponseEntity<?> routine(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { return ok(service.routine(u.idUsuario(),id)); }
+    @PostMapping("/rutinas") public ResponseEntity<?> create(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody Rutina r) {
+        var result=service.saveRoutine(u.idUsuario(),null,r);
+        return ResponseEntity.created(java.net.URI.create("/api/v1/rutinas/"+result.get("id"))).cacheControl(CacheControl.noStore()).body(result);
+    }
+    @PutMapping("/rutinas/{id}") public ResponseEntity<?> update(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@Valid @RequestBody Rutina r) { return ok(service.saveRoutine(u.idUsuario(),id,r)); }
+    @DeleteMapping("/rutinas/{id}") public ResponseEntity<?> archive(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { service.archive(u.idUsuario(),id); return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build(); }
+    @GetMapping("/plan-actual") public ResponseEntity<?> plan(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.plan(u.idUsuario())); }
+    @PutMapping("/plan-actual") public ResponseEntity<?> plan(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody Plan p) { return ok(service.savePlan(u.idUsuario(),p)); }
+    @GetMapping("/entrenamiento-hoy") public ResponseEntity<?> today(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.today(u.idUsuario(),zona)); }
+    @GetMapping("/sesiones/actual") public ResponseEntity<?> current(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.current(u.idUsuario())); }
+    @PostMapping("/sesiones") public ResponseEntity<?> start(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona,@RequestParam(defaultValue="es") String idioma) { return ok(service.start(u.idUsuario(),zona,idioma)); }
+    @GetMapping("/sesiones/{id}") public ResponseEntity<?> session(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { return ok(service.session(u.idUsuario(),id)); }
+    @PutMapping("/sesiones/{id}/ejercicios/{exercise}/series/{number}") public ResponseEntity<?> set(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise,@PathVariable int number,@Valid @RequestBody Serie r) { return ok(service.set(u.idUsuario(),id,exercise,number,r)); }
+    @PutMapping("/sesiones/{id}/ejercicios/{exercise}/sustitucion") public ResponseEntity<?> substitute(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise,@Valid @RequestBody Sustitucion r) { return ok(service.substitute(u.idUsuario(),id,exercise,r)); }
+    @GetMapping("/sesiones/{id}/resumen") public ResponseEntity<?> summary(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { return ok(service.session(u.idUsuario(),id)); }
+    @PutMapping("/sesiones/{id}/cierre") public ResponseEntity<?> close(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@Valid @RequestBody Cierre r) { return ok(service.close(u.idUsuario(),id,r)); }
+    @GetMapping("/rutinas/contexto-ia") public ResponseEntity<?> context(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.contextoIa(u)); }
+    @PostMapping("/sesiones/{id}/ejercicios/{exercise}/series") public ResponseEntity<?> extra(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise) { return ok(service.extra(u.idUsuario(),id,exercise)); }
+    @GetMapping("/progreso/ejercicios/{exercise}/carga") public ResponseEntity<?> history(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long exercise) { return ok(service.loadHistory(u.idUsuario(),exercise)); }
+    @GetMapping("/progreso") public ResponseEntity<?> progress(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.progress(u.idUsuario(),zona)); }
+    @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class}) public ProblemDetail invalid() { return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Revisa los campos y valores permitidos."); }
+    @ExceptionHandler(ResponseStatusException.class) public ProblemDetail controlled(ResponseStatusException e) { return ProblemDetail.forStatusAndDetail(e.getStatusCode(),e.getReason()); }
+    @ExceptionHandler(DataIntegrityViolationException.class) public ProblemDetail conflict() { return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Existe un nombre o guardado en conflicto. Recarga e inténtalo de nuevo."); }
+}

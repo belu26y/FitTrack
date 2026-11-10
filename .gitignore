@@ -88,3 +88,14 @@ desktop.ini
 *.temp
 *.swp
 *~
+
+# Imágenes privadas locales de ejercicios
+**/data/exercise-images/
+
+# Informes temporales de rondas Codex: se conservan localmente, fuera del checkpoint.
+/F32_EJERCICIOS.md
+/FLUJO_ENTRENAMIENTO.md
+/RONDA_CORRECCIONES.md
+/RONDA_FINAL_PRE_IA.md
+/RONDA_BLOQUEANTES_FINAL.md
+/BUG_GUARDAR_EJERCICIO.md

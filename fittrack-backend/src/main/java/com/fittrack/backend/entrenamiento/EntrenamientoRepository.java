@@ -1,0 +1,258 @@
+package com.fittrack.backend.entrenamiento;
+
+import java.math.*;
+import java.time.*;
+import java.util.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import static com.fittrack.backend.entrenamiento.EntrenamientoDto.*;
+
+@Repository
+public class EntrenamientoRepository {
+    private final JdbcTemplate db;
+    private final RutinaRepository routines;
+    private final SesionRepository sessions;
+    public EntrenamientoRepository(JdbcTemplate db,RutinaRepository routines,SesionRepository sessions) {
+        this.db=db; this.routines=routines; this.sessions=sessions;
+    }
+    static ResponseStatusException absent() { return new ResponseStatusException(HttpStatus.NOT_FOUND,"Recurso no disponible."); }
+    static ResponseStatusException invalid() { return new ResponseStatusException(HttpStatus.BAD_REQUEST,"Revisa los datos del entrenamiento."); }
+    void lock(long user) { db.queryForObject("SELECT id_usuario FROM usuarios WHERE id_usuario=? FOR UPDATE",Long.class,user); }
+    Map<String,Object> one(String sql,Object... args) { return db.queryForList(sql,args).stream().findFirst().orElseThrow(EntrenamientoRepository::absent); }
+    long number(Map<String,Object> row,String key) { return ((Number)row.get(key)).longValue(); }
+    void accessible(long user,long exercise) {
+        if (db.queryForObject("SELECT count(*) FROM ejercicios WHERE id_ejercicio=? AND activo AND (es_catalogo_sistema OR id_creador_usuario=?)",Integer.class,exercise,user)!=1) throw invalid();
+    }
+    public List<Map<String,Object>> routines(long user) {
+        return db.queryForList("""
+            SELECT r.id_rutina AS id,r.nombre,r.descripcion,
+            (SELECT count(*) FROM rutina_ejercicios e WHERE e.id_rutina=r.id_rutina) AS cantidad,
+            COALESCE((SELECT string_agg(g.nombre,', ' ORDER BY g.nombre) FROM rutinas_grupos_musculares m JOIN grupos_musculares g USING(id_grupo_muscular) WHERE m.id_rutina=r.id_rutina),'') AS musculos,
+            COALESCE((SELECT string_agg(d.dia_semana,', ' ORDER BY CASE d.dia_semana WHEN 'LUNES' THEN 1 WHEN 'MARTES' THEN 2 WHEN 'MIERCOLES' THEN 3 WHEN 'JUEVES' THEN 4 WHEN 'VIERNES' THEN 5 WHEN 'SABADO' THEN 6 ELSE 7 END) FROM plan_dias d JOIN planes_entrenamiento p USING(id_plan) WHERE p.id_usuario=r.id_usuario AND p.estado='ACTIVO' AND d.id_rutina=r.id_rutina),'') AS dias
+            FROM rutinas r WHERE r.id_usuario=? AND r.activa ORDER BY r.fecha_actualizacion DESC,r.id_rutina DESC LIMIT 200
+            """,user);
+    }
+    public Map<String,Object> routine(long user,long id) {
+        var r=one("SELECT id_rutina AS id,nombre,descripcion FROM rutinas WHERE id_rutina=? AND id_usuario=? AND activa",id,user);
+        r.put("musculos",db.queryForObject("SELECT string_agg(g.nombre,', ') FROM rutinas_grupos_musculares rg JOIN grupos_musculares g USING(id_grupo_muscular) WHERE rg.id_rutina=?",String.class,id));
+        r.put("codigosGrupos",db.queryForList("SELECT g.codigo FROM rutinas_grupos_musculares rg JOIN grupos_musculares g USING(id_grupo_muscular) WHERE rg.id_rutina=?",String.class,id));
+        r.put("grupos",db.queryForList("SELECT id_grupo_muscular FROM rutinas_grupos_musculares WHERE id_rutina=? ORDER BY id_grupo_muscular",Long.class,id));
+        r.put("ejercicios",db.queryForList("""
+            SELECT re.id_ejercicio AS "idEjercicio",e.nombre,e.nombre_en AS "nombreEn",re.orden_ejercicio AS orden,re.series_programadas AS series,
+            re.repeticiones_min AS "repsMin",re.repeticiones_max AS "repsMax",re.descanso_segundos AS descanso,
+            re.unidad_carga_preferida AS unidad,re.observaciones AS notas
+            FROM rutina_ejercicios re JOIN ejercicios e USING(id_ejercicio) WHERE re.id_rutina=? ORDER BY re.orden_ejercicio
+            """,id));
+        return r;
+    }
+    public Map<String,Object> saveRoutine(long user,Long id,Rutina r) {
+        lock(user);
+        var entity=id==null ? new RutinaEntity(user) : routines.findByIdAndUsuarioAndActivaTrue(id,user).orElseThrow(EntrenamientoRepository::absent);
+        var valid=db.queryForList("SELECT id_grupo_muscular FROM grupos_musculares WHERE activo AND (es_catalogo_sistema OR id_creador_usuario=?)",Long.class,user);
+        if(!valid.containsAll(r.grupos()) || new HashSet<>(r.grupos()).size()!=r.grupos().size()) throw invalid();
+        if(r.ejercicios().stream().map(Ejercicio::idEjercicio).distinct().count()!=r.ejercicios().size()) throw invalid();
+        for(var e:r.ejercicios()) {
+            accessible(user,e.idEjercicio());
+            if((e.repsMin()==null)!=(e.repsMax()==null) || e.repsMin()!=null && e.repsMin()>e.repsMax()) throw invalid();
+        }
+        entity.update(r); id=routines.saveAndFlush(entity).id;
+        db.update("DELETE FROM rutinas_grupos_musculares WHERE id_rutina=?",id);
+        db.update("DELETE FROM rutina_ejercicios WHERE id_rutina=?",id);
+        for(var g:r.grupos()) db.update("INSERT INTO rutinas_grupos_musculares(id_rutina,id_grupo_muscular) VALUES (?,?)",id,g);
+        int order=0;
+        for(var e:r.ejercicios()) db.update("""
+            INSERT INTO rutina_ejercicios(id_rutina,id_ejercicio,orden_ejercicio,series_programadas,repeticiones_min,repeticiones_max,descanso_segundos,unidad_carga_preferida,observaciones)
+            VALUES (?,?,?,?,?,?,?,?,?)
+            """,id,e.idEjercicio(),++order,e.series(),e.repsMin(),e.repsMax(),e.descanso(),e.unidad().name(),e.notas());
+        return routine(user,id);
+    }
+    public void archiveRoutine(long user,long id) {
+        lock(user);
+        one("SELECT id_rutina FROM rutinas WHERE id_rutina=? AND id_usuario=?",id,user);
+        db.update("UPDATE rutinas SET activa=false,fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_rutina=?",id);
+        db.update("UPDATE plan_dias SET id_rutina=NULL,es_descanso=true WHERE id_rutina=? AND id_plan IN (SELECT id_plan FROM planes_entrenamiento WHERE id_usuario=? AND estado='ACTIVO')",id,user);
+    }
+    public Map<String,Object> plan(long user) {
+        var rows=db.queryForList("SELECT id_plan AS id,nombre FROM planes_entrenamiento WHERE id_usuario=? AND estado='ACTIVO'",user);
+        if(rows.isEmpty()) return Map.of("dias",List.of());
+        var p=rows.getFirst();
+        p.put("dias",db.queryForList("SELECT dia_semana AS dia,id_rutina AS \"idRutina\",es_descanso AS descanso FROM plan_dias WHERE id_plan=? ORDER BY CASE dia_semana WHEN 'LUNES' THEN 1 WHEN 'MARTES' THEN 2 WHEN 'MIERCOLES' THEN 3 WHEN 'JUEVES' THEN 4 WHEN 'VIERNES' THEN 5 WHEN 'SABADO' THEN 6 ELSE 7 END",p.get("id")));
+        return p;
+    }
+    public Map<String,Object> savePlan(long user,Plan p) {
+        lock(user); var days=new HashSet<Dia>();
+        for(var d:p.dias()) {
+            if(!days.add(d.dia()) || d.descanso()!=(d.idRutina()==null)) throw invalid();
+            if(d.idRutina()!=null) routine(user,d.idRutina());
+        }
+        // Archivar el plan conserva referencias desde sesiones históricas.
+        db.update("UPDATE planes_entrenamiento SET estado='ARCHIVADO',fecha_fin=GREATEST(fecha_inicio,CURRENT_DATE) WHERE id_usuario=? AND estado='ACTIVO'",user);
+        long id=db.queryForObject("INSERT INTO planes_entrenamiento(id_usuario,nombre) VALUES (?,?) RETURNING id_plan",Long.class,user,p.nombre().strip());
+        for(var d:p.dias()) db.update("INSERT INTO plan_dias(id_plan,dia_semana,id_rutina,es_descanso) VALUES (?,?,?,?)",id,d.dia().name(),d.idRutina(),d.descanso());
+        return plan(user);
+    }
+    public Map<String,Object> today(long user,LocalDate date) {
+        String day=Dia.values()[date.getDayOfWeek().getValue()-1].name();
+        var rows=db.queryForList("""
+            SELECT d.id_plan_dia AS id,d.id_rutina AS rutina,d.es_descanso AS descanso
+            FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)
+            WHERE p.id_usuario=? AND p.estado='ACTIVO' AND p.fecha_inicio<=? AND (p.fecha_fin IS NULL OR p.fecha_fin>=?) AND d.dia_semana=?
+            """,user,date,date,day);
+        if(rows.isEmpty()) return Map.of("estado","SIN_PLAN","fecha",date.toString(),"dia",day);
+        var d=rows.getFirst();
+        if(Boolean.TRUE.equals(d.get("descanso"))) return Map.of("estado","DESCANSO","fecha",date.toString(),"dia",day);
+        var r=routine(user,number(d,"rutina"));
+        @SuppressWarnings("unchecked") var exercises=(List<Map<String,Object>>)r.get("ejercicios");
+        long estimate=exercises.stream().mapToLong(e -> number(e,"series")*45+Math.max(0,number(e,"series")-1)*number(e,"descanso")).sum();
+        return Map.of("estado","RUTINA","fecha",date.toString(),"dia",day,"idPlanDia",d.get("id"),"rutina",r,"minutosEstimados",Math.max(1,(estimate+59)/60));
+    }
+    public Map<String,Object> current(long user) {
+        var ids=db.queryForList("SELECT id_sesion FROM sesiones_entrenamiento WHERE id_usuario=? AND estado IN ('EN_PROGRESO','PENDIENTE_COMPLETAR') ORDER BY (estado='EN_PROGRESO') DESC,fecha_creacion DESC LIMIT 1",Long.class,user);
+        return ids.isEmpty() ? Map.of() : session(user,ids.getFirst());
+    }
+    public Map<String,Object> start(long user,LocalDate date,boolean english) {
+        lock(user); var running=current(user); if(!running.isEmpty()) return running;
+        var t=today(user,date); if(!"RUTINA".equals(t.get("estado"))) throw new ResponseStatusException(HttpStatus.CONFLICT,"No hay una rutina programada para hoy.");
+        @SuppressWarnings("unchecked") var r=(Map<String,Object>)t.get("rutina");
+        @SuppressWarnings("unchecked") var exercises=(List<Map<String,Object>>)r.get("ejercicios");
+        if(exercises.isEmpty()) throw invalid();
+        for(var e:exercises) accessible(user,number(e,"idEjercicio"));
+        long id=db.queryForObject("""
+            INSERT INTO sesiones_entrenamiento(id_usuario,id_rutina_origen,id_plan_dia_origen,fecha_entrenamiento,hora_inicio,nombre_rutina_snapshot,dia_plan_snapshot)
+            VALUES (?,?,?,?,CURRENT_TIMESTAMP,?,?) RETURNING id_sesion
+            """,Long.class,user,r.get("id"),t.get("idPlanDia"),date,r.get("nombre"),t.get("dia"));
+        db.update("""
+            INSERT INTO sesion_ejercicios(id_sesion,id_rutina_ejercicio_origen,id_ejercicio_planificado,id_ejercicio_realizado,orden_ejercicio,nombre_planificado_snapshot,nombre_realizado_snapshot,series_programadas,repeticiones_min,repeticiones_max,descanso_segundos,unidad_programada,notas)
+            SELECT ?,re.id_rutina_ejercicio,re.id_ejercicio,re.id_ejercicio,re.orden_ejercicio,CASE WHEN ? THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END,CASE WHEN ? THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END,re.series_programadas,re.repeticiones_min,re.repeticiones_max,re.descanso_segundos,re.unidad_carga_preferida,re.observaciones
+            FROM rutina_ejercicios re JOIN ejercicios e USING(id_ejercicio) WHERE re.id_rutina=?
+            """,id,english,english,r.get("id"));
+        return session(user,id);
+    }
+    public Map<String,Object> session(long user,long id) {
+        var s=one("""
+            SELECT id_sesion AS id,nombre_rutina_snapshot AS nombre,estado,to_char(hora_inicio,'YYYY-MM-DD"T"HH24:MI:SS.MSTZH:TZM') AS inicio,to_char(hora_fin,'YYYY-MM-DD"T"HH24:MI:SS.MSTZH:TZM') AS fin,
+            duracion_segundos AS duracion,fecha_entrenamiento::text AS fecha FROM sesiones_entrenamiento WHERE id_usuario=? AND id_sesion=?
+            """,user,id);
+        var exercises=db.queryForList("""
+            SELECT se.id_sesion_ejercicio AS id,id_ejercicio_planificado AS planificado,id_ejercicio_realizado AS realizado,
+            nombre_realizado_snapshot AS nombre,nombre_planificado_snapshot AS "nombrePlanificado",es_sustitucion AS sustitucion,orden_ejercicio AS orden,
+            COALESCE(series_programadas,0)+series_adicionales AS series,repeticiones_min AS "repsMin",repeticiones_max AS "repsMax",descanso_segundos AS descanso,unidad_programada AS unidad,se.notas,se.series_programadas AS "seriesProgramadas",se.series_adicionales AS "seriesAdicionales",ex.icono,
+            (SELECT string_agg(g.codigo,',' ORDER BY g.nombre) FROM ejercicios_musculos em JOIN grupos_musculares g USING(id_grupo_muscular) WHERE em.id_ejercicio=ex.id_ejercicio AND em.tipo_participacion='PRINCIPAL' AND g.activo) AS "codigoMusculo",
+            (SELECT string_agg(q.codigo,',' ORDER BY q.nombre) FROM ejercicios_equipamientos eq JOIN equipamientos q USING(id_equipamiento) WHERE eq.id_ejercicio=ex.id_ejercicio AND q.activo) AS "codigoEquipo",
+            (SELECT m.recurso_url FROM ejercicios_multimedia m WHERE m.id_ejercicio=ex.id_ejercicio AND m.activo AND m.tipo='IMAGEN' ORDER BY (m.recurso_url LIKE '/api/v1/%') DESC,m.orden,m.id_multimedia LIMIT 1) AS imagen
+            FROM sesion_ejercicios se JOIN ejercicios ex ON ex.id_ejercicio=se.id_ejercicio_realizado WHERE se.id_sesion=? ORDER BY orden_ejercicio
+            """,id);
+        var sets=db.queryForList("""
+            SELECT st.id_serie AS id,st.id_sesion_ejercicio AS ejercicio,st.numero_serie AS numero,st.repeticiones,st.carga,st.unidad_carga AS unidad,st.duracion_segundos AS duracion,st.notas
+            FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) WHERE e.id_sesion=? ORDER BY st.numero_serie
+            """,id);
+        var segments=db.queryForList("""
+            SELECT d.id_serie AS serie,d.orden,d.repeticiones,d.carga,d.unidad_carga AS unidad,d.duracion_segundos AS duracion,d.notas
+            FROM serie_segmentos d JOIN series_entrenamiento st USING(id_serie) JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+            WHERE e.id_sesion=? ORDER BY d.orden
+            """,id);
+        for(var st:sets) st.put("segmentos",segments.stream().filter(d -> d.get("serie").equals(st.get("id"))).toList());
+        for(var e:exercises) {
+            e.put("registros",sets.stream().filter(st -> st.get("ejercicio").equals(e.get("id"))).toList());
+            e.put("icono",com.fittrack.backend.ejercicios.IconoEjercicio.resolver((String)e.get("icono"),Arrays.asList(Objects.toString(e.get("codigoMusculo"),"").split(",")),Arrays.asList(Objects.toString(e.get("codigoEquipo"),"").split(","))));
+            e.put("multimedia",e.get("imagen")==null ? List.of() : List.of(Map.of("tipo","IMAGEN","recursoUrl",e.get("imagen"))));
+        }
+        long target=exercises.stream().mapToLong(e -> number(e,"series")).sum();
+        long done=exercises.stream().filter(e -> sets.stream().anyMatch(st -> st.get("ejercicio").equals(e.get("id")))).count();
+        long extra=sets.stream().filter(st -> exercises.stream().anyMatch(e -> e.get("id").equals(st.get("ejercicio")) && number(st,"numero")>(e.get("seriesProgramadas")==null?0:number(e,"seriesProgramadas")))).count();
+        var volume=db.queryForObject("SELECT COALESCE(sum(st.carga_kg_normalizada*st.repeticiones),0) FROM serie_tramos st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) WHERE e.id_sesion=?",BigDecimal.class,id);
+        var groups=db.queryForList("SELECT DISTINCT g.codigo,g.nombre FROM sesion_ejercicios e JOIN ejercicios_musculos m ON m.id_ejercicio=e.id_ejercicio_realizado AND m.tipo_participacion='PRINCIPAL' JOIN grupos_musculares g USING(id_grupo_muscular) WHERE e.id_sesion=? AND EXISTS(SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio) ORDER BY g.nombre",id);
+        s.put("resumen",Map.of("ejercicios",done,"series",sets.size(),"seriesObjetivo",target,"seriesFaltantes",Math.max(0,target-sets.size()),"seriesAdicionales",extra,"volumen",volume,"grupos",groups));
+        s.put("ejercicios",exercises); return s;
+    }
+    private void writable(long user,long id) {
+        var s=sessions.findByIdAndUsuario(id,user).orElseThrow(EntrenamientoRepository::absent);
+        if(!Set.of("EN_PROGRESO","PENDIENTE_COMPLETAR").contains(s.estado)) throw new ResponseStatusException(HttpStatus.CONFLICT,"La sesión ya está cerrada.");
+    }
+    public Map<String,Object> saveSet(long user,long id,long exercise,int number,Serie r) {
+        lock(user); writable(user,id);
+        var e=one("SELECT COALESCE(series_programadas,0)+series_adicionales AS series FROM sesion_ejercicios WHERE id_sesion=? AND id_sesion_ejercicio=?",id,exercise);
+        if(number<1 || number>number(e,"series")) throw invalid();
+        validateSegment(r.repeticiones(),r.carga(),r.unidad(),r.duracion());
+        var drops=r.segmentos()==null ? List.<Segmento>of() : r.segmentos();
+        for(var d:drops) validateSegment(d.repeticiones(),d.carga(),d.unidad(),d.duracion());
+        long serie=db.queryForObject("""
+            INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada,duracion_segundos,notas)
+            VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id_sesion_ejercicio,numero_serie) DO UPDATE SET repeticiones=EXCLUDED.repeticiones,carga=EXCLUDED.carga,unidad_carga=EXCLUDED.unidad_carga,carga_kg_normalizada=EXCLUDED.carga_kg_normalizada,duracion_segundos=EXCLUDED.duracion_segundos,notas=EXCLUDED.notas,fecha_registro=CURRENT_TIMESTAMP RETURNING id_serie
+            """,Long.class,exercise,number,r.repeticiones(),r.carga(),r.unidad()==null ? null : r.unidad().name(),kg(r.carga(),r.unidad()),r.duracion(),r.notas());
+        db.update("DELETE FROM serie_segmentos WHERE id_serie=?",serie);
+        int order=1;
+        for(var d:drops) db.update("INSERT INTO serie_segmentos(id_serie,orden,repeticiones,carga,unidad_carga,carga_kg_normalizada,duracion_segundos,notas) VALUES (?,?,?,?,?,?,?,?)",serie,++order,d.repeticiones(),d.carga(),d.unidad()==null ? null : d.unidad().name(),kg(d.carga(),d.unidad()),d.duracion(),d.notas());
+        return session(user,id);
+    }
+    private static void validateSegment(Integer reps,BigDecimal load,Unidad unit,Integer duration) {
+        if((load==null)!=(unit==null) || reps==null && duration==null && (load==null || load.signum()<=0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Registra al menos un dato de la serie antes de completarla.");
+    }
+    private static BigDecimal kg(BigDecimal load,Unidad unit) {
+        return load==null ? null : load.multiply(unit==Unidad.LB ? new BigDecimal("0.45359237") : BigDecimal.ONE).setScale(2,RoundingMode.HALF_UP);
+    }
+    public Map<String,Object> extra(long user,long id,long exercise) {
+        lock(user); writable(user,id);
+        var e=one("SELECT COALESCE(series_programadas,0)+series_adicionales AS series FROM sesion_ejercicios WHERE id_sesion=? AND id_sesion_ejercicio=?",id,exercise);
+        if(number(e,"series")>=200) throw invalid();
+        db.update("UPDATE sesion_ejercicios SET series_adicionales=series_adicionales+1 WHERE id_sesion_ejercicio=?",exercise);
+        return session(user,id);
+    }
+    public Map<String,Object> substitute(long user,long id,long exercise,long replacement) {
+        lock(user); writable(user,id); accessible(user,replacement);
+        var e=one("SELECT id_ejercicio_planificado AS planificado FROM sesion_ejercicios WHERE id_sesion=? AND id_sesion_ejercicio=?",id,exercise);
+        if(db.queryForObject("SELECT count(*) FROM series_entrenamiento WHERE id_sesion_ejercicio=?",Integer.class,exercise)>0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Sustituye antes de registrar series.");
+        db.update("UPDATE sesion_ejercicios SET id_ejercicio_realizado=?,nombre_realizado_snapshot=(SELECT nombre FROM ejercicios WHERE id_ejercicio=?),es_sustitucion=? WHERE id_sesion_ejercicio=?",replacement,replacement,replacement!=number(e,"planificado"),exercise);
+        return session(user,id);
+    }
+    public Map<String,Object> close(long user,long id,Estado state) {
+        lock(user); var s=session(user,id);
+        if(state.name().equals(s.get("estado"))) return s;
+        writable(user,id);
+        if(state==Estado.COMPLETADO && db.queryForObject("SELECT count(*) FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) WHERE e.id_sesion=?",Integer.class,id)==0) throw invalid();
+        db.update("UPDATE sesiones_entrenamiento SET estado=?,hora_fin=COALESCE(hora_fin,CURRENT_TIMESTAMP),duracion_segundos=COALESCE(duracion_segundos,GREATEST(0,EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-hora_inicio))::int)),fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_sesion=?",state.name(),id);
+        return session(user,id);
+    }
+    public Map<String,Object> progress(long user,LocalDate date) {
+        var totals=one("SELECT count(*) AS completados,COALESCE(sum(duracion_segundos),0) AS segundos,count(*) FILTER(WHERE fecha_entrenamiento>=? AND fecha_entrenamiento<=?) AS semana,count(*) FILTER(WHERE fecha_entrenamiento>=? AND fecha_entrenamiento<=?) AS mes FROM sesiones_entrenamiento WHERE id_usuario=? AND estado='COMPLETADO'",date.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),date,date.withDayOfMonth(1),date,user);
+        totals.put("volumen",db.queryForObject("SELECT COALESCE(sum(st.carga_kg_normalizada*st.repeticiones),0) FROM serie_tramos st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) JOIN sesiones_entrenamiento s USING(id_sesion) WHERE s.id_usuario=? AND s.estado='COMPLETADO'",BigDecimal.class,user));
+        totals.put("historial",db.queryForList("""
+            SELECT s.id_sesion AS id,s.fecha_entrenamiento::text AS fecha,s.nombre_rutina_snapshot AS nombre,s.estado,s.duracion_segundos AS duracion,
+            (SELECT count(*) FROM sesion_ejercicios e WHERE e.id_sesion=s.id_sesion AND EXISTS(SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio)) AS ejercicios,
+            COALESCE((SELECT sum(st.carga_kg_normalizada*st.repeticiones) FROM serie_tramos st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) WHERE e.id_sesion=s.id_sesion),0) AS volumen
+            FROM sesiones_entrenamiento s WHERE s.id_usuario=? ORDER BY s.fecha_creacion DESC,s.id_sesion DESC LIMIT 30
+            """,user));
+        totals.put("evolucion",db.queryForList("""
+            SELECT s.fecha_entrenamiento::text AS fecha,COALESCE(sum(st.carga_kg_normalizada*st.repeticiones),0) AS volumen
+            FROM sesiones_entrenamiento s LEFT JOIN sesion_ejercicios e USING(id_sesion) LEFT JOIN serie_tramos st USING(id_sesion_ejercicio)
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' GROUP BY s.fecha_entrenamiento ORDER BY s.fecha_entrenamiento DESC LIMIT 12
+            """,user));
+        totals.put("frecuencia",db.queryForList("SELECT date_trunc('week',fecha_entrenamiento)::date::text AS fecha,count(*) AS sesiones FROM sesiones_entrenamiento WHERE id_usuario=? AND estado='COMPLETADO' GROUP BY 1 ORDER BY 1 DESC LIMIT 12",user));
+        totals.put("distribucion",db.queryForList("""
+            SELECT g.codigo,g.nombre,count(DISTINCT e.id_sesion_ejercicio) AS realizados FROM sesiones_entrenamiento s
+            JOIN sesion_ejercicios e USING(id_sesion) JOIN ejercicios_musculos m ON m.id_ejercicio=e.id_ejercicio_realizado AND m.tipo_participacion='PRINCIPAL'
+            JOIN grupos_musculares g USING(id_grupo_muscular) WHERE s.id_usuario=? AND s.estado='COMPLETADO'
+            AND EXISTS(SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio) GROUP BY g.id_grupo_muscular ORDER BY realizados DESC,g.nombre
+            """,user));
+        totals.put("ejercicios",db.queryForList("""
+            SELECT e.id_ejercicio AS id,e.nombre,e.nombre_en AS "nombreEn" FROM ejercicios e JOIN sesion_ejercicios se ON se.id_ejercicio_realizado=e.id_ejercicio
+            JOIN sesiones_entrenamiento s USING(id_sesion) JOIN serie_tramos st USING(id_sesion_ejercicio)
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND st.carga_kg_normalizada IS NOT NULL
+            GROUP BY e.id_ejercicio HAVING count(DISTINCT s.fecha_entrenamiento)>=2 ORDER BY e.nombre
+            """,user));
+        return totals;
+    }
+    public List<Map<String,Object>> loadHistory(long user,long exercise) {
+        return db.queryForList("""
+            SELECT s.fecha_entrenamiento::text AS fecha,max(st.carga_kg_normalizada) AS carga FROM sesiones_entrenamiento s
+            JOIN sesion_ejercicios e USING(id_sesion) JOIN serie_tramos st USING(id_sesion_ejercicio)
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND e.id_ejercicio_realizado=? AND st.carga_kg_normalizada IS NOT NULL
+            GROUP BY s.fecha_entrenamiento ORDER BY s.fecha_entrenamiento DESC LIMIT 30
+            """,user,exercise);
+    }
+
+}

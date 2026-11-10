@@ -10,6 +10,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 @org.springframework.test.context.ActiveProfiles("test")
 class FitTrackBackendApplicationTests {
     @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.notificaciones.NotificacionRepository notificaciones;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.ejercicios.ImagenService imagenes;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.entrenamiento.EntrenamientoRepository entrenamiento;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.ejercicios.EjercicioRepository ejercicios;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.ejercicios.CatalogoRepository catalogo;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.perfiles.PerfilService perfiles;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.usuarios.IdentidadFederadaRepository identidades;

@@ -33,7 +33,7 @@ class PerfilPostgresTests {
     static final String USER = System.getenv().getOrDefault("FITTRACK_TEST_DB_USER", "fittrack_app");
     static final String PASSWORD = System.getenv("FITTRACK_DB_PASSWORD");
     static Flyway flyway(String schema) {
-        return Flyway.configure().dataSource(URL, USER, PASSWORD).schemas(schema).defaultSchema(schema).load();
+        return Flyway.configure().dataSource(URL, USER, PASSWORD).schemas(schema).defaultSchema(schema).target("11").load();
     }
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
         // Exercise an existing V9 deployment upgrading through V10 and V11 at Boot startup.
@@ -216,7 +216,7 @@ class PerfilPostgresTests {
         assertEquals(1, count("perfiles")); assertEquals(1, count("mediciones_corporales")); assertEquals(1, count("usuarios_objetivos"));
     }
     @Test void migracionDesdeV9YDespliegueLimpioV1AV11() throws Exception {
-        assertEquals(11L, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version IS NOT NULL", Long.class));
+        assertEquals(11L, jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version::int <= 11", Long.class));
         String clean = SCHEMA + "_clean";
         try {
             var f = flyway(clean); assertEquals(11, f.migrate().migrationsExecuted); f.validate();

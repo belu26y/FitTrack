@@ -1,0 +1,242 @@
+package com.fittrack.backend.entrenamiento;
+
+import java.sql.DriverManager;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import jakarta.servlet.Filter;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+import com.fittrack.backend.usuarios.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** Real PostgreSQL in disposable, uniquely named schemas; never writes public application data. */
+@SpringBootTest
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named = "FITTRACK_TEST_DB_URL", matches = ".+")
+class FinalPostgresTests {
+    static final String SCHEMA = "final_test_" + UUID.randomUUID().toString().replace("-", "");
+    static final String URL = System.getenv("FITTRACK_TEST_DB_URL");
+    static final String USER = System.getenv().getOrDefault("FITTRACK_TEST_DB_USER", "fittrack_app");
+    static final String PASSWORD = System.getenv("FITTRACK_DB_PASSWORD");
+    static Flyway flyway(String schema) {
+        return Flyway.configure().dataSource(URL, USER, PASSWORD).schemas(schema).defaultSchema(schema).target("15").load();
+    }
+    static final java.nio.file.Path UPLOAD=java.nio.file.Path.of("target","uploads-"+SCHEMA).toAbsolutePath();
+    @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
+        // Exercise an existing V14 deployment upgrading at Boot startup.
+        Flyway.configure().dataSource(URL, USER, PASSWORD).schemas(SCHEMA).defaultSchema(SCHEMA)
+                .target("14").load().migrate();
+        r.add("fittrack.upload.directory",()->UPLOAD.toString());
+        r.add("spring.datasource.url", () -> URL);
+        r.add("spring.datasource.username", () -> USER);
+        r.add("spring.datasource.password", () -> PASSWORD);
+        r.add("spring.datasource.hikari.schema", () -> SCHEMA);
+        r.add("spring.flyway.default-schema", () -> SCHEMA);
+        r.add("spring.flyway.schemas", () -> SCHEMA);
+        r.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+    }
+    @AfterAll static void cleanup() throws Exception {
+        dropTestSchema(SCHEMA);
+        if(!UPLOAD.startsWith(java.nio.file.Path.of("target").toAbsolutePath()) || !UPLOAD.getFileName().toString().equals("uploads-"+SCHEMA)) throw new IllegalArgumentException("Unsafe test directory");
+        if(java.nio.file.Files.exists(UPLOAD)) {
+            java.util.List<java.nio.file.Path> paths;
+            try(var stream=java.nio.file.Files.walk(UPLOAD)) { paths=stream.sorted(java.util.Comparator.reverseOrder()).toList(); }
+            for(var path:paths)java.nio.file.Files.deleteIfExists(path);
+        }
+    }
+    static void dropTestSchema(String schema) throws Exception {
+        if (!schema.matches("final_test_[a-f0-9]{32}(_clean|_upgrade)?")) throw new IllegalArgumentException("Not a test schema");
+        try (var c = DriverManager.getConnection(URL, USER, PASSWORD); var s = c.createStatement()) {
+            s.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+    @Autowired WebApplicationContext context;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired TokenService tokens;
+    @Autowired TransactionTemplate tx;
+    MockMvc mvc;
+    long user, group, equipment;
+    String bearer;
+    @BeforeEach void setup() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        user=createUser(); bearer=bearer(user);
+        group=jdbc.queryForObject("SELECT id_grupo_muscular FROM grupos_musculares WHERE codigo='PECHO'",Long.class);
+        equipment=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
+    }
+    long createUser() {
+        return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
+    }
+    String bearer(long id) { return tx.execute(s -> "Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now())); }
+
+    String routineBody() {
+        long e=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        return """
+          {"nombre":"Routine %s","descripcion":"Notes","grupos":[%d],"ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":8,"repsMax":12,"descanso":60,"unidad":"KG","notas":"Control"}]}
+          """.formatted(UUID.randomUUID(),group,e);
+    }
+    org.springframework.test.web.servlet.ResultActions write(String method,String path,String body) throws Exception {
+        var request="POST".equals(method)?post(path):put(path);
+        return mvc.perform(request.header("Authorization",bearer).contentType("application/json").content(body));
+    }
+    long id(org.springframework.test.web.servlet.ResultActions result) throws Exception {
+        return new tools.jackson.databind.ObjectMapper().readTree(result.andReturn().getResponse().getContentAsString()).get("id").asLong();
+    }
+    long routine() throws Exception { return id(write("POST","/api/v1/rutinas",routineBody()).andExpect(status().isCreated())); }
+    String plan(long routine,boolean rest) {
+        return "{\"nombre\":\"Plan\",\"dias\":["+Arrays.stream(EntrenamientoDto.Dia.values()).map(d -> "{\"dia\":\""+d+"\",\"idRutina\":"+(rest?"null":routine)+",\"descanso\":"+rest+"}").collect(java.util.stream.Collectors.joining(","))+"]}";
+    }
+    long start() throws Exception { long r=routine(); write("PUT","/api/v1/plan-actual",plan(r,false)).andExpect(status().isOk()); return id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk())); }
+    long exercise(long session) { return jdbc.queryForObject("SELECT id_sesion_ejercicio FROM sesion_ejercicios WHERE id_sesion=?",Long.class,session); }
+    String seriesPath(long s,long e,int number) { return "/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series/"+number; }
+    String set() { return "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"LB\",\"duracion\":null}"; }
+
+    String dropSet() { return "{\"repeticiones\":10,\"carga\":8,\"unidad\":\"KG\",\"segmentos\":[{\"repeticiones\":8,\"carga\":6,\"unidad\":\"KG\"},{\"repeticiones\":5,\"carga\":3,\"unidad\":\"KG\"}]}"; }
+    long custom() throws Exception {
+        long eq=jdbc.queryForObject("SELECT min(id_equipamiento) FROM equipamientos",Long.class);
+        String b="{\"nombre\":\"Custom "+UUID.randomUUID()+"\",\"dificultad\":\"PRINCIPIANTE\",\"principales\":["+group+"],\"secundarios\":[],\"equipamientos\":["+eq+"],\"multimedia\":[]}";
+        return id(write("POST","/api/v1/ejercicios",b).andExpect(status().isCreated()));
+    }
+    byte[] png() throws Exception { var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",out);return out.toByteArray(); }
+    org.springframework.test.web.servlet.ResultActions upload(long id,String name,String type,byte[] bytes) throws Exception {
+        return mvc.perform(multipart("/api/v1/ejercicios/"+id+"/imagen").file(new org.springframework.mock.web.MockMultipartFile("archivo",name,type,bytes)).header("Authorization",bearer));
+    }
+
+    @Test void iconosPersistenPersonalizadoAutomaticoYAislamiento() throws Exception {
+        long c=custom();
+        mvc.perform(get("/api/v1/ejercicios/"+c).header("Authorization",bearer)).andExpect(jsonPath("$.icono").value("PECHO")).andExpect(jsonPath("$.iconoElegido").isEmpty());
+        String body="{\"nombre\":\"Icono QA\",\"icono\":\"MANCUERNAS\",\"dificultad\":\"PRINCIPIANTE\",\"principales\":["+group+"],\"secundarios\":[],\"equipamientos\":["+equipment+"],\"multimedia\":[]}";
+        write("PUT","/api/v1/ejercicios/"+c,body).andExpect(status().isOk()).andExpect(jsonPath("$.icono").value("MANCUERNAS"));
+        mvc.perform(get("/api/v1/ejercicios/"+c).header("Authorization",bearer)).andExpect(jsonPath("$.iconoElegido").value("MANCUERNAS"));
+        write("PUT","/api/v1/ejercicios/"+c,body.replace("MANCUERNAS","INVALIDO")).andExpect(status().isBadRequest());
+        bearer=bearer(createUser());write("PUT","/api/v1/ejercicios/"+c,body).andExpect(status().isNotFound());
+        assertEquals("BARRA",com.fittrack.backend.ejercicios.IconoEjercicio.resolver(null,List.of("CUSTOM"),List.of("BARRA")));
+        assertEquals("GENERAL",com.fittrack.backend.ejercicios.IconoEjercicio.resolver(null,List.of(),List.of()));
+        for(var icon:com.fittrack.backend.ejercicios.IconoEjercicio.values()) assertEquals(icon.name(),com.fittrack.backend.ejercicios.IconoEjercicio.resolver(icon.name(),List.of("PECHO"),List.of()));
+    }
+    @Test void diasCanonicosDespuesDeGuardarEnOrdenInverso() throws Exception {
+        long r=routine(); var all=new ArrayList<>(Arrays.asList(EntrenamientoDto.Dia.values()));Collections.reverse(all);
+        String body="{\"nombre\":\"Semana QA\",\"dias\":["+all.stream().map(d->"{\"dia\":\""+d+"\",\"idRutina\":"+r+",\"descanso\":false}").collect(java.util.stream.Collectors.joining(","))+"]}";
+        write("PUT","/api/v1/plan-actual",body).andExpect(status().isOk()).andExpect(jsonPath("$.dias[0].dia").value("LUNES")).andExpect(jsonPath("$.dias[6].dia").value("DOMINGO"));
+        String json=mvc.perform(get("/api/v1/plan-actual").header("Authorization",bearer)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var data=new tools.jackson.databind.ObjectMapper().readTree(json).get("dias");
+        var actual=new ArrayList<String>();for(var day:data)actual.add(day.get("dia").asText());
+        assertEquals(List.of("LUNES","MARTES","MIERCOLES","JUEVES","VIERNES","SABADO","DOMINGO"),actual);
+        mvc.perform(get("/api/v1/rutinas").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$[0].dias").value("LUNES, MARTES, MIERCOLES, JUEVES, VIERNES, SABADO, DOMINGO"));
+    }
+    @Test void resumenPendienteCompletarCerradoDropsExtraEHistorialPrivado() throws Exception {
+        long s=start(),e=exercise(s);
+        write("PUT",seriesPath(s,e,1),dropSet()).andExpect(status().isOk());
+        write("POST","/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series","{}").andExpect(status().isOk());
+        write("PUT",seriesPath(s,e,4),"{\"repeticiones\":10,\"carga\":10,\"unidad\":\"KG\"}").andExpect(status().isOk());
+        write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"PENDIENTE_COMPLETAR\"}").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PENDIENTE_COMPLETAR")).andExpect(jsonPath("$.resumen.series").value(2)).andExpect(jsonPath("$.resumen.seriesFaltantes").value(2)).andExpect(jsonPath("$.resumen.seriesAdicionales").value(1)).andExpect(jsonPath("$.resumen.volumen").value(243)).andExpect(jsonPath("$.resumen.ejercicios").value(1)).andExpect(jsonPath("$.ejercicios[0].icono").value("PECHO"));
+        write("PUT",seriesPath(s,e,2),"{\"duracion\":30}").andExpect(status().isOk());
+        write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(jsonPath("$.estado").value("COMPLETADO")).andExpect(jsonPath("$.resumen.series").value(3)).andExpect(jsonPath("$.ejercicios[0].registros[0].segmentos.length()").value(2));
+        write("PUT",seriesPath(s,e,2),set()).andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer)).andExpect(jsonPath("$.historial[0].id").value(s));
+        bearer=bearer(createUser());mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(status().isNotFound());
+    }
+    long notification(long owner,String title) { return jdbc.queryForObject("INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje) VALUES (?,'SISTEMA',?,'Mensaje QA') RETURNING id_notificacion",Long.class,owner,title); }
+    @Test void referenciaVideoPersistenteValidadaYPrivada() throws Exception {
+        long c=custom();
+        String body="{\"nombre\":\"Video QA\",\"dificultad\":\"PRINCIPIANTE\",\"principales\":["+group+"],\"secundarios\":[],\"equipamientos\":["+equipment+"],\"multimedia\":[{\"tipo\":\"VIDEO\",\"recursoUrl\":\"https://example.test/tecnica\",\"descripcion\":\"Técnica de remo\"}]}";
+        write("PUT","/api/v1/ejercicios/"+c,body).andExpect(status().isOk()).andExpect(jsonPath("$.multimedia[0].tipo").value("VIDEO"));
+        mvc.perform(get("/api/v1/ejercicios/"+c).header("Authorization",bearer)).andExpect(jsonPath("$.multimedia[0].recursoUrl").value("https://example.test/tecnica"));
+        for(String invalid:List.of("javascript:alert(1)","http://example.test/tecnica","https://user:password@example.test/tecnica","data:text/html,test"))
+            write("PUT","/api/v1/ejercicios/"+c,body.replace("https://example.test/tecnica",invalid)).andExpect(status().isBadRequest());
+        bearer=bearer(createUser());mvc.perform(get("/api/v1/ejercicios/"+c).header("Authorization",bearer)).andExpect(status().isNotFound());
+        write("PUT","/api/v1/ejercicios/"+c,body).andExpect(status().isNotFound());
+    }
+    @Test void migracionV16SoloAmpliaTipoYConservaRecursos() throws Exception {
+        String upgrade=SCHEMA+"_upgrade",clean=SCHEMA+"_clean";
+        try {
+            flyway(upgrade).migrate();
+            try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var st=c.createStatement()) {
+                st.execute("INSERT INTO "+upgrade+".ejercicios_multimedia(id_ejercicio,tipo,recurso_url) SELECT min(id_ejercicio),'GIF','https://example.test/old.gif' FROM "+upgrade+".ejercicios");
+            }
+            var upgraded=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(upgrade).defaultSchema(upgrade).target("16").load();
+            assertEquals(1,upgraded.migrate().migrationsExecuted);upgraded.validate();
+            try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var st=c.createStatement()) {
+                st.execute("INSERT INTO "+upgrade+".ejercicios_multimedia(id_ejercicio,tipo,recurso_url) SELECT min(id_ejercicio),'VIDEO','https://example.test/new' FROM "+upgrade+".ejercicios");
+                try(var rs=st.executeQuery("SELECT count(*) FROM "+upgrade+".ejercicios_multimedia WHERE tipo IN ('GIF','VIDEO')")) { rs.next();assertEquals(2,rs.getInt(1)); }
+            }
+            var fresh=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(clean).defaultSchema(clean).target("16").load();
+            assertEquals(16,fresh.migrate().migrationsExecuted);fresh.validate();
+        } finally { dropTestSchema(upgrade);dropTestSchema(clean); }
+    }
+    @Test void notificacionesPropiasContadorLecturaIdempotenteYAislamiento() throws Exception {
+        long own=notification(user,"Propia"),other=createUser(),foreign=notification(other,"Privada");notification(user,"Segunda");
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store")).andExpect(jsonPath("$.total").value(2)).andExpect(jsonPath("$.contenido[0].titulo").value("Segunda"));
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer)).andExpect(jsonPath("$.noLeidas").value(2));
+        for(int i=0;i<2;i++)mvc.perform(put("/api/v1/notificaciones/"+own+"/lectura").header("Authorization",bearer)).andExpect(status().isNoContent());
+        mvc.perform(put("/api/v1/notificaciones/"+foreign+"/lectura").header("Authorization",bearer)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer)).andExpect(jsonPath("$.noLeidas").value(1));
+        mvc.perform(put("/api/v1/notificaciones/lectura").header("Authorization",bearer)).andExpect(status().isNoContent());
+        assertFalse(jdbc.queryForObject("SELECT leida FROM notificaciones WHERE id_notificacion=?",Boolean.class,foreign));
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer)).andExpect(jsonPath("$.noLeidas").value(0));
+        bearer=bearer(createUser());mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(jsonPath("$.total").value(0));
+        mvc.perform(get("/api/v1/notificaciones")).andExpect(status().isUnauthorized());
+    }
+    @Test void paginacionNoExponeAjenoYRechazaLimites() throws Exception {
+        for(int i=0;i<23;i++)notification(user,"Aviso "+i);
+        mvc.perform(get("/api/v1/notificaciones?pagina=1&tamano=20").header("Authorization",bearer)).andExpect(jsonPath("$.contenido.length()").value(3)).andExpect(jsonPath("$.total").value(23));
+        for(String q:List.of("pagina=-1","tamano=0","tamano=51","pagina=x"))mvc.perform(get("/api/v1/notificaciones?"+q).header("Authorization",bearer)).andExpect(status().isBadRequest());
+    }
+    @Test void contextoSoloParaAnalisisPropioVisible() throws Exception {
+        long analysis=jdbc.queryForObject("INSERT INTO analisis_progreso(id_usuario,tipo_alcance,metrica,fecha_inicio_periodo,fecha_fin_periodo,clasificacion) VALUES (?,'GLOBAL','VOLUMEN',CURRENT_DATE,CURRENT_DATE,'PROGRESO') RETURNING id_analisis",Long.class,user);
+        long feedback=jdbc.queryForObject("INSERT INTO retroalimentaciones(id_usuario,id_analisis,tipo,titulo,mensaje,generado_por) VALUES (?,?,'PROGRESO','QA','QA','REGLAS') RETURNING id_retroalimentacion",Long.class,user,analysis);
+        long n=notification(user,"Contexto propio");jdbc.update("UPDATE notificaciones SET id_retroalimentacion=? WHERE id_notificacion=?",feedback,n);
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(jsonPath("$.contenido[0].tipo").value("PROGRESO")).andExpect(jsonPath("$.contenido[0].contexto").value("/app/progreso"));
+        jdbc.update("UPDATE retroalimentaciones SET visible=false WHERE id_retroalimentacion=?",feedback);
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(jsonPath("$.contenido[0].contexto").isEmpty());
+        jdbc.update("UPDATE retroalimentaciones SET visible=true,id_usuario=? WHERE id_retroalimentacion=?",createUser(),feedback);
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(jsonPath("$.contenido[0].contexto").isEmpty()).andExpect(jsonPath("$.contenido[0].tipo").value("SISTEMA"));
+    }
+    @Test void imagenConDimensionesExcesivasExplicaRechazo() throws Exception {
+        var output=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4001,4000,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",output);
+        upload(custom(),"large.png","image/png",output.toByteArray()).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("IMAGEN_DIMENSIONES"));
+    }
+    @Test void uploadErroresEspecificosNoDeshacenEjercicio() throws Exception {
+        long c=custom();
+        upload(c,"photo.png","image/png",new byte[]{1,2,3}).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("IMAGEN_FORMATO"));
+        upload(c,"photo.png","image/png",new byte[5*1024*1024+1]).andExpect(status().isPayloadTooLarge()).andExpect(jsonPath("$.codigo").value("IMAGEN_TAMANO"));
+        // A regular file used as storage root reproduces an invalid FITTRACK_UPLOAD_DIR without changing global configuration.
+        var blocked=UPLOAD.resolveSibling("blocked-"+SCHEMA);java.nio.file.Files.writeString(blocked,"QA");
+        try {
+            var service=new com.fittrack.backend.ejercicios.ImagenService(context.getBean(com.fittrack.backend.ejercicios.EjercicioRepository.class),jdbc,blocked.toString());
+            byte[] bytes=png();
+            var error=assertThrows(org.springframework.web.server.ResponseStatusException.class,()->tx.execute(status->service.upload(user,c,new org.springframework.mock.web.MockMultipartFile("archivo","photo.png","image/png",bytes))));
+            assertEquals(500,error.getStatusCode().value());
+            assertTrue(error.getReason().contains("almacenamiento"));
+        } finally { java.nio.file.Files.delete(blocked); }
+        mvc.perform(get("/api/v1/ejercicios/"+c).header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.multimedia.length()").value(0));
+        upload(c,"photo.png","image/png",png()).andExpect(status().isOk());
+    }
+    @Test void migracionV15LimpiaYUpgradeConservaDatos() throws Exception {
+        assertEquals(15,jdbc.queryForObject("SELECT max(version::int) FROM flyway_schema_history WHERE version::int<=15",Integer.class));
+        String clean=SCHEMA+"_clean",upgrade=SCHEMA+"_upgrade";
+        try {
+            assertEquals(15,flyway(clean).migrate().migrationsExecuted);flyway(clean).validate();
+            Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(upgrade).defaultSchema(upgrade).target("14").load().migrate();
+            assertEquals(1,flyway(upgrade).migrate().migrationsExecuted);flyway(upgrade).validate();
+            try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var st=c.createStatement();var rs=st.executeQuery("SELECT count(*),count(icono) FROM "+upgrade+".ejercicios")) { rs.next();assertEquals(48,rs.getInt(1));assertEquals(0,rs.getInt(2)); }
+        } finally { dropTestSchema(clean);dropTestSchema(upgrade); }
+    }
+}

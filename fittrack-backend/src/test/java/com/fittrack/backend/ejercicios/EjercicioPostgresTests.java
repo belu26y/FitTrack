@@ -1,0 +1,188 @@
+package com.fittrack.backend.ejercicios;
+
+import java.sql.DriverManager;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.*;
+import jakarta.servlet.Filter;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+import com.fittrack.backend.usuarios.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** Real PostgreSQL in disposable, uniquely named schemas; never writes public application data. */
+@SpringBootTest
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named = "FITTRACK_TEST_DB_URL", matches = ".+")
+class EjercicioPostgresTests {
+    static final String SCHEMA = "f32_test_" + UUID.randomUUID().toString().replace("-", "");
+    static final String URL = System.getenv("FITTRACK_TEST_DB_URL");
+    static final String USER = System.getenv().getOrDefault("FITTRACK_TEST_DB_USER", "fittrack_app");
+    static final String PASSWORD = System.getenv("FITTRACK_DB_PASSWORD");
+    static Flyway flyway(String schema) {
+        return Flyway.configure().dataSource(URL, USER, PASSWORD).schemas(schema).defaultSchema(schema).target("12").load();
+    }
+    @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
+        // Upgrade the existing V11 deployment before exercising the API.
+        Flyway.configure().dataSource(URL, USER, PASSWORD).schemas(SCHEMA).defaultSchema(SCHEMA)
+                .target("11").load().migrate();
+        r.add("spring.datasource.url", () -> URL);
+        r.add("spring.datasource.username", () -> USER);
+        r.add("spring.datasource.password", () -> PASSWORD);
+        r.add("spring.datasource.hikari.schema", () -> SCHEMA);
+        r.add("spring.flyway.default-schema", () -> SCHEMA);
+        r.add("spring.flyway.schemas", () -> SCHEMA);
+        r.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+    }
+    @AfterAll static void cleanup() throws Exception { dropTestSchema(SCHEMA); }
+    static void dropTestSchema(String schema) throws Exception {
+        if (!schema.matches("f32_test_[a-f0-9]{32}(_clean|_upgrade)?")) throw new IllegalArgumentException("Not a test schema");
+        try (var c = DriverManager.getConnection(URL, USER, PASSWORD); var s = c.createStatement()) {
+            s.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+    @Autowired WebApplicationContext context;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired TokenService tokens;
+    @Autowired TransactionTemplate tx;
+    MockMvc mvc;
+    long user, group, equipment;
+    String bearer;
+    @BeforeEach void setup() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
+        user=createUser(); bearer=bearer(user);
+        group=jdbc.queryForObject("SELECT id_grupo_muscular FROM grupos_musculares WHERE codigo='PECHO'",Long.class);
+        equipment=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
+    }
+    long createUser() {
+        return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
+    }
+    String bearer(long id) { return tx.execute(s -> "Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now())); }
+    String body() {
+        return """
+          {"nombre":"Custom %s","descripcion":"Description","instrucciones":"Instructions","dificultad":"INTERMEDIO","principales":[%d],"secundarios":[],"equipamientos":[%d],"multimedia":[]}
+          """.formatted(UUID.randomUUID(),group,equipment);
+    }
+    org.springframework.test.web.servlet.ResultActions save(String method,Long id,String body) throws Exception {
+        var req=id==null ? post("/api/v1/ejercicios") : put("/api/v1/ejercicios/"+id);
+        return mvc.perform(req.header("Authorization",bearer).contentType("application/json").content(body));
+    }
+    long create() throws Exception {
+        var content=save("POST",null,body()).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return new tools.jackson.databind.ObjectMapper().readTree(content).get("id").asLong();
+    }
+
+    @Test void catalogoInicialRelacionesYMetadata() throws Exception {
+        assertEquals(48,jdbc.queryForObject("SELECT count(*) FROM ejercicios WHERE es_catalogo_sistema",Integer.class));
+        assertEquals(13,jdbc.queryForObject("SELECT count(*) FROM grupos_musculares WHERE es_catalogo_sistema",Integer.class));
+        assertEquals(11,jdbc.queryForObject("SELECT count(*) FROM equipamientos",Integer.class));
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM ejercicios e WHERE es_catalogo_sistema AND (NOT EXISTS(SELECT 1 FROM ejercicios_musculos m WHERE m.id_ejercicio=e.id_ejercicio AND tipo_participacion='PRINCIPAL') OR NOT EXISTS(SELECT 1 FROM ejercicios_equipamientos q WHERE q.id_ejercicio=e.id_ejercicio))",Integer.class));
+        mvc.perform(get("/api/v1/ejercicios/metadata").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.grupos.length()").value(13)).andExpect(jsonPath("$.equipamientos.length()").value(11));
+    }
+    @Test void listadoPaginadoYDetalleSinInstruccionesEnCards() throws Exception {
+        mvc.perform(get("/api/v1/ejercicios?tamano=5&pagina=1").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(5)).andExpect(jsonPath("$.total").value(48)).andExpect(jsonPath("$.pagina").value(1)).andExpect(jsonPath("$.contenido[0].instrucciones").isEmpty());
+        long id=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.editable").value(false)).andExpect(jsonPath("$.principales[0].codigo").value("PECHO")).andExpect(jsonPath("$.secundarios.length()").value(2)).andExpect(jsonPath("$.instrucciones").isNotEmpty()).andExpect(header().string("Cache-Control","no-store"));
+    }
+    @ParameterizedTest @CsvSource({"texto,PRESS", "dificultad,AVANZADO", "origen,SISTEMA"})
+    void filtrosIndividuales(String key,String value) throws Exception {
+        mvc.perform(get("/api/v1/ejercicios").param(key,value).header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0]").exists());
+    }
+    @Test void grupoEquipamientoYFiltrosCombinados() throws Exception {
+        for(String query:List.of("grupo="+group,"equipamiento="+equipment,"texto=PRESS&grupo="+group+"&equipamiento="+equipment+"&dificultad=INTERMEDIO&origen=SISTEMA"))
+            mvc.perform(get("/api/v1/ejercicios?"+query).header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0]").exists());
+        mvc.perform(get("/api/v1/ejercicios?texto=zzzz_no_matches").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(0));
+    }
+    @Test void crearActualizarArchivarIdempotente() throws Exception {
+        long id=create(); String json=body();
+        save("PUT",id,json).andExpect(status().isOk()).andExpect(jsonPath("$.editable").value(true)).andExpect(jsonPath("$.origen").value("PERSONALIZADO"));
+        save("PUT",id,json).andExpect(status().isOk());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM ejercicios_musculos WHERE id_ejercicio=?",Integer.class,id));
+        for(int i=0;i<2;i++) mvc.perform(delete("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/ejercicios?origen=PERSONALIZADO").header("Authorization",bearer)).andExpect(jsonPath("$.total").value(0));
+        assertFalse(jdbc.queryForObject("SELECT activo FROM ejercicios WHERE id_ejercicio=?",Boolean.class,id));
+    }
+    @Test void usuarioAjenoNoPuedeVerEditarNiArchivar() throws Exception {
+        long id=create(); bearer=bearer(createUser());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNotFound());
+        save("PUT",id,body()).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/ejercicios?origen=PERSONALIZADO").header("Authorization",bearer)).andExpect(jsonPath("$.total").value(0));
+        assertTrue(jdbc.queryForObject("SELECT activo FROM ejercicios WHERE id_ejercicio=?",Boolean.class,id));
+    }
+    @Test void noEditarNiArchivarSistemaYRequiereAutenticacion() throws Exception {
+        long id=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        save("PUT",id,body()).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNotFound());
+        for(String path:List.of("/api/v1/ejercicios","/api/v1/ejercicios/metadata","/api/v1/ejercicios/"+id)) mvc.perform(get(path)).andExpect(status().isUnauthorized());
+    }
+    @Test void validaCamposRelacionesYRollback() throws Exception {
+        String b=body();
+        for(String invalid:List.of(b.replaceFirst("Custom [^\"]+"," "),b.replace("INTERMEDIO","INVALIDO"),b.replace("\"principales\":["+group+"]","\"principales\":[]"),b.replace("\"secundarios\":[]","\"secundarios\":["+group+"]"),b.replace("\"equipamientos\":["+equipment+"]","\"equipamientos\":[99999999]"),b.replace("\"principales\":["+group+"]","\"principales\":[99999999]")))
+            save("POST",null,invalid).andExpect(status().isBadRequest());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM ejercicios WHERE id_creador_usuario=?",Integer.class,user));
+    }
+    @Test void noConfiaEnPropietarioYSistemaDelCliente() throws Exception {
+        save("POST",null,body().replace("{","{\"idUsuario\":999,\"es_catalogo_sistema\":true,")).andExpect(status().isCreated()).andExpect(jsonPath("$.editable").value(true)).andExpect(jsonPath("$.origen").value("PERSONALIZADO"));
+        assertEquals(user,jdbc.queryForObject("SELECT id_creador_usuario FROM ejercicios WHERE id_creador_usuario=?",Long.class,user));
+    }
+    @Test void nombreDuplicadoInsensibleAMayusculasInclusoArchivado() throws Exception {
+        String b=body(); save("POST",null,b).andExpect(status().isCreated());
+        save("POST",null,b.replace("Custom","CUSTOM")).andExpect(status().isConflict());
+    }
+    @Test void gruposPrivadosAjenosNoSePuedenUsar() throws Exception {
+        long id=jdbc.queryForObject("INSERT INTO grupos_musculares(nombre,id_creador_usuario) VALUES ('Privado',?) RETURNING id_grupo_muscular",Long.class,createUser());
+        save("POST",null,body().replace("\"principales\":["+group+"]","\"principales\":["+id+"]")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/ejercicios/metadata").header("Authorization",bearer)).andExpect(jsonPath("$.grupos[?(@.id == "+id+")]").isEmpty());
+    }
+    @Test void multimediaActivaOrdenadaYValidaURLs() throws Exception {
+        String b=body().replace("\"multimedia\":[]","\"multimedia\":[{\"tipo\":\"GIF\",\"recursoUrl\":\"https://example.test/demo.gif\",\"descripcion\":\"Demo\"}]");
+        save("POST",null,b).andExpect(status().isCreated()).andExpect(jsonPath("$.multimedia[0].orden").value(1));
+        save("POST",null,b.replace("https://example.test/demo.gif","javascript:alert(1)")).andExpect(status().isBadRequest());
+    }
+    @ParameterizedTest @CsvSource({"pagina,-1","tamano,0","tamano,61","dificultad,INVALIDO","origen,INVALIDO","grupo,text"})
+    void parametrosInvalidos(String key,String value) throws Exception {
+        mvc.perform(get("/api/v1/ejercicios").param(key,value).header("Authorization",bearer)).andExpect(status().isBadRequest());
+    }
+    @Test void instalacionLimpiaYUpgradeV11AV12ConservanDatos() throws Exception {
+        assertEquals(12,jdbc.queryForObject("SELECT count(*) FROM flyway_schema_history WHERE success AND version::int<=12",Integer.class));
+        for(boolean upgrade:List.of(false,true)) {
+            String schema=SCHEMA+(upgrade ? "_upgrade" : "_clean");
+            try {
+                if(upgrade) {
+                    Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).target("11").load().migrate();
+                    try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var statement=c.createStatement()) {
+                        statement.execute("INSERT INTO "+schema+".ejercicios(nombre,es_catalogo_sistema) VALUES ('Legacy preserved',true)");
+                    }
+                }
+                var f=flyway(schema); assertEquals(upgrade ? 1 : 12,f.migrate().migrationsExecuted); f.validate();
+                try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var s=c.createStatement();var rs=s.executeQuery("SELECT count(*) FROM "+schema+".ejercicios WHERE es_catalogo_sistema")) { rs.next(); assertEquals(upgrade ? 49 : 48,rs.getInt(1)); }
+            } finally { dropTestSchema(schema); }
+        }
+    }
+    @Test void inglesTraduceCatalogoYBuscaNombresEnAmbosIdiomas() throws Exception {
+        long id=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        mvc.perform(get("/api/v1/ejercicios/"+id+"?idioma=en").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Barbell bench press"))
+            .andExpect(jsonPath("$.instrucciones").value(org.hamcrest.Matchers.containsString("Plant your feet")));
+        for(String text:List.of("barbell bench press","press banca con barra"))
+            mvc.perform(get("/api/v1/ejercicios").param("idioma","en").param("texto",text).header("Authorization",bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0].nombre").value("Barbell bench press"));
+    }
+
+}
