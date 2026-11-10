@@ -61,7 +61,7 @@ class VerificacionCorreoTests {
         when(roles.findByNombre("USUARIO")).thenReturn(Optional.of(rol));
         when(usuarios.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
         var registro = new UsuarioService(usuarios, roles, new PasswordConfig().passwordEncoder(), new PasswordBlocklistService(), servicio);
-        var respuesta = registro.registrar(new RegistroRequest(usuario.getCorreo(), "caballos azules corren lejos"));
+        var respuesta = registro.registrar(new RegistroRequest(usuario.getCorreo(), "Caballos azules corren lejos1!"));
         assertFalse(respuesta.correoVerificado());
         var captor = ArgumentCaptor.forClass(TokenVerificacionCorreo.class);
         verify(repositorio).save(captor.capture());

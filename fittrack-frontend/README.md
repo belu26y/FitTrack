@@ -1,6 +1,6 @@
-# FitTrack · Frontend F1 + F1.1
+# FitTrack · Frontend F1 + F1.1 + F2
 
-Base Vue 3 + TypeScript con Vite, Vue Router, Pinia y Vue I18n. No implementa módulos deportivos ni Google Sign-In.
+Base Vue 3 + TypeScript con Vite, Vue Router, Pinia y Vue I18n. Incluye autenticación local, flujos de correo y Google Sign-In configurable. No implementa módulos deportivos.
 
 ## Desarrollo
 
@@ -91,7 +91,101 @@ La validación visual realizada se detalla arriba. Queda pendiente la revisión 
 ## Limitaciones y alcance pendiente
 
 - Refresh accesible a JavaScript mediante `sessionStorage`: una vulnerabilidad XSS podría comprometerlo. Es una decisión del prototipo hasta migrar a cookies HttpOnly/BFF u otra arquitectura equivalente.
-- Google Sign-In no está integrado en el frontend; su botón permanece deshabilitado y marcado como próximo.
-- Registro, verificación de correo y recuperación/restablecimiento de contraseña todavía no tienen interfaz web.
+- Google Sign-In está implementado en F2 y requiere Client ID, origen autorizado y configuración backend compatible. Su acceso real fue validado manualmente por la responsable del proyecto.
+- Las interfaces de registro, verificación, reenvío y recuperación/restablecimiento se incorporan en F2; sus flujos reales fueron validados manualmente por la responsable del proyecto.
 - Dashboard funcional, rutinas, entrenamientos, progreso, objetivos e IA no están implementados en frontend. La shell no presenta métricas inventadas.
 - La validación responsive exhaustiva y la accesibilidad manual detallada siguen pendientes. La implementación incluye responsive, labels, foco visible y movimiento reducido; esto no equivale a una auditoría manual completa.
+
+
+## F2 · Registro, correo, recuperación y Google
+
+F2 amplía el bloque de autenticación manteniendo identidad F1.1, logo y sesión existentes. `AuthLayout.vue` reutiliza la composición hero + card en todas las vistas; `PasswordField.vue` reutiliza controles de contraseña nueva y `ResendVerification.vue` centraliza reenvío. Todas las vistas comparten Preferencias, ES/EN y temas claro/oscuro/sistema. No se incorporan dependencias.
+
+### Rutas
+
+| Ruta | Comportamiento |
+| --- | --- |
+| `/login` | Login local, botón GIS configurable y enlaces a registro, recuperación y reenvío |
+| `/registro` | Registro sin inicio automático de sesión; resultado Revisa tu correo y reenvío |
+| `/verificar-correo` | Lee el fragmento, limpia URL y verifica; éxito o error genérico con reenvío |
+| `/recuperar-contrasena` | Solicitud por correo con resultado no enumerativo |
+| `/restablecer-contrasena` | Token en memoria, contraseña nueva y confirmación; éxito ofrece login |
+| `/verificar-correo.html` | Ruta explícita a la misma vista de verificación |
+| `/restablecer-contrasena.html` | Ruta explícita a la misma vista de restablecimiento |
+| `/app` | Shell protegida existente |
+
+Login, registro y recuperación redirigen a `/app` si ya existe sesión autenticada. Verificación y restablecimiento permanecen públicos incluso con sesión: permiten completar enlaces recibidos. Un restablecimiento exitoso limpia la sesión local, ya que backend revoca sus refresh; no hace auto-login. El fallback 404 se conserva.
+
+### Contratos backend inspeccionados
+
+Todos los cuerpos son JSON y todos los endpoints usan POST bajo `/api/v1/usuarios`:
+
+| Endpoint | Request real | Éxito |
+| --- | --- | --- |
+| `/registro` | `{ correo, contrasena }` | 201: `{ idUsuario, correo, estado, rol, correoVerificado }` |
+| `/verificar-correo` | `{ token }` | 200: `{ mensaje }` |
+| `/reenviar-verificacion` | `{ correo }` | 200: `{ mensaje }` genérico |
+| `/contrasena/recuperacion/solicitar` | `{ correo }` | 200: `{ mensaje }` genérico |
+| `/contrasena/recuperacion/restablecer` | `{ token, nuevaContrasena }` | 200: `{ mensaje }`, sin sesión |
+| `/login/google` | `{ idToken, dispositivo }` | 200: mismo `LoginResponse` del login local |
+
+Se inspeccionaron DTOs, controllers, servicios, `PasswordConfig`, `PasswordBlocklistService`, `SmtpCorreoService`, `verificar-correo.html/.js` y `RECUPERACION_CONTRASENA.md`. El frontend no muestra detalles internos de ProblemDetail. Entradas/token inválidos y política rechazada producen 400; registro duplicado puede devolver 409. Google puede rechazar la identidad o el acceso, y devolver 409 para conflicto/vinculación requerida. Errores de servicio/red no se presentan como correos enviados ni operaciones completadas.
+
+Correo máximo 150 caracteres. Contraseñas nuevas: normalización NFC y 15–128 puntos de código, con al menos una mayúscula, una minúscula, un dígito decimal y un carácter especial. Confirmación solo en frontend, comparada tras NFC; nunca viaja al backend. La blocklist permanece bajo autoridad backend: ante rechazo se pide elegir otra contraseña sin copiar la lista al cliente. Ninguna contraseña ni token de enlace se persiste.
+
+### Enlaces de email y configuración del backend
+
+El formato real es `${FITTRACK_APP_BASE_URL}/verificar-correo.html#token=...` y `${FITTRACK_APP_BASE_URL}/restablecer-contrasena.html#token=...`. Se conserva el fragmento, con 43 caracteres Base64URL, y se ofrecen rutas explícitas `.html`; no se cambian contratos ni templates backend. La ruta Vue limpia el fragmento con `router.replace` antes de enviar el POST. El token permanece únicamente en memoria durante la operación/vista. La página establece `Referrer-Policy: no-referrer` mediante meta; no incorpora analytics.
+
+**Configuración necesaria para probar los correos con Vue:** establecer externamente `FITTRACK_APP_BASE_URL=http://localhost:5173` en el entorno backend, con SMTP configurado, y reiniciar el backend. No se modificó su configuración en esta tarea. Si la base sigue apuntando a 8080, la verificación abrirá la página estática backend existente y el enlace de restablecimiento no alcanzará Vue. En producción configurar el servidor SPA para servir index.html también en las rutas `.html`.
+
+Verificación expira por defecto en 24 h; recuperación en 30 min. Reenvío y recuperación tienen cooldown backend por defecto de 60 s, configurable. El reenvío muestra una espera visual local de 60 s tras un 200: refleja el valor por defecto, no sincroniza un cooldown personalizado ni reemplaza rate limiting. Los mensajes permanecen genéricos. HTTP 200 significa solicitud procesada; no garantiza entrega SMTP, ya que el backend puede omitir envío por cooldown, cuenta inexistente o estado de cuenta, y registrar fallos de correo sin cambiar el éxito de la operación.
+
+### Google Identity Services
+
+Variables públicas en `.env.example`:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:8080
+VITE_GOOGLE_CLIENT_ID=
+```
+
+El Client ID no es secreto. Para habilitar Google, configurar un Client ID web en `.env` local (ignorado), reiniciar Vite y autorizar **`http://localhost:5173`** como origen JavaScript en Google Cloud. El backend debe aceptar el mismo Client ID/audience mediante su configuración existente. No se cambia Google Cloud ni se incluye Client Secret.
+
+Sin Client ID, Google muestra configuración pendiente y no descarga GIS; el login local sigue operativo. Con Client ID, `api/google.ts` carga una sola librería oficial desde `https://accounts.google.com/gsi/client` (timeout 15 s), inicializa `google.accounts.id.initialize` una vez por API y `GoogleSignIn.vue` usa `renderButton` en modo popup. El idioma del botón se actualiza con ES/EN. La callback recibe `credential` y la envía como **`idToken`** al backend. No decodifica ni confía en claims del JWT, ni usa OAuth access token, gapi.auth2 o authorization code.
+
+`loginGoogle` y login local comparten `startSession` en el store existente: access en memoria, refresh solo en sessionStorage, usuario, `/me` y navegación a `/app`. Si backend o `/me` fallan se limpian credenciales. No hay segundo store. Referencia oficial: [GIS JavaScript API](https://developers.google.com/identity/gsi/web/reference/js-reference).
+
+Se manejan carga fallida, Client ID ausente, credential ausente, rechazo backend y errores de red. GIS popup no expone un `error_callback` genérico: después de pulsar el botón se informa cómo reintentar/usar correo; si no llega credential en 60 s, muestra acceso no completado. Es una ayuda visual, no prueba de cancelación. No se bloquea el login local mientras se espera el popup. Las callbacks tardías tras desmontar la vista se ignoran.
+
+### Pruebas y validación F2
+
+Vitest usa fetch y GIS simulados; no llama a Google, SMTP ni backend real. La suite cubre flujos existentes, reglas Unicode, registro y confirmación, éxito/error, reenvío y cooldown, verificación/token ausente, limpieza de URL, recuperación no enumerativa, restablecimiento, rutas/alias, Google sin configuración, credential exitosa, errores y credenciales eliminadas, preferencias y traducciones ES/EN.
+
+Validación manual real comunicada por la responsable del proyecto el 9 de noviembre de 2026: registro con correo real, envío mediante Brevo SMTP configurado por entorno, recepción y verificación desde el enlace, login local verificado, recuperación y restablecimiento, rechazo de contraseña anterior y acceso con la nueva, Google Sign-In, restauración tras recarga, logout y redirección de `/app` sin sesión. Las rutas `.html` de ambos flujos y el checklist dinámico de contraseña fueron confirmados visualmente. No se incorporan correos personales, credenciales ni tokens a esta documentación.
+
+No se atribuye a esa validación una auditoría exhaustiva de accesibilidad/responsive ni casos manuales adicionales de fallos de proveedor, expiración, conflictos de identidad o todos los idiomas/temas. La limitación XSS de sessionStorage sigue vigente.
+
+Resultados automáticos iniciales F2, anteriores al ajuste de política y rutas: **37 pruebas aprobadas en 4 archivos**, lint sin errores ni advertencias, typecheck y build correctos. `git diff --check` correcto; backend, ML y migraciones V1–V9 intactos, sin V10 ni secretos añadidos. `node_modules`, `dist` y `.env` real permanecen ignorados. No se realizó commit ni push.
+
+
+### Ajuste de política de contraseñas nuevas
+
+Registro y restablecimiento comparten exactamente cinco requisitos: 15–128 caracteres tras NFC, una letra mayúscula (Lu), una minúscula (Ll), un dígito decimal (Nd) y puntuación o símbolo (P/S). Estos últimos incluyen emojis y puntuación internacional; espacios, marcas combinantes y controles no cuentan como especial. Se conservan espacios dentro de la contraseña, sin recortarlos.
+
+Backend valida obligatoriamente en `PasswordBlocklistService` antes de guardar la contraseña, conservando además la blocklist. Frontend comparte `passwordRequirements` en ambos formularios: lista reactiva de requisitos y error específico del primer requisito pendiente, con textos ES/EN sin terminología técnica. La confirmación sigue siendo solo frontend. NFC mantiene equivalencia entre formas compuestas/descompuestas al validar y autenticar. Login y hashing no incorporan requisitos de composición: las credenciales existentes siguen siendo válidas según el flujo previo.
+
+Verificación del ajuste: 87 pruebas backend pertinentes aprobadas y suite completa con 221 pruebas aprobadas (sin fallos, errores ni omisiones); frontend con 48 pruebas aprobadas, lint sin errores ni advertencias, typecheck y build correctos. `git diff --check` correcto. Sin commit ni push.
+
+
+### Auditoría final F2 — 9 de noviembre de 2026
+
+- `mvnw.cmd verify`: BUILD SUCCESS, 221 pruebas Java, 0 fallos, 0 errores y 0 omisiones; empaquetado y repackage del JAR correctos.
+- `node --test src/test/js/verificar-correo.test.cjs`: 1 prueba Node con 4 casos aprobados.
+- Frontend: 58 pruebas en 5 archivos; lint sin errores ni advertencias, typecheck y build de producción correctos.
+- No existen perfiles Maven adicionales ni Failsafe configurado. Se ejecutó el contexto Spring con perfil test y pruebas MockMvc/transacciones simuladas; no constituyen integración automática con PostgreSQL, Google o SMTP reales. La evidencia externa de esos flujos procede de la validación manual reportada arriba.
+- Configuración SMTP genérica por entorno: el cambio entre capturador local y proveedor real no requiere modificar lógica de negocio. Los fallos de transporte se manejan sin incluir contenido sensible en logs; no hay garantía durable de entrega ni reintentos automáticos.
+- Revisión de secretos del árbol versionable: sin credenciales reales detectadas; `.env` local ignorado y no rastreado, `.env.example` sin secretos, datos sensibles de backend solo por entorno. El Client ID público de desarrollo continúa en configuración local, no en el código productivo.
+- Recuperación y reenvío ofrecen mensajes genéricos. Limitación existente: registro devuelve 409 para un correo duplicado, por lo que no ofrece no enumeración completa a nivel API. Se mantiene el contrato validado.
+- Revisión estática de labels, mensajes, teclado, foco, movimiento reducido y breakpoints sin cambios visuales adicionales. Una auditoría formal con tecnologías de asistencia y todos los tamaños queda fuera de esta revisión.
+- `git diff --check` correcto. No se modificaron ML, Flutter, migraciones ni documentación académica. Sin commit ni push.

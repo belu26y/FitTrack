@@ -15,5 +15,5 @@ const { t } = useI18n()
   <main v-if="!auth.initialized" id="main" class="loading" role="status">
     {{ t('common.loading') }}
   </main>
-  <RouterView v-else />
+  <RouterView v-else :key="$route.path" />
 </template>

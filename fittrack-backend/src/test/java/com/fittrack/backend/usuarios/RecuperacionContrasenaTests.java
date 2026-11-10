@@ -26,7 +26,7 @@ class RecuperacionContrasenaTests {
     private RecuperacionContrasenaService servicio;
     private Usuario usuario;
     private MockMvc mvc;
-    private final String password = "caballos azules corren lejos";
+    private final String password = "Caballos azules corren lejos1!";
     private final org.springframework.security.crypto.password.PasswordEncoder encoder = new PasswordConfig().passwordEncoder();
 
     @BeforeEach void preparar() throws Exception {
@@ -124,13 +124,26 @@ class RecuperacionContrasenaTests {
         assertNull(t.getFechaUtilizacion()); assertEquals("hash-anterior-ficticio", usuario.getContrasenaHash());
         verifyNoInteractions(sesiones, eventos);
     }
+    @ParameterizedTest
+    @ValueSource(strings = {"minusculas12345!", "MAYUSCULAS12345!", "SinNumerosLargos!", "SinEspecial12345"})
+    void endpointRestablecimientoRechazaComposicionSinConsumirToken(String clave) throws Exception {
+        String original = tokens.refreshToken();
+        var t = token(original, OffsetDateTime.now().minusMinutes(1), OffsetDateTime.now().plusMinutes(20));
+        mvc.perform(post("/api/v1/usuarios/contrasena/recuperacion/restablecer").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + original + "\",\"nuevaContrasena\":\"" + clave + "\"}"))
+                .andExpect(status().isBadRequest());
+        assertNull(t.getFechaUtilizacion());
+        assertEquals("hash-anterior-ficticio", usuario.getContrasenaHash());
+        verifyNoInteractions(sesiones, eventos);
+    }
+
     @Test void restableceArgonNfcUsoUnicoRevocaSinCrearSesionNiTokens() throws Exception {
         String original = tokens.refreshToken();
         var t = token(original, OffsetDateTime.now().minusMinutes(1), OffsetDateTime.now().plusMinutes(20));
         var otro = new TokenRecuperacionContrasena(usuario, tokens.hashRefresh(tokens.refreshToken()),
                 OffsetDateTime.now().minusMinutes(2), OffsetDateTime.now().plusMinutes(10));
         when(repositorio.findByUsuarioOrderByFechaCreacionDesc(usuario)).thenReturn(List.of(t, otro));
-        String nueva = "cafe\u0301 y montañas muy lejanas";
+        String nueva = "Cafe\u0301 y montañas muy lejanas1!";
         mvc.perform(post("/api/v1/usuarios/contrasena/recuperacion/restablecer").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\":\"" + original + "\",\"nuevaContrasena\":\"" + nueva + "\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").doesNotExist())
@@ -210,7 +223,7 @@ class RecuperacionContrasenaTests {
     void limitesCuentanPuntosDeCodigo(int longitud) {
         String original = tokens.refreshToken();
         token(original, OffsetDateTime.now().minusMinutes(1), OffsetDateTime.now().plusMinutes(20));
-        String nueva = "\uD83C\uDF08".repeat(longitud);
+        String nueva = "Aa1" + "\uD83C\uDF08".repeat(longitud - 3);
         servicio.restablecer(new RestablecimientoRequest(original, nueva));
         assertTrue(encoder.matches(nueva, usuario.getContrasenaHash()));
     }

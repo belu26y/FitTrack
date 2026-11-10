@@ -36,7 +36,7 @@ Valida formato del token, calcula SHA-256, busca el correo por hash y bloquea pr
 
 Token inexistente, expirado, utilizado, invalidado o asociado a usuario sin contraseña local produce HTTP 400 y `Token inválido o expirado.`. Entradas mal formadas producen HTTP 400 sin reflejar valores sensibles.
 
-La nueva contraseña usa PasswordConfig y PasswordBlocklistService existentes: Unicode NFC, entre 15 y 128 puntos de código, blocklist local y ninguna composición obligatoria. PasswordEncoder guarda Argon2id con la configuración actual; no cambia compatibilidad BCrypt de login.
+La nueva contraseña usa PasswordConfig y PasswordBlocklistService existentes: Unicode NFC, entre 15 y 128 puntos de código, blocklist local y al menos una mayúscula (Lu), una minúscula (Ll), un dígito decimal (Nd) y puntuación o símbolo (P/S). Espacios, marcas combinantes y controles no cuentan como especial. PasswordEncoder guarda Argon2id con la configuración actual; no cambia compatibilidad BCrypt de login.
 
 En una transacción cambia el hash, marca el token utilizado, invalida otros tokens activos y establece fecha_revocacion en todas las sesiones del usuario que aún no estaban revocadas (incluidas las ya expiradas). Conserva fechas de revocación previas. Un error de persistencia revierte toda la operación.
 

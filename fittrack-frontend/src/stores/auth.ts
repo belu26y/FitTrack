@@ -61,13 +61,14 @@ export const useAuthStore = defineStore('auth', () => {
     const result = await authorized<User>('/api/v1/usuarios/me')
     if (current === generation) user.value = result
   }
-  async function login(credentials: LoginRequest) {
+  async function startSession(path: string, credentials: LoginRequest | { idToken: string; dispositivo: string }) {
+    if (loading.value) throw new Error('Authentication in progress')
     loading.value = true
     error.value = ''
     clearSession()
     const current = generation
     try {
-      const session = await request<Session>('/api/v1/usuarios/login', post(credentials))
+      const session = await request<Session>(path, post(credentials))
       if (current !== generation) return
       accept(session)
       await fetchCurrentUser()
@@ -77,6 +78,8 @@ export const useAuthStore = defineStore('auth', () => {
       throw cause
     } finally { loading.value = false }
   }
+  const login = (credentials: LoginRequest) => startSession('/api/v1/usuarios/login', credentials)
+  const loginGoogle = (idToken: string) => startSession('/api/v1/usuarios/login/google', { idToken, dispositivo: 'FitTrack Web' })
   function bootstrap(): Promise<void> {
     if (bootstrapPromise) return bootstrapPromise
     bootstrapPromise = (async () => {
@@ -99,5 +102,5 @@ export const useAuthStore = defineStore('auth', () => {
     catch { /* Local logout succeeds even while offline. */ }
     finally { loading.value = false }
   }
-  return { user, accessToken, initialized, loading, error, authenticated, login, bootstrap, refreshSession, fetchCurrentUser, logout, clearSession, authorized }
+  return { user, accessToken, initialized, loading, error, authenticated, login, loginGoogle, bootstrap, refreshSession, fetchCurrentUser, logout, clearSession, authorized }
 })

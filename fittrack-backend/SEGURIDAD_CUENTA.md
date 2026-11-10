@@ -1,6 +1,7 @@
 # Fase 4E: autenticación y verificación de correo
 
-FitTrack está **alineado con controles aplicables de NIST SP 800-63B-4 y recomendaciones OWASP**.
+Este documento recoge controles de autenticación y las referencias históricas de la fase 4E.
+La política vigente de contraseñas nuevas incluye composición obligatoria por decisión local del proyecto.
 Esto no es una certificación ni una evaluación de conformidad formal completa.
 La verificación de correo demuestra control de la dirección proporcionada. No es MFA ni un autenticador out-of-band.
 
@@ -19,7 +20,7 @@ Referencias consultadas el 9 de noviembre de 2026:
 
 ### Controles normativos NIST aplicables
 
-Para autenticación con contraseña como factor único: mínimo 15 caracteres; sin composición obligatoria;
+La referencia histórica para contraseña como factor único contempla mínimo 15 caracteres y ausencia de composición obligatoria; la política local actual añade composición, por lo que no se afirma alineación con ese punto. Se mantienen
 comparación contra blocklist del valor completo; comprobación completa sin truncamiento; protección contra intentos repetidos.
 Se admiten Unicode y espacios, contando code points. Se evita la rotación periódica arbitraria y las preguntas de seguridad.
 El máximo admitido supera 64 caracteres. NFC corresponde a una recomendación de normalización, aplicada consistentemente aquí.
@@ -39,6 +40,7 @@ respuestas genéricas y verificación dummy para correos desconocidos.
 | Control | Valor predeterminado | Configuración |
 |---|---|---|
 | Longitud de nuevas contraseñas | 15–128 code points, después de NFC | Código de política |
+| Composición de contraseñas nuevas | Mayúscula (Lu), minúscula (Ll), dígito decimal (Nd) y puntuación/símbolo (P/S) | Código de política |
 | Fallos por cuenta | 10 | `FITTRACK_LOGIN_MAX_FAILURES` |
 | Bloqueo temporal | 15 minutos | `FITTRACK_LOGIN_LOCK_DURATION` |
 | Token de correo | 24 horas | `FITTRACK_EMAIL_TOKEN_DURATION` |
@@ -50,7 +52,7 @@ no mandatos universales NIST u OWASP.
 ## Contraseñas y migración
 
 Registro y login aplican NFC, sin trim ni cambios de mayúsculas. Se aceptan letras, símbolos, puntuación y espacios,
-sin exigir categorías. Una contraseña de 128 code points suplementarios puede ocupar 256 unidades UTF-16.
+con requisitos de composición solo para contraseñas nuevas: 15–128 puntos de código, mayúscula (Lu), minúscula (Ll), dígito decimal (Nd) y puntuación o símbolo (P/S). Espacios, marcas combinantes y controles no satisfacen el requisito especial. El login conserva compatibilidad con contraseñas existentes sin estas categorías. Caracteres suplementarios pueden ocupar dos unidades UTF-16 por punto de código.
 Login no exige el mínimo nuevo a cuentas heredadas, para conservar sus contraseñas existentes.
 
 `PasswordBlocklistService` carga `password-blocklist.txt`, lista local versionada y original de FitTrack.

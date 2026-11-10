@@ -43,7 +43,7 @@ public class UsuarioController {
     public ProblemDetail solicitudInvalida() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "Correo o contrasena invalidos. Correo: email de hasta 150 caracteres. "
-                + "Contrasena: entre 15 y 128 caracteres Unicode.");
+                + PasswordBlocklistService.POLICY_MESSAGE);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

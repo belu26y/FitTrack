@@ -45,7 +45,7 @@ class SeguridadCuentaTests {
     @ParameterizedTest
     @ValueSource(ints = {15, 65, 128})
     void longitudesPermitidas(int longitud) {
-        assertDoesNotThrow(() -> blocklist.validar("z".repeat(longitud)));
+        assertDoesNotThrow(() -> blocklist.validar("Aa1!" + "z".repeat(longitud - 4)));
     }
 
     @ParameterizedTest
@@ -58,8 +58,8 @@ class SeguridadCuentaTests {
     @ParameterizedTest
     @ValueSource(strings = {"solo letras minusculas", "ESTA ES UNA FRASE MUY LARGA", "sin numero ni simbolo",
             "  espacios conservados  ", "mi entrenamiento tiene una historia muy larga", "日本語の長いパスフレーズを使います", "🔐🔑🏃🌞🌟🌈🎈🎉🎊🎵🎶🌺🌻🌼🌷"})
-    void sinComposicionNiSubstring(String password) {
-        assertDoesNotThrow(() -> blocklist.validar(password));
+    void composicionRechazadaPeroEncoderConservaPasswordCompleta(String password) {
+        assertThrows(ResponseStatusException.class, () -> blocklist.validar(password));
         String hash = encoder.encode(password);
         assertTrue(encoder.matches(password, hash));
         assertFalse(encoder.matches(password + "x", hash));
@@ -83,9 +83,39 @@ class SeguridadCuentaTests {
 
     @Test
     void cuentaCodePointsYNormalizaAntesDeLongitud() {
-        assertDoesNotThrow(() -> blocklist.validar("🔐".repeat(128)));
-        assertThrows(ResponseStatusException.class, () -> blocklist.validar("🔐".repeat(129)));
+        assertDoesNotThrow(() -> blocklist.validar("Aa1" + "🔐".repeat(125)));
+        assertThrows(ResponseStatusException.class, () -> blocklist.validar("Aa1" + "🔐".repeat(126)));
         assertThrows(ResponseStatusException.class, () -> blocklist.validar("e\u0301".repeat(14)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"minusculas12345!", "MAYUSCULAS12345!", "SinNumerosLargos!", "SinEspecial12345"})
+    void exigeCadaCategoria(String password) {
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+                () -> blocklist.validar(password)).getStatusCode().value());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ClaveSegura12345!", "ÉtéMuySeguro١٢٣!", "Aa1" + "🔐🔐🔐🔐🔐🔐🔐🔐🔐🔐🔐🔐",
+            "Aa1abcdefghijkl ", "Aa1abcdefghijkl\u0301", "Aa1abcdefghijkl\n"})
+    void simbolosYEspaciosDefinidos(String password) {
+        if (password.contains("!") || password.contains("🔐")) assertDoesNotThrow(() -> blocklist.validar(password));
+        else assertThrows(ResponseStatusException.class, () -> blocklist.validar(password));
+    }
+
+    @Test
+    void nfcAntesDeComposicionYLongitud() {
+        String descompuesta = "E\u0301teSeguro12345!";
+        assertDoesNotThrow(() -> blocklist.validar(descompuesta));
+        assertEquals("ÉteSeguro12345!", PasswordConfig.normalizar(descompuesta));
+    }
+
+    @Test
+    void blocklistSigueAplicandoseTrasComposicion() {
+        String bloqueada = "FraseSegura12345!";
+        org.springframework.test.util.ReflectionTestUtils.setField(blocklist, "valores", Set.of(bloqueada));
+        var error = assertThrows(ResponseStatusException.class, () -> blocklist.validar(bloqueada));
+        assertTrue(error.getReason().contains("común"));
     }
 
     @Test
@@ -117,9 +147,9 @@ class SeguridadCuentaTests {
     }
 
     @Test
-    void espaciosCompletosConsistentes() {
+    void espaciosLegadosSiguenFuncionandoEnLoginPeroNoEnAlta() {
         usuario.setContrasenaHash(encoder.encode(" ".repeat(15)));
-        assertDoesNotThrow(() -> blocklist.validar(" ".repeat(15)));
+        assertThrows(ResponseStatusException.class, () -> blocklist.validar(" ".repeat(15)));
         assertNotNull(entrar(" ".repeat(15)));
     }
 

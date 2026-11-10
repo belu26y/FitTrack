@@ -634,3 +634,25 @@ input:focus { border-color:var(--focus); }
   .manifesto h1 { font-size:30px; margin-bottom:0; }
   .form-heading h2 { font-size:27px; }
 }
+
+/* F2 reuses the existing auth composition, inputs and tokens. */
+.account-field { margin-top:22px; }
+.account-field > label { display:block; margin-bottom:9px; font-size:13px; font-weight:650; }
+.password-policy { color:var(--muted); font-size:12px; margin:20px 0 0; }
+.account-result { padding:20px; border:1px solid var(--border-accent); border-radius:14px; background:var(--soft); }
+.account-result h3 { font-size:20px; margin-bottom:12px; }
+.account-result p,.account-status { font-size:14px; line-height:1.65; }
+.account-result p { margin-bottom:0; }
+.auth-links { display:flex; justify-content:space-between; flex-wrap:wrap; gap:16px; margin:24px 0 0; font-size:13px; }
+.auth-links a,.text-button { color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+.text-button { border:0; background:transparent; padding:12px 0; font-size:13px; }
+.resend { border-top:1px solid var(--line); padding-top:20px; margin-top:24px; font-size:13px; }
+.resend summary { cursor:pointer; color:var(--accent); padding:5px 0; }
+.resend .secondary { margin-top:18px; }
+summary:focus-visible { outline:3px solid var(--focus); outline-offset:4px; }
+.google-button { display:flex; justify-content:center; min-height:44px; max-width:100%; }
+.google-button[inert] { opacity:.6; }
+
+.password-requirements { list-style:none; padding:0; display:grid; gap:6px; }
+.password-requirements li { display:flex; align-items:baseline; gap:8px; }
+.password-requirements .satisfied { color:var(--success); }

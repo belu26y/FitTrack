@@ -285,3 +285,27 @@ Cuenta local controlada creada exclusivamente para pruebas frontend: `id_usuario
 - Responsive exhaustivo y accesibilidad manual detallada pendientes. No se declaran pruebas específicas de tamaños móviles/tablet ni auditoría exhaustiva; tampoco validación manual adicional de tema claro/sistema, todos los cambios ES/EN, expiración/401, logout sin red o 404.
 
 Documentación de ejecución, arquitectura, autenticación, refinamiento visual y validación en [README frontend](fittrack-frontend/README.md).
+
+
+## Frontend F2 implementado — 9 de noviembre de 2026
+
+Se incorporaron UI de registro, aviso posterior sin auto-login, verificación de correo, reenvío con cooldown visual, recuperación no enumerativa y restablecimiento con confirmación de contraseña solo frontend. Se inspeccionaron los contratos reales y la política NFC de 15–128 puntos de código; la blocklist sigue en backend.
+
+Nuevas rutas públicas: `/registro`, `/verificar-correo`, `/recuperar-contrasena`, `/restablecer-contrasena`; alias `/verificar-correo.html` y `/restablecer-contrasena.html` conservan los enlaces backend `#token=...`. Tokens leídos en memoria y eliminados de la URL. Login/registro/recuperación redirigen al usuario autenticado a `/app`; verificación/restablecimiento permiten completar enlaces públicos.
+
+Google Sign-In implementado con GIS oficial: initialize + renderButton, callback credential enviada como `idToken` a `/api/v1/usuarios/login/google`, misma sesión Pinia y `/me`. Requiere `VITE_GOOGLE_CLIENT_ID`, origen JavaScript autorizado y audience backend compatible. Sin Client ID, Google indica configuración pendiente y login local sigue operativo. Sin Client Secret ni dependencias nuevas.
+
+Se reutiliza AuthLayout con identidad FitTrack, logo, Preferencias, ES/EN y claro/oscuro/sistema. No se implementaron módulos deportivos. La configuración de correo requiere `FITTRACK_APP_BASE_URL=http://localhost:5173` para abrir Vue y SMTP funcional; no se modificó el backend.
+
+La validación manual real de email y Google F2 permanece pendiente; no sustituye ni amplía la validación manual F1/F1.1 documentada arriba. Se mantiene la limitación XSS del refresh en sessionStorage, la posibilidad de fallos de entrega SMTP y el cooldown visual fijo al valor backend predeterminado. Detalles de contratos, configuración, pruebas y checklist manual en `fittrack-frontend/README.md`.
+
+Resultados automáticos finales F2: **37 pruebas aprobadas en 4 archivos**, lint sin errores ni advertencias, typecheck y build correctos. `git diff --check` correcto; backend, ML y migraciones V1–V9 intactos, sin V10 ni secretos añadidos. `node_modules`, `dist` y `.env` real permanecen ignorados. No se realizó commit ni push.
+
+
+## Ajuste urgente de política de contraseñas — 9 de noviembre de 2026
+
+Se sustituyó la política anterior sin composición por una política compartida de registro y restablecimiento: 15–128 caracteres, mayúscula, minúscula, número y especial. Backend sigue siendo autoridad mediante PasswordBlocklistService, con blocklist y NFC conservados. Especial significa puntuación o símbolo (P/S), incluidos símbolos internacionales y emojis; espacios, marcas combinantes y controles no satisfacen ese requisito. La interfaz ES/EN muestra requisitos y mensajes específicos sin terminología técnica. Login y credenciales existentes no adoptan la nueva composición.
+
+No se cambian Google, SMTP, estructura de sesión, refresh, base de datos, migraciones ni ML. No se crea V10. La validación manual de esta política sigue pendiente.
+
+Verificación del ajuste: 87 pruebas backend pertinentes aprobadas y suite completa con 221 pruebas aprobadas (sin fallos, errores ni omisiones); frontend con 48 pruebas aprobadas, lint sin errores ni advertencias, typecheck y build correctos. `git diff --check` correcto. Sin commit ni push.
