@@ -21,5 +21,6 @@ export const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/verificar-correo', component: verifyEmailView },
   { path: '/verificar-correo.html', component: verifyEmailView },
   { path: '/app', name: 'dashboard', meta: { requiresAuth: true }, component: () => import('../views/DashboardView.vue') },
+  { path: '/app/perfil', name: 'profile', meta: { requiresAuth: true }, component: () => import('../views/ProfileView.vue') },
   { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue') },
 ] })
