@@ -1,13 +1,24 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { exerciseName, trainingRegion, getToday, type Today } from '../api/training'
+import upperImage from '../assets/training/upper.svg'
+import lowerImage from '../assets/training/lower.svg'
+import fullImage from '../assets/training/full.svg'
 import AppLayout from '../layouts/AppLayout.vue'
 import { useProfileStore } from '../stores/profile'
 import { useAuthStore } from '../stores/auth'
 const { t } = useI18n()
 const auth = useAuthStore()
+const today = ref<Today>(), todayError = ref(false)
+let alive = true
+const name = computed(() => profile.profile?.nombre || profile.profile?.nombreUsuario || auth.user?.correo.split('@')[0] || '')
+const region = computed(() => trainingRegion(today.value?.rutina?.codigosGrupos))
+const regionImage = computed(() => ({ upper: upperImage, lower: lowerImage, full: fullImage })[region.value])
+async function loadToday() { todayError.value = false; try { const d = await getToday(); if (alive) today.value = d } catch { if (alive) todayError.value = true } }
+onUnmounted(() => { alive = false })
 const profile = useProfileStore()
-onMounted(() => { void profile.load() })
+onMounted(() => { void profile.load(); void loadToday() })
 </script>
 <template>
   <AppLayout>
@@ -15,7 +26,7 @@ onMounted(() => { void profile.load() })
       <div>
         <p class="eyebrow">
           {{ t('dashboard.eyebrow') }}
-        </p><h1>{{ t('dashboard.greeting') }}</h1><p>{{ t('dashboard.intro') }}</p>
+        </p><h1>{{ t('flow.hello', { name }) }}</h1><p>{{ t('dashboard.intro') }}</p>
       </div>
     </section>
     <p v-if="profile.loading" role="status">
@@ -38,15 +49,38 @@ onMounted(() => { void profile.load() })
         </button>
       </div>
     </section>
-    <section class="session-card">
-      <div><span class="status-dot" aria-hidden="true"></span><strong>{{ t('dashboard.active') }}</strong><p>{{ t('dashboard.sessionDescription') }}</p></div><dl><div><dt>{{ t('login.email') }}</dt><dd>{{ auth.user?.correo }}</dd></div><div><dt>{{ t('dashboard.role') }}</dt><dd>{{ auth.user?.rol }}</dd></div></dl>
+    <section class="flow-panel today-panel">
+      <div class="today-content">
+        <div class="avatar-fallback" aria-hidden="true">
+          {{ name.slice(0, 1).toUpperCase() }}
+        </div>
+        <RouterLink class="text-button" to="/app/perfil">{{ t('flow.editProfile') }}</RouterLink>
+        <h2>{{ t('flow.today') }}</h2>
+        <p v-if="todayError" class="error" role="alert">
+          {{ t('flow.loadError') }} <button class="text-button" @click="loadToday">
+            {{ t('ex.retry') }}
+          </button>
+        </p>
+        <p v-else-if="!today" role="status">
+          {{ t('ex.loading') }}
+        </p>
+        <template v-else>
+          <h3>{{ t(`flow.todayStates.${today.estado}`) }}</h3>
+          <template v-if="today.rutina">
+            <h2>{{ today.rutina.nombre }}</h2><p>{{ today.rutina.musculos }}</p><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }} · {{ t('flow.estimatedMinutes', { count: today.minutosEstimados }) }}</p><ul>
+              <li v-for="(e, i) in today.rutina.ejercicios" :key="i">
+                {{ exerciseName(e) }}
+              </li>
+            </ul><RouterLink class="primary exercise-action" to="/app/entrenar">{{ t('flow.start') }}</RouterLink>
+          </template>
+          <RouterLink v-else class="primary exercise-action" to="/app/rutinas">{{ t('flow.planTraining') }}</RouterLink>
+        </template>
+      </div><figure class="today-art">
+        <img :src="regionImage" :alt="t(`round.regions.${region}`)">
+      </figure>
     </section>
-    <h2 class="modules-title">
-      {{ t('dashboard.next') }}
-    </h2><div class="module-grid">
-      <article v-for="(module, index) in ['routines', 'workouts', 'progress']" :key="module" class="module-card">
-        <span class="module-number" aria-hidden="true">0{{ index + 1 }}</span><span class="badge">{{ t('common.soon') }}</span><h3>{{ t(`modules.${module}`) }}</h3><p>{{ t(`modules.${module}Description`) }}</p><div class="module-line" aria-hidden="true"></div>
-      </article>
-    </div>
+    <footer class="app-footer">
+      <strong>FitTrack</strong><p>{{ t('round.footer') }}</p><div><RouterLink to="/app/ejercicios">{{ t('ex.title') }}</RouterLink> · <RouterLink to="/app/perfil">{{ t('flow.profile') }}</RouterLink></div><small>© {{ new Date().getFullYear() }} FitTrack</small>
+    </footer>
   </AppLayout>
 </template>

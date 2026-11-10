@@ -1,0 +1,425 @@
+import fullArt from '../assets/training/full.svg'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { i18n } from '../i18n'
+import { useAuthStore } from '../stores/auth'
+import { useToastStore } from '../stores/toast'
+import { sessionGuard } from '../router'
+import DashboardView from '../views/DashboardView.vue'
+import RoutinesView from '../views/RoutinesView.vue'
+import RoutineEditorView from '../views/RoutineEditorView.vue'
+import TrainView from '../views/TrainView.vue'
+import GenerateIaView from '../views/GenerateIaView.vue'
+import ExercisesView from '../views/ExercisesView.vue'
+import ExerciseDetailView from '../views/ExerciseDetailView.vue'
+import NotificationsView from '../views/NotificationsView.vue'
+import SessionSummaryView from '../views/SessionSummaryView.vue'
+import ProgressView from '../views/ProgressView.vue'
+import { trainingRegion, exerciseName, emptyDays, routineValid, setValid, type Routine, type Session, type Today } from '../api/training'
+import { useNotificationsStore } from '../stores/notifications'
+const group = { id: 1, codigo: 'PECHO', nombre: 'Pecho' }
+const exercise = { id: 2, nombre: 'Press banca', dificultad: 'INTERMEDIO', origen: 'SISTEMA', principales: [group], secundarios: [], equipamientos: [], multimedia: [], editable: false }
+const routine: Routine = { id: 3, nombre: 'Rutina A', descripcion: '', grupos: [1], musculos: 'Pecho', ejercicios: [{ idEjercicio: 2, nombre: 'Press banca', series: 2, repsMin: 8, repsMax: 12, descanso: 60, unidad: 'KG', notas: '' }] }
+const today: Today = { estado: 'RUTINA', fecha: '2026-11-10', dia: 'MARTES', rutina: routine, minutosEstimados: 3 }
+const session: Session = { id: 4, nombre: 'Rutina A', estado: 'EN_PROGRESO', inicio: '2026-11-10T12:00:00Z', fin: null, duracion: null, ejercicios: [{ id: 5, nombre: 'Press banca', nombrePlanificado: 'Press banca', sustitucion: false, series: 2, repsMin: 8, repsMax: 12, descanso: 60, unidad: 'KG', registros: [] }] }
+const response = (data: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(data), { status })
+let wrapper: VueWrapper | undefined
+beforeEach(() => { setActivePinia(createPinia()); i18n.global.locale.value = 'es' })
+afterEach(() => { wrapper?.unmount(); wrapper = undefined; useToastStore().clear(); vi.restoreAllMocks(); vi.useRealTimers() })
+function network(state: Today['estado'] = 'RUTINA', running = false, progress = false, goals = false) {
+  let current = running ? structuredClone(session) : undefined
+  let plan = { id: 1, nombre: 'Semana', dias: emptyDays() }
+  return vi.fn(async (url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname
+    if (path.endsWith('/no-leidas')) return response({ noLeidas: 0 })
+    if (path.endsWith('/resumen')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600 })
+    if (path.endsWith('/perfil')) return response({ identidad: { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }, nombre: 'Yara', nombreUsuario: 'yara', perfilCompleto: true, objetivos: goals ? [{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }] : [] })
+    if (path.endsWith('/contexto-ia')) return goals ? response({ objetivos: [{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }], experiencia: 'PRINCIPIANTE', disponibilidad: 3, disponible: false, orientativa: true }) : response({}, 409)
+    if (path.endsWith('/logout')) return response(null, 204)
+    if (path.endsWith('/entrenamiento-hoy')) return response(state === 'RUTINA' ? today : { estado: state, fecha: today.fecha, dia: today.dia })
+    if (path.endsWith('/metadata')) return response({ grupos: [group], equipamientos: [] })
+    if (path.endsWith('/ejercicios')) return response({ contenido: [exercise, { ...exercise, id: 8, nombre: 'Otro ejercicio' }], total: 2, pagina: 0, tamano: 8 })
+    if (path.endsWith('/rutinas')) return init?.method === 'POST' ? response({ ...JSON.parse(init.body as string), id: 3 }, 201) : response([{ ...routine, cantidad: 1, dias: 'MARTES' }])
+    if (path.endsWith('/rutinas/3')) return init?.method === 'DELETE' ? response(null, 204) : response(init?.method === 'PUT' ? { ...JSON.parse(init.body as string), id: 3 } : routine)
+    if (path.endsWith('/plan-actual')) { if (init?.method === 'PUT') plan = { ...JSON.parse(init.body as string), id: 1 }; return response(plan) }
+    if (path.endsWith('/sesiones/actual')) return response(current ?? {})
+    if (path.endsWith('/sesiones') && init?.method === 'POST') { current = structuredClone(session); return response(current) }
+    if (path.endsWith('/series') && init?.method === 'POST') { current!.ejercicios[0]!.series++; return response(current) }
+    if (path.includes('/series/')) { const number = Number(path.split('/').at(-1)); const input = JSON.parse(init!.body as string); current!.ejercicios[0]!.registros = [...current!.ejercicios[0]!.registros.filter(r => r.numero !== number), { ...input, numero: number }]; return response(current) }
+    if (path.endsWith('/sustitucion')) { current!.ejercicios[0]!.nombre = 'Sustituido'; current!.ejercicios[0]!.sustitucion = true; return response(current) }
+    if (path.endsWith('/cierre')) { current!.estado = JSON.parse(init!.body as string).estado; current!.fin = '2026-11-10T12:10:00Z'; current!.duracion = 600; return response(current) }
+    if (path.endsWith('/sesiones/4')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600 })
+    if (path.endsWith('/progreso')) return response({ completados: progress ? 2 : 0, volumen: progress ? 200 : 0, segundos: progress ? 1200 : 0, semana: progress ? 2 : 0, mes: progress ? 2 : 0, historial: progress ? [{ id: 4, nombre: 'Rutina A', fecha: '2026-11-10', estado: 'COMPLETADO', duracion: 600, volumen: 100, ejercicios: 1 }] : [], evolucion: progress ? [{ fecha: '2026-11-10', volumen: 100 }, { fecha: '2026-11-09', volumen: 100 }] : [] })
+    throw Error(`Unexpected request ${path}`)
+  })
+}
+async function page(path: string, fetch = network(), authenticated = true) {
+  vi.stubGlobal('fetch', fetch)
+  const auth = useAuthStore()
+  if (authenticated) { auth.user = { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }; auth.accessToken = 'ACCESS' }
+  const routes = [
+    { path: '/app/notificaciones', component: NotificationsView }, { path: '/app', component: DashboardView }, { path: '/app/rutinas', component: RoutinesView },
+    { path: '/app/rutinas/nueva', component: RoutineEditorView }, { path: '/app/rutinas/generar-ia', component: GenerateIaView }, { path: '/app/rutinas/:id', component: RoutineEditorView },
+    { path: '/app/entrenar', component: TrainView }, { path: '/app/progreso', component: ProgressView },
+    { path: '/app/progreso/sesiones/:id', component: SessionSummaryView },
+    { path: '/app/entrenamientos/:id/pendiente', component: SessionSummaryView },
+    { path: '/app/entrenamientos/:id/resumen', component: SessionSummaryView },
+    { path: '/app/entrenamientos/:id/completar', name: 'session-complete', component: TrainView },
+    { path: '/app/perfil', component: { template: '<p>Perfil conservado</p>' } }, { path: '/app/ejercicios', component: ExercisesView }, { path: '/app/ejercicios/nuevo', name: 'exercise-new', component: ExerciseDetailView }, { path: '/app/ejercicios/:id', component: ExerciseDetailView },
+  ].map(r => ({ ...r, meta: { requiresAuth: true } }))
+  const router = createRouter({ history: createMemoryHistory(), routes: [...routes, { path: '/login', name: 'login', component: { template: '<p>Login</p>' } }] })
+  router.beforeEach(sessionGuard(auth)); await router.push(path); await router.isReady()
+  wrapper = mount({ template: '<RouterView :key="$route.path" />' }, { global: { plugins: [router, i18n] } }); await flushPromises()
+  return { view: wrapper, router, fetch, auth }
+}
+const button = (view: VueWrapper, text: string) => view.findAll('button').find(b => b.text() === text)!
+
+it('renders real notifications and updates the badge after reading one and all', async () => {
+  let unread = 2
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/no-leidas')) return response({ noLeidas: unread })
+    if (init?.method === 'PUT') { unread = url.endsWith('/notificaciones/lectura') ? 0 : unread - 1; return response(null, 204) }
+    return response({ contenido: [1, 2].map(id => ({ id, titulo: `Aviso ${id}`, mensaje: 'Mensaje real', tipo: id === 1 ? 'PROGRESO' : 'SISTEMA', leida: false, fecha: '2026-11-10T12:00:00Z', contexto: id === 1 ? '/app/progreso' : null })), total: 2, pagina: 0, tamano: 20 })
+  })
+  const { view, auth } = await page('/app/notificaciones', fetch)
+  expect(view.findAll('.notification-item')).toHaveLength(2); expect(view.get('.notification-badge').text()).toBe('2')
+  await button(view, 'Marcar como leída').trigger('click'); await flushPromises()
+  expect(view.findAll('.notification-item.unread')).toHaveLength(1); expect(view.get('.notification-badge').text()).toBe('1')
+  await button(view, 'Marcar todas como leídas').trigger('click'); await flushPromises()
+  expect(view.find('.notification-badge').exists()).toBe(false)
+  expect(view.get('.notification-item a').attributes('href')).toBe('/app/progreso')
+  auth.clearSession(); expect(useNotificationsStore().count).toBe(0)
+})
+it('shows the real notification empty state without a badge', async () => {
+  const { view } = await page('/app/notificaciones', vi.fn(async url => response(url.endsWith('/no-leidas') ? { noLeidas: 0 } : { contenido: [], total: 0, pagina: 0, tamano: 20 })))
+  expect(view.text()).toContain('No tienes notificaciones'); expect(view.find('.notification-item').exists()).toBe(false); expect(view.find('.notification-badge').exists()).toBe(false)
+})
+it('normalizes shuffled week days on both load and save response', async () => {
+  const fallback = network(), fetch = vi.fn(async (url: string, init?: RequestInit) => url.includes('/plan-actual') ? response({ dias: [...emptyDays()].reverse() }) : fallback(url, init))
+  const { view } = await page('/app/rutinas', fetch)
+  const labels = () => view.findAll('.week-grid label').map(l => l.text().split('Descanso')[0]!.trim())
+  const before = labels(); expect(before[0]).toBe('Lunes'); expect(before[6]).toBe('Domingo')
+  await view.get('form').trigger('submit'); await flushPromises(); expect(labels()).toEqual(before)
+})
+
+it('has seven desktop destinations including exercises', async () => {
+  const { view } = await page('/app')
+  expect(view.findAll('.app-links a').map(a => a.text())).toEqual(['Inicio', 'Rutinas', 'Ejercicios', 'Entrenar', 'Progreso', 'Notificaciones', 'Perfil'])
+  expect(view.find('.app-links a[href="/app/ejercicios"]').exists()).toBe(true)
+  expect(view.text()).toContain('¡Hola, Yara!'); expect(view.text()).toContain('Rutina A'); expect(view.text()).toContain('Pecho')
+})
+it.each(['SIN_PLAN', 'DESCANSO'] as const)('home shows real state %s', async state => {
+  const { view } = await page('/app', network(state))
+  expect(view.text()).toContain(state === 'SIN_PLAN' ? 'No tienes un entrenamiento programado' : 'Hoy es día de descanso')
+  expect(view.find('a[href="/app/rutinas"]').exists()).toBe(true)
+})
+it('lists routines and edits the weekly schedule', async () => {
+  const { view, fetch } = await page('/app/rutinas')
+  expect(view.text()).toContain('Rutina A'); expect(view.text()).toContain('Martes')
+  await view.get('.week-grid select').setValue(3); await view.get('form').trigger('submit'); await flushPromises()
+  const call = fetch.mock.calls.find(c => c[1]?.method === 'PUT')!
+  expect(JSON.parse(call[1]!.body as string).dias[0]).toEqual({ dia: 'LUNES', idRutina: 3, descanso: false })
+  expect(view.text()).toContain('Cambios guardados')
+})
+it('archives a routine only after confirmation', async () => {
+  const { view, fetch } = await page('/app/rutinas')
+  await button(view, 'Archivar rutina').trigger('click'); expect(fetch.mock.calls.some(c => c[1]?.method === 'DELETE')).toBe(false)
+  await button(view, 'Confirmar archivo').trigger('click'); await flushPromises(); expect(fetch.mock.calls.some(c => c[1]?.method === 'DELETE')).toBe(true)
+})
+it('creates a routine with catalog exercises and day assignment', async () => {
+  const { view, fetch, router } = await page('/app/rutinas/nueva')
+  await view.get('.goal-choice input').setValue(true)
+  await button(view, 'Agregar ejercicio').trigger('click'); await flushPromises()
+  await view.get('.picker-results button').trigger('click')
+  await view.get('#routine-name').setValue('Nueva jornada')
+  const monday = view.findAll('.goal-choice').find(label => label.text() === 'Lunes')!; await monday.get('input').setValue(true)
+  await view.get('.routine-form').trigger('submit'); await flushPromises()
+  const body = JSON.parse(fetch.mock.calls.find(c => c[1]?.method === 'POST')![1]!.body as string)
+  expect(body.nombre).toBe('Nueva jornada'); expect(body.ejercicios[0].idEjercicio).toBe(2)
+  expect(body.idUsuario).toBeUndefined(); expect(router.currentRoute.value.path).toBe('/app/rutinas')
+})
+it('reorders and removes exercises while editing', async () => {
+  const { view, fetch } = await page('/app/rutinas/3')
+  await button(view, 'Agregar ejercicio').trigger('click'); await flushPromises(); await view.findAll('.picker-results button')[1]!.trigger('click')
+  expect(view.findAll('.routine-exercise')).toHaveLength(2)
+  await view.findAll('.routine-exercise')[1]!.findAll('button')[0]!.trigger('click')
+  await view.findAll('.routine-exercise')[0]!.findAll('button')[2]!.trigger('click')
+  await view.get('.routine-form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.find(c => c[0].endsWith('/rutinas/3') && c[1]?.method === 'PUT')).toBeDefined()
+})
+it('validates routine before posting', async () => {
+  const { view, fetch } = await page('/app/rutinas/nueva')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('Revisa nombre')
+  expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+})
+it('starts today and records a real set', async () => {
+  const { view, fetch } = await page('/app/entrenar')
+  await button(view, 'Iniciar entrenamiento').trigger('click'); await flushPromises()
+  expect(view.findAll('.set-form')).toHaveLength(2)
+  await view.get('.set-form input').setValue(20); await view.get('.set-form').trigger('submit'); await flushPromises()
+  expect(view.text()).toContain('1 de 2 series registradas')
+  expect(fetch.mock.calls.find(c => c[0].includes('/series/1'))?.[1]?.body).toContain('20')
+  expect(view.text()).toContain('Descanso:')
+})
+it('saving one set keeps unsaved values in another set', async () => {
+  const { view } = await page('/app/entrenar', network('RUTINA', true))
+  await view.findAll('.set-form')[1]!.get('input').setValue(99)
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  expect((view.findAll('.set-form')[1]!.get('input').element as HTMLInputElement).value).toBe('99')
+})
+it('resumes an existing workout without creating another', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('DESCANSO', true))
+  expect(view.find('.set-form').exists()).toBe(true); expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+})
+it.each(['SIN_PLAN', 'DESCANSO'] as const)('train without routine shows useful %s state', async state => {
+  const { view } = await page('/app/entrenar', network(state))
+  expect(view.find('.set-form').exists()).toBe(false); expect(view.text()).toContain('Planificar entrenamiento')
+})
+it('substitutes before recording a set', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await button(view, 'Sustituir ejercicio').trigger('click'); await flushPromises(); await view.get('.picker-results button').trigger('click'); await flushPromises()
+  expect(fetch.mock.calls.some(c => c[0].endsWith('/sustitucion'))).toBe(true); expect(view.text()).toContain('Planificado: Press banca')
+})
+it('finishes with confirmation and shows a read-only snapshot', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await view.get('.set-form input').setValue(20)
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  await button(view, 'Finalizar entrenamiento').trigger('click'); await button(view, 'Confirmar').trigger('click'); await flushPromises()
+  expect(view.text()).toContain('Completado'); expect(view.find('.set-form').exists()).toBe(false); expect(view.find('.session-summary').exists()).toBe(true)
+  expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('COMPLETADO')
+})
+it('cancels without discarding recorded history', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await button(view, 'Cancelar entrenamiento').trigger('click'); await button(view, 'Confirmar').trigger('click'); await flushPromises()
+  expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('CANCELADO'); expect(view.text()).toContain('Cancelado')
+})
+it('shows empty progress without fictitious chart', async () => {
+  const { view } = await page('/app/progreso')
+  expect(view.text()).toContain('Todavía no hay suficientes entrenamientos'); expect(view.find('.flow-panel canvas').exists()).toBe(false)
+  expect(view.text()).toContain('Todavía no hay entrenamientos registrados')
+})
+it('renders real progress, chart values and session history', async () => {
+  const { view } = await page('/app/progreso', network('RUTINA', false, true))
+  expect(view.find('canvas[role="img"]').exists()).toBe(true); expect(view.text()).toContain('200')
+  expect(view.get('.history-list a').attributes('href')).toBe('/app/entrenamientos/4/resumen')
+})
+it('completed session detail disables recording controls', async () => {
+  const { view } = await page('/app/progreso/sesiones/4')
+  expect(view.find('.set-form').exists()).toBe(false); expect(view.find('.session-summary').exists()).toBe(true)
+  expect(view.findAll('button').some(b => b.text() === 'Finalizar entrenamiento')).toBe(false)
+})
+it('handles API failure without removing navigation', async () => {
+  const { view } = await page('/app/progreso', vi.fn(async () => response({}, 500)))
+  expect(view.get('[role="alert"]').text()).toContain('No se pudieron cargar'); expect(view.findAll('.app-links a')).toHaveLength(7)
+})
+it.each(['/app/rutinas', '/app/rutinas/nueva', '/app/entrenar', '/app/progreso', '/app/progreso/sesiones/4'])('guards private route %s', async path => {
+  const { router } = await page(path, network(), false); expect(router.currentRoute.value.path).toBe('/login')
+})
+it.each(['es', 'en'] as const)('localizes main navigation in %s', async locale => {
+  i18n.global.locale.value = locale; const { view } = await page('/app/rutinas')
+  expect(view.get('h1').text()).toBe(locale === 'es' ? 'Rutinas' : 'Routines')
+})
+it('logout from workout clears the session identity', async () => {
+  const { view, auth, router } = await page('/app/entrenar', network('RUTINA', true))
+  await button(view, 'Cerrar sesión').trigger('click'); await flushPromises()
+  expect(auth.authenticated).toBe(false); expect(router.currentRoute.value.path).toBe('/login')
+})
+it('validates routine ranges and zero rest', () => {
+  expect(routineValid(routine)).toBe(true)
+  i18n.global.locale.value = 'en'
+  expect(exerciseName({ ...routine.ejercicios[0]!, nombreEn: 'Bench press' })).toBe('Bench press')
+  expect(routineValid({ ...routine, ejercicios: [{ ...routine.ejercicios[0]!, repsMin: 20, repsMax: 10 }] })).toBe(false)
+  expect(routineValid({ ...routine, ejercicios: [{ ...routine.ejercicios[0]!, descanso: 0 }] })).toBe(true)
+})
+it('accepts timed bodyweight sets and rejects invalid numeric input', () => {
+  expect(setValid({ repeticiones: null, carga: null, unidad: null, duracion: 30 })).toBe(true)
+  expect(setValid({ repeticiones: 0, carga: null, unidad: null, duracion: null })).toBe(false)
+  expect(setValid({ repeticiones: 10, carga: -1, unidad: 'KG', duracion: null })).toBe(false)
+})
+
+
+it('places the selector inside the exercise block and marks selected exercises', async () => {
+  const { view } = await page('/app/rutinas/nueva')
+  await button(view, 'Agregar ejercicio').trigger('click'); await flushPromises()
+  expect(view.get('.picker').element.closest('form')).toBe(view.get('.routine-form').element)
+  expect(view.find('.picker form').exists()).toBe(false)
+  await view.get('.picker-results button').trigger('click')
+  expect(view.get('.picker-results li.selected').text()).toContain('✓ Seleccionado')
+  expect(view.get('.picker-results li.selected button').attributes('disabled')).toBeDefined()
+  await view.get('.picker-results li.selected button').trigger('click')
+  expect(view.findAll('.routine-exercise')).toHaveLength(1)
+  await button(view, 'Agregar ejercicio').trigger('click'); expect(view.find('.picker').exists()).toBe(false)
+})
+it('debounces catalog search and restores results when cleared without Enter', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const { view, fetch } = await page('/app/ejercicios')
+  const count = fetch.mock.calls.length
+  await view.get('#exercise-search').setValue('jal')
+  await vi.advanceTimersByTimeAsync(274); expect(fetch).toHaveBeenCalledTimes(count)
+  await vi.advanceTimersByTimeAsync(1); await flushPromises()
+  expect(fetch.mock.calls.at(-1)![0]).toContain('texto=jal')
+  await view.get('#exercise-search').setValue(''); await vi.advanceTimersByTimeAsync(275); await flushPromises()
+  expect(new URL(fetch.mock.calls.at(-1)![0]).searchParams.has('texto')).toBe(false)
+  expect(view.findAll('input[type="search"]')).toHaveLength(1)
+  expect(view.findAll('button').some(b => b.text() === 'Buscar por nombre')).toBe(false)
+})
+it('debounces picker search while keeping its other filters', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const { view, fetch } = await page('/app/rutinas/nueva')
+  await view.get('.goal-choice input').setValue(true)
+  await button(view, 'Agregar ejercicio').trigger('click'); await flushPromises()
+  await view.get('.picker input[type="search"]').setValue('press'); await vi.advanceTimersByTimeAsync(275); await flushPromises()
+  const params = new URL(fetch.mock.calls.at(-1)![0]).searchParams
+  expect(params.get('grupo')).toBe('1'); expect(params.get('texto')).toBe('press')
+})
+it('rejects completing an empty set in UI without a request', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('Registra al menos un dato')
+  expect(fetch.mock.calls.some(c => c[0].includes('/series/'))).toBe(false)
+})
+it('adds ordered drops, persists them and supports Edit then Save changes', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await button(view, '+ Dropset').trigger('click'); await button(view, '+ Dropset').trigger('click')
+  const fields = view.get('.set-form').findAll('.segment-fields')
+  for (let i = 0; i < fields.length; i++) { await fields[i]!.findAll('input')[0]!.setValue([8, 6, 3][i]); await fields[i]!.findAll('input')[1]!.setValue([10, 8, 5][i]) }
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  const body = JSON.parse(fetch.mock.calls.find(c => c[0].includes('/series/1'))![1]!.body as string)
+  expect(body.segmentos.map((d: { carga: number }) => d.carga)).toEqual([6, 3])
+  expect(view.get('.set-form').classes()).toContain('completed'); expect(view.get('.set-form fieldset').attributes('disabled')).toBeDefined()
+  await view.get('.set-form .edit-set').trigger('click'); await view.get('.set-form input').setValue(9)
+  expect(view.get('.set-form fieldset').attributes('disabled')).toBeUndefined()
+  expect(view.get('.set-form').text()).toContain('Guardar cambios')
+  await view.get('.set-form').trigger('submit'); await flushPromises(); expect(view.get('.set-form').text()).toContain('Editar')
+})
+it('removes a drop before completion and adds a session-only extra set', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await button(view, '+ Dropset').trigger('click'); await view.get('.drop-segment button').trigger('click')
+  expect(view.find('.drop-segment').exists()).toBe(false)
+  await view.get('.add-set').trigger('click'); await flushPromises()
+  expect(view.findAll('.set-form')).toHaveLength(3)
+  expect(fetch.mock.calls.some(c => c[0].includes('/rutinas/') && c[1]?.method === 'PUT')).toBe(false)
+})
+it('defers an empty workout, opens a pending summary and resumes data entry', async () => {
+  const { view, router, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await button(view, 'Completar datos después').trigger('click'); await button(view, 'Confirmar').trigger('click'); await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/app/entrenamientos/4/pendiente')
+  expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('PENDIENTE_COMPLETAR')
+  await router.push('/app/entrenamientos/4/completar'); await flushPromises()
+  expect(view.text()).toContain('Pendiente de completar'); expect(view.get('.set-form fieldset').attributes('disabled')).toBeUndefined()
+})
+it('reload preserves completed set state and drops', async () => {
+  const fetch = network('RUTINA', true)
+  const { view } = await page('/app/entrenar', fetch)
+  await view.get('.set-form input').setValue(8); await button(view, '+ Dropset').trigger('click'); await view.get('.drop-segment input').setValue(6)
+  await view.get('.set-form').trigger('submit'); await flushPromises(); view.unmount()
+  const next = await page('/app/entrenar', fetch)
+  expect(next.view.get('.set-form').classes()).toContain('completed'); expect(next.view.findAll('.drop-segment')).toHaveLength(1)
+})
+it('disables AI flow for missing goals and offers profile', async () => {
+  const { view } = await page('/app/rutinas')
+  expect(button(view, 'Generar rutina con IA').attributes('disabled')).toBeDefined()
+  expect(view.text()).toContain('Completa tus objetivos'); expect(view.find('a[href="/app/perfil"]').exists()).toBe(true)
+})
+it('allows the real profile context screen with goals and never generates', async () => {
+  const { view, router, fetch } = await page('/app/rutinas', network('RUTINA', false, false, true))
+  expect(view.find('a[href="/app/rutinas/generar-ia"]').exists()).toBe(true)
+  await router.push('/app/rutinas/generar-ia'); await flushPromises()
+  expect(view.text()).toContain('Aumentar fuerza'); expect(view.text()).toContain('La integración del modelo todavía no está habilitada')
+  expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+})
+it('direct AI route is blocked by the backend context requirement', async () => {
+  const { view } = await page('/app/rutinas/generar-ia')
+  expect(view.get('[role="alert"]').text()).toContain('Completa tus objetivos')
+})
+it.each([['upper', ['PECHO', 'CORE']], ['lower', ['GLUTEOS']], ['full', ['PECHO', 'CUADRICEPS']], ['full', ['CORE']]] as const)('classifies training artwork as %s', (region, codes) => { expect(trainingRegion([...codes])).toBe(region) })
+it('home has local artwork and footer without quick actions', async () => {
+  const { view } = await page('/app')
+  expect(view.text()).not.toContain('Acciones rápidas'); expect(view.get('footer').text()).toContain('FitTrack')
+  expect(view.get('.today-art img').attributes('src')).toBe(fullArt)
+})
+it('renders frequency, muscle and load charts from real API shapes', async () => {
+  const base = network('RUTINA', false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (new URL(url).pathname.endsWith('/progreso')) return response({ completados: 2, volumen: 143, segundos: 600, semana: 2, mes: 2, historial: [], evolucion: [{ fecha: '2026-11-10', volumen: 80 }, { fecha: '2026-11-09', volumen: 63 }], frecuencia: [{ fecha: '2026-11-09', sesiones: 2 }], distribucion: [{ codigo: 'PECHO', nombre: 'Pecho', realizados: 2 }], ejercicios: [{ id: 2, nombre: 'Press banca' }] })
+    if (url.endsWith('/carga')) return response([{ fecha: '2026-11-10', carga: 10 }, { fecha: '2026-11-09', carga: 8 }])
+    return base(url, init)
+  })
+  const { view } = await page('/app/progreso', fetch)
+  expect(view.findAll('.metric-chart')).toHaveLength(3)
+  await view.get('#load-exercise').setValue('2'); await flushPromises()
+  expect(view.findAll('.metric-chart')).toHaveLength(4)
+  expect(view.text()).toContain('143'); expect(view.text()).toContain('Pecho'); expect(view.findAll('table')).toHaveLength(4)
+})
+it('previews and uploads a device image using multipart without a JSON content type', async () => {
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:preview'); static revokeObjectURL = vi.fn() })
+  const base = network(); let saved = { ...exercise, id: 9, editable: true, origen: 'PERSONALIZADO', descripcion: '', instrucciones: '', equipamientos: [{ id: 2, nombre: 'Barra' }], multimedia: [] as { recursoUrl: string; tipo: string; descripcion: string }[] }
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname
+    if (path.endsWith('/no-leidas')) return response({ noLeidas: 0 })
+    if (path.endsWith('/metadata')) return response({ grupos: [group], equipamientos: [{ id: 2, codigo: 'BARRA', nombre: 'Barra' }] })
+    if (path.endsWith('/ejercicios') && init?.method === 'POST') return response(saved, 201)
+    if (path.endsWith('/imagen')) { const recursoUrl = '/api/v1/ejercicios/9/imagenes/11111111-1111-1111-1111-111111111111.png'; saved = { ...saved, multimedia: [{ recursoUrl, tipo: 'IMAGEN', descripcion: '' }] }; return response({ recursoUrl }) }
+    if (path.includes('/imagenes/')) return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } })
+    if (path.endsWith('/ejercicios/9')) return response(saved)
+    return base(url, init)
+  })
+  const { view } = await page('/app/ejercicios/nuevo', fetch)
+  const input = view.get('#exercise-file')
+  Object.defineProperty(input.element, 'files', { configurable: true, value: [new File(['image'], 'photo.png', { type: 'image/png' })] }); await input.trigger('change')
+  expect(view.get('.upload-preview').attributes('src')).toBe('blob:preview')
+  await view.get('#exercise-nombre').setValue('Propio'); await view.get('#exercise-principales input').setValue(true); await view.get('#exercise-equipamientos input').setValue(true)
+  await view.get('form').trigger('submit'); await flushPromises()
+  const call = fetch.mock.calls.find(c => c[0].endsWith('/imagen'))!
+  expect(call[1]!.body).toBeInstanceOf(FormData); expect(new Headers(call[1]!.headers).has('Content-Type')).toBe(false)
+  expect(new Headers(call[1]!.headers).get('Authorization')).toBe('Bearer ACCESS')
+})
+it('rejects an unsupported local image before uploading', async () => {
+  const { view, fetch } = await page('/app/ejercicios/nuevo')
+  const input = view.get('#exercise-file'); Object.defineProperty(input.element, 'files', { configurable: true, value: [new File(['<svg/>'], 'photo.svg', { type: 'image/svg+xml' })] }); await input.trigger('change')
+  expect(view.get('[role="alert"]').text()).toContain('Selecciona una imagen JPG')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('Selecciona una imagen JPG')
+  expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+  expect(fetch.mock.calls.some(c => c[1]?.body instanceof FormData)).toBe(false)
+})
+
+function privateImageNetwork(failFirst = false) {
+  const base = network(); const url = '/api/v1/ejercicios/9/imagenes/11111111-1111-1111-1111-111111111111.png'
+  let attempts = 0
+  const saved = { ...exercise, id: 9, nombre: 'Propio', editable: true, origen: 'PERSONALIZADO', descripcion: '', instrucciones: '', equipamientos: [{ id: 2, nombre: 'Barra' }], multimedia: [{ tipo: 'IMAGEN', recursoUrl: url, descripcion: '' }] as { tipo: string; recursoUrl: string; descripcion: string }[] }
+  return vi.fn(async (value: string, init?: RequestInit) => {
+    const path = new URL(value).pathname
+    if (path.endsWith('/metadata')) return response({ grupos: [group], equipamientos: [{ id: 2, codigo: 'BARRA', nombre: 'Barra' }] })
+    if (path.endsWith('/ejercicios') && init?.method === 'POST') return response(saved, 201)
+    if (path.endsWith('/ejercicios/9')) return response(saved)
+    if (path.endsWith('/imagen')) {
+      if (init?.method === 'DELETE') { saved.multimedia = []; return response(null, 204) }
+      if (failFirst && attempts++ === 0) return response({}, 413)
+      return response({ recursoUrl: url })
+    }
+    if (path.includes('/imagenes/')) return new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } })
+    return base(value, init)
+  })
+}
+function objectUrls() { vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:preview'); static revokeObjectURL = vi.fn() }) }
+it('image failure keeps the saved exercise id when retrying upload', async () => {
+  objectUrls(); const fetch = privateImageNetwork(true)
+  const { view } = await page('/app/ejercicios/nuevo', fetch)
+  await view.get('#exercise-nombre').setValue('Propio'); await view.get('#exercise-principales input').setValue(true); await view.get('#exercise-equipamientos input').setValue(true)
+  const file = view.get('#exercise-file'); Object.defineProperty(file.element, 'files', { configurable: true, value: [new File(['data'], 'image.png', { type: 'image/png' })] }); await file.trigger('change')
+  await view.get('form').trigger('submit'); await flushPromises(); expect(view.get('[role="alert"]').text()).toContain('Ejercicio guardado')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.filter(c => new URL(c[0]).pathname.endsWith('/ejercicios') && c[1]?.method === 'POST')).toHaveLength(1)
+  expect(fetch.mock.calls.some(c => c[0].endsWith('/ejercicios/9') && c[1]?.method === 'PUT')).toBe(true)
+})
+it('removes a private image through its owner endpoint when saving', async () => {
+  objectUrls(); const fetch = privateImageNetwork()
+  const { view } = await page('/app/ejercicios/9', fetch)
+  await button(view, 'Editar ejercicio').trigger('click'); await flushPromises()
+  await button(view, 'Eliminar imagen').trigger('click'); await view.get('form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.some(c => c[0].endsWith('/imagen') && c[1]?.method === 'DELETE')).toBe(true)
+})

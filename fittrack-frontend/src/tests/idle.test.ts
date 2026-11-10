@@ -47,6 +47,11 @@ async function page(path = '/app/perfil', authenticated = true) {
   }
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
   const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/app/rutinas', meta: { requiresAuth: true }, component: { template: '<p>Routines</p>' } },
+    { path: '/app/entrenar', meta: { requiresAuth: true }, component: { template: '<p>Train</p>' } },
+    { path: '/app/progreso', meta: { requiresAuth: true }, component: { template: '<p>Progress</p>' } },
+    { path: '/app/ejercicios', meta: { requiresAuth: true }, component: { template: '<p>Exercises</p>' } },
+    { path: '/app/ejercicios/:id', meta: { requiresAuth: true }, component: { template: '<p>Exercise detail</p>' } },
     { path: '/app/perfil', meta: { requiresAuth: true }, component: { template: '<p>Profile</p>' } },
     { path: '/app', meta: { requiresAuth: true }, component: { template: '<p>Dashboard</p>' } },
     { path: '/login', name: 'login', component: LoginView },
@@ -218,4 +223,11 @@ it('unmount removes listeners and timers without losing the timestamp', async ()
   await page(); expect(vi.getTimerCount()).toBe(1)
   wrapper!.unmount(); wrapper = undefined
   expect(vi.getTimerCount()).toBe(0); expect(sessionStorage.getItem(activityKey)).not.toBeNull()
+})
+
+it.each(['/app/ejercicios', '/app/ejercicios/5', '/app/rutinas', '/app/entrenar', '/app/progreso'])('expires idle session on exercise route %s', async path => {
+  const { auth, router } = await page(path)
+  await vi.advanceTimersByTimeAsync(30 * minute); await flushPromises()
+  expect(auth.authenticated).toBe(false)
+  expect(router.currentRoute.value.path).toBe('/login')
 })

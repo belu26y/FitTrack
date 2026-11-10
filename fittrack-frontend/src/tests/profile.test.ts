@@ -23,6 +23,8 @@ afterEach(() => { wrapper?.unmount(); useToastStore().clear(); vi.useRealTimers(
 function network(initial = empty) {
   let current = initial
   return vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/no-leidas')) return reply({ noLeidas: 0 })
+    if (url.includes('/entrenamiento-hoy')) return reply({ estado: 'SIN_PLAN', fecha: '2026-11-10', dia: 'MARTES' })
     if (url.endsWith('/api/v1/objetivos')) return reply([{ idObjetivo: 1, nombre: 'GANAR_MASA_MUSCULAR' }, { idObjetivo: 2, nombre: 'AUMENTAR_FUERZA' }])
     if (url.endsWith('/api/v1/perfil')) {
       if (init?.method === 'PUT') current = { ...complete, ...JSON.parse(init.body as string) }
@@ -39,6 +41,7 @@ async function page(path: string, fetch = network(), authenticated = true) {
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/app', component: DashboardView, meta: { requiresAuth: true } },
     { path: '/app/perfil', component: ProfileView, meta: { requiresAuth: true } },
+    { path: '/app/:pathMatch(.*)*', component: { template: '<p>Module</p>' }, meta: { requiresAuth: true } },
     { path: '/login', name: 'login', component: { template: '<p>Login</p>' } },
   ] })
   router.beforeEach(sessionGuard(auth))
@@ -55,7 +58,7 @@ async function fill(view: VueWrapper) {
 
 it('loads own profile, active goals and read-only identity using Bearer', async () => {
   const { view, fetch } = await page('/app/perfil')
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenCalledTimes(3)
   expect(new Headers(fetch.mock.calls[0]![1]?.headers).get('Authorization')).toBe('Bearer test-access')
   expect(view.get('#profile-email').attributes('readonly')).toBeDefined()
   expect((view.get('#profile-email').element as HTMLInputElement).value).toBe(user.correo)
@@ -70,20 +73,20 @@ it('shows incomplete onboarding without blocking overview and allows completing 
   await later.trigger('click')
   expect(store.deferred).toBe(true)
   expect(view.find('.profile-invitation').exists()).toBe(false)
-  expect(view.find('.session-card').exists()).toBe(true)
+  expect(view.find('.today-panel').exists()).toBe(true)
 })
 it('complete later from profile navigates to overview without a redirect loop', async () => {
   const { view, router } = await page('/app/perfil')
   await view.findAll('button').find(button => button.text() === 'Completar después')!.trigger('click')
   await flushPromises()
   expect(router.currentRoute.value.path).toBe('/app')
-  expect(view.find('.session-card').exists()).toBe(true)
+  expect(view.find('.today-panel').exists()).toBe(true)
   expect(view.find('.profile-invitation').exists()).toBe(false)
 })
 it('validates required inputs accessibly before submitting', async () => {
   const { view, fetch } = await page('/app/perfil')
   await view.get('form').trigger('submit'); await flushPromises()
-  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch).toHaveBeenCalledTimes(3)
   expect(view.get('#profile-nombre').attributes('aria-invalid')).toBe('true')
   expect(view.get('#profile-nombre').attributes('aria-describedby')).toBe('error-nombre')
   expect(view.get('#error-nombre').text()).toBe('Completa este campo con un valor válido.')
@@ -148,7 +151,7 @@ it.each([409, 400, 503])('retains form and shows translated API error %i', async
   expect(view.find('.app-toast').exists()).toBe(false)
 })
 it('loading failures allow retry without logging the user out', async () => {
-  const fetch = network(); fetch.mockRejectedValueOnce(new TypeError('offline'))
+  const fetch = network(); fetch.mockImplementationOnce(async () => reply({ noLeidas: 0 })); fetch.mockRejectedValueOnce(new TypeError('offline'))
   const { view, auth } = await page('/app/perfil', fetch)
   expect(view.get('[role="alert"]').text()).toContain('No pudimos cargar')
   expect(auth.authenticated).toBe(true)

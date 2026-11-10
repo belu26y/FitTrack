@@ -1,0 +1,176 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+import ExerciseVisual from '../components/ExerciseVisual.vue'
+import BackLink from '../components/common/BackLink.vue'
+import AppLayout from '../layouts/AppLayout.vue'
+import SegmentFields from '../components/SegmentFields.vue'
+import ExercisePicker from '../components/ExercisePicker.vue'
+import { addSet, blankSegment, closeSession, currentSession, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
+const { t } = useI18n(), route = useRoute(), router = useRouter()
+const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<'COMPLETADO' | 'CANCELADO' | 'PENDIENTE_COMPLETAR'>()
+const now = ref(Date.now()), restUntil = ref(0)
+const drafts = reactive<Record<string, SetInput>>({})
+const editing = reactive<Record<string, boolean>>({})
+const exercise = computed(() => session.value?.ejercicios[index.value])
+const readonly = computed(() => !['EN_PROGRESO', 'PENDIENTE_COMPLETAR'].includes(session.value?.estado ?? ''))
+const total = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + (e.series || e.registros.length), 0) ?? 0)
+const completed = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + e.registros.length, 0) ?? 0)
+const elapsed = computed(() => session.value?.inicio ? Math.max(0, session.value.duracion ?? Math.floor((now.value - Date.parse(session.value.inicio)) / 1000)) : 0)
+const rest = computed(() => Math.max(0, Math.ceil((restUntil.value - now.value) / 1000)))
+let alive = true, timer: ReturnType<typeof setInterval> | undefined
+function accept(s: Session, changed?: string, reset = false) {
+  session.value = s
+  for (const e of s.ejercicios ?? []) for (let n = 1; n <= (e.series || e.registros.length); n++) {
+    const saved = e.registros.find(r => r.numero === n)
+    if (!reset && drafts[`${e.id}-${n}`] && changed !== `${e.id}-${n}`) continue
+    drafts[`${e.id}-${n}`] = saved ? { ...saved, segmentos: (saved.segmentos ?? []).map(d => ({ ...d })) } : { ...blankSegment(), unidad: e.unidad || 'KG', segmentos: [] }
+    if (changed === `${e.id}-${n}` || reset) editing[`${e.id}-${n}`] = false
+  }
+}
+async function loaded(s: Session) {
+  if (s.id && (['COMPLETADO', 'CANCELADO'].includes(s.estado) || s.estado === 'PENDIENTE_COMPLETAR' && route.name !== 'session-complete')) { await router.replace(summaryPath(s)); return }
+  accept(s)
+}
+async function load() {
+  error.value = ''; loading.value = true
+  try {
+    if (route.params.id) { const s = await getSession(String(route.params.id)); if (alive) await loaded(s) }
+    else { const [s, d] = await Promise.all([currentSession(), getToday()]); if (alive) { if (s.id) await loaded(s); today.value = d } }
+  } catch { if (alive) error.value = 'flow.loadError' } finally { if (alive) loading.value = false }
+}
+async function start() { saving.value = true; error.value = ''; try { const s = await startSession(); if (alive) await loaded(s) } catch { if (alive) error.value = 'flow.saveError' } finally { saving.value = false } }
+function nullable(value: unknown) { return value === '' || value === null || value === undefined ? null : Number(value) }
+async function record(number: number) {
+  const e = exercise.value, s = session.value
+  if (!e || !s?.id || saving.value) return
+  const draft = drafts[`${e.id}-${number}`]!
+  const normalize = (d: SegmentInput): SegmentInput => {
+    const carga = nullable(d.carga)
+    return { repeticiones: nullable(d.repeticiones), carga, unidad: carga === null ? null : d.unidad || 'KG', duracion: nullable(d.duracion), notas: d.notas }
+  }
+  const input: SetInput = { ...normalize(draft), segmentos: (draft.segmentos ?? []).map(normalize) }
+  if (!setValid(input)) { error.value = 'round.emptySet'; return }
+  saving.value = true; error.value = ''
+  try { const result = await saveSet(s.id, e.id, number, input); if (alive) { accept(result, `${e.id}-${number}`); now.value = Date.now(); restUntil.value = now.value + e.descanso * 1000 } }
+  catch { if (alive) error.value = 'flow.saveError' } finally { saving.value = false }
+}
+async function replace(id: number) {
+  if (!session.value?.id || !exercise.value || saving.value) return
+  saving.value = true; error.value = ''
+  try { const s = await substitute(session.value.id, exercise.value.id, id); if (alive) { accept(s, undefined, true); changing.value = false } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
+}
+async function close() {
+  if (!session.value?.id || !confirmation.value) return
+  saving.value = true; error.value = ''
+  try { const s = await closeSession(session.value.id, confirmation.value); if (alive) { accept(s, undefined, true); confirmation.value = undefined; restUntil.value = 0; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
+}
+async function extra() {
+  if (!session.value?.id || !exercise.value || saving.value) return
+  saving.value = true; error.value = ''
+  try { const s = await addSet(session.value.id, exercise.value.id); if (alive) await loaded(s) } catch { error.value = 'flow.saveError' } finally { saving.value = false }
+}
+function hasRecord(number: number) { return exercise.value?.registros.some(r => r.numero === number) ?? false }
+function drop(number: number) { const key = `${exercise.value!.id}-${number}`; const d = drafts[key]!; if (!d.segmentos) d.segmentos = []; if (d.segmentos.length < 63) d.segmentos.push(blankSegment()) }
+onMounted(() => { void load(); timer = setInterval(() => { now.value = Date.now() }, 1000) })
+onUnmounted(() => { alive = false; clearInterval(timer) })
+</script>
+<template>
+  <AppLayout>
+    <BackLink v-if="route.params.id" :to="`/app/entrenamientos/${route.params.id}/pendiente`" /><h1>{{ t(route.name === 'session-complete' ? 'final.completeData' : 'flow.train') }}</h1><p v-if="loading" role="status">
+      {{ t('ex.loading') }}
+    </p><p v-if="error" class="error" role="alert">
+      {{ t(error) }} <button class="text-button" @click="load">
+        {{ t('ex.retry') }}
+      </button>
+    </p>
+    <section v-if="!loading && !session?.id && today" class="flow-panel">
+      <h2>{{ t(`flow.todayStates.${today.estado}`) }}</h2><template v-if="today.rutina">
+        <h3>{{ today.rutina.nombre }}</h3><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }}</p><button class="primary" :disabled="saving" @click="start">
+          {{ t('flow.start') }}
+        </button>
+      </template><RouterLink v-else class="primary exercise-action" to="/app/rutinas">{{ t('flow.planTraining') }}</RouterLink>
+    </section>
+    <template v-if="session?.id">
+      <section class="flow-panel">
+        <p class="eyebrow">
+          {{ t(`flow.states.${session.estado}`) }}
+        </p><h2>{{ session.nombre }}</h2><p>{{ t('flow.elapsed') }}: {{ Math.floor(elapsed / 60) }}:{{ String(elapsed % 60).padStart(2, '0') }}</p><p v-if="session.fin">
+          {{ t('flow.finishedAt') }}: {{ new Date(session.fin).toLocaleString() }}
+        </p><label for="workout-progress">{{ t('flow.completedSets', { done: completed, total }) }}</label><progress id="workout-progress" :value="completed" :max="total || 1" /><p v-if="rest && !readonly" role="status">
+          {{ t('flow.restTimer', { seconds: rest }) }}
+        </p>
+      </section>
+      <div class="workout-grid">
+        <aside class="flow-panel">
+          <h2>{{ t('flow.exercises') }}</h2><ol class="workout-order">
+            <li v-for="(e, i) in session.ejercicios" :key="e.id">
+              <button class="text-button" :aria-current="index === i ? 'step' : undefined" @click="index = i; changing = false">
+                {{ e.nombre }} <span>{{ e.registros.length }}/{{ e.series || e.registros.length }}</span>
+              </button>
+            </li>
+          </ol>
+        </aside>
+        <section v-if="exercise" class="flow-panel">
+          <ExerciseVisual class="training-visual" :exercise="exercise" /><h2>{{ exercise.nombre }}</h2><p v-if="exercise.sustitucion">
+            {{ t('flow.substituted', { name: exercise.nombrePlanificado }) }}
+          </p><p>{{ t('flow.target', { min: exercise.repsMin || '—', max: exercise.repsMax || '—', rest: exercise.descanso || 0 }) }}</p>
+          <button v-if="!readonly && !exercise.registros.length" class="secondary" :disabled="saving" @click="changing = !changing">
+            {{ t('flow.substitute') }}
+          </button><ExercisePicker v-if="changing" @select="e => replace(e.id)" />
+          <form v-for="number in (exercise.series || exercise.registros.length)" :key="`${exercise.id}-${number}`" class="set-form" :class="{ completed: hasRecord(number) && !editing[`${exercise.id}-${number}`] }" novalidate @submit.prevent="record(number)">
+            <fieldset :disabled="readonly || saving || hasRecord(number) && !editing[`${exercise.id}-${number}`]">
+              <legend>{{ hasRecord(number) ? '✓ ' : '' }}{{ t('flow.setNumber', { number }) }} — {{ t(hasRecord(number) ? 'flow.done' : 'flow.pending') }}</legend>
+              <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!" />
+              <div v-for="(segment, d) in drafts[`${exercise.id}-${number}`]!.segmentos" :key="d" class="drop-segment">
+                <h3>{{ t('round.dropNumber', { number: d + 1 }) }}</h3><SegmentFields v-model="drafts[`${exercise.id}-${number}`]!.segmentos![d]!" />
+                <button v-if="!readonly" class="text-button" type="button" @click="drafts[`${exercise.id}-${number}`]!.segmentos!.splice(d, 1)">
+                  {{ t('flow.remove') }}
+                </button>
+              </div>
+              <div v-if="!readonly && (!hasRecord(number) || editing[`${exercise.id}-${number}`])" class="profile-actions">
+                <button class="secondary" type="button" :disabled="(drafts[`${exercise.id}-${number}`]!.segmentos?.length ?? 0) >= 63" @click="drop(number)">
+                  {{ t('round.addDrop') }}
+                </button>
+                <button class="primary" type="submit">
+                  {{ t(hasRecord(number) ? 'round.saveChanges' : 'flow.completeSet') }}
+                </button>
+              </div>
+            </fieldset>
+            <button v-if="!readonly && hasRecord(number) && !editing[`${exercise.id}-${number}`]" class="secondary edit-set" type="button" :disabled="saving" @click="editing[`${exercise.id}-${number}`] = true">
+              {{ t('round.editSet') }}
+            </button>
+          </form>
+          <button v-if="!readonly" class="secondary add-set" :disabled="saving || exercise.series >= 200" @click="extra">
+            {{ t('round.addSet') }}
+          </button>
+          <div class="profile-actions">
+            <button class="secondary" :disabled="index === 0" @click="index--">
+              {{ t('ex.previous') }}
+            </button><button class="secondary" :disabled="index + 1 >= session.ejercicios.length" @click="index++">
+              {{ t('ex.next') }}
+            </button>
+          </div>
+        </section>
+      </div>
+      <div v-if="!readonly" class="profile-actions">
+        <button class="primary" :disabled="saving || !completed" @click="confirmation = 'COMPLETADO'">
+          {{ t('flow.finish') }}
+        </button><button class="secondary defer-workout" :disabled="saving" @click="confirmation = 'PENDIENTE_COMPLETAR'">
+          {{ t('round.defer') }}
+        </button><button class="secondary" :disabled="saving" @click="confirmation = 'CANCELADO'">
+          {{ t('flow.cancelWorkout') }}
+        </button>
+      </div>
+      <section v-if="confirmation" class="flow-panel" role="group" :aria-label="t('flow.confirmClose')">
+        <p>{{ t('flow.confirmClose') }}</p><p>{{ t('flow.completedSets', { done: completed, total }) }}</p><button class="primary" :disabled="saving" @click="close">
+          {{ t('flow.confirm') }}
+        </button> <button class="secondary" :disabled="saving" @click="confirmation = undefined">
+          {{ t('ex.cancel') }}
+        </button>
+      </section>
+      <RouterLink v-if="readonly" class="text-button" to="/app/progreso">{{ t('flow.progress') }}</RouterLink>
+    </template>
+  </AppLayout>
+</template>
