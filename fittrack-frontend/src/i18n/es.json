@@ -203,5 +203,10 @@
     "goalsHelp": "Selecciona uno o más objetivos. Puedes cambiarlos después.",
     "goalsRequired": "Selecciona al menos un objetivo.",
     "savedToast": "Cambios guardados correctamente"
+  },
+  "idle": {
+    "warning": "Tu sesión está por cerrarse por inactividad.",
+    "continue": "Continuar sesión",
+    "closed": "Tu sesión se cerró por inactividad."
   }
 }

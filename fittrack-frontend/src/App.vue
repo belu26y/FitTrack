@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BrandLogo from './components/common/BrandLogo.vue'
+import SessionIdle from './components/auth/SessionIdle.vue'
 import { useAuthStore } from './stores/auth'
 import { usePreferencesStore } from './stores/preferences'
 import { useI18n } from 'vue-i18n'
@@ -16,4 +17,5 @@ const { t } = useI18n()
     {{ t('common.loading') }}
   </main>
   <RouterView v-else :key="$route.path" />
+  <SessionIdle />
 </template>

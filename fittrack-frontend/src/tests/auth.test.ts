@@ -59,4 +59,17 @@ describe('auth', () => {
     const auth = useAuthStore(); const pending = auth.refreshSession(); auth.clearSession(); finish(response(session)); await pending
     expect(auth.accessToken).toBeNull(); expect(sessionStorage.length).toBe(0)
   })
+  it('clears immediately during rotation then revokes the rotated refresh without restoring credentials', async () => {
+    const auth = useAuthStore(); auth.user = session.usuario; auth.accessToken = 'old'
+    sessionStorage.setItem('fittrack.refresh', 'old-refresh')
+    let finish!: (value: Response) => void
+    const network = vi.fn().mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve }))
+      .mockResolvedValueOnce(response(null, 204))
+    vi.stubGlobal('fetch', network)
+    const rotation = auth.refreshSession(); const logout = auth.logout()
+    expect(auth.authenticated).toBe(false); expect(sessionStorage.getItem('fittrack.refresh')).toBeNull()
+    finish(response(session)); await rotation; await logout
+    expect(auth.authenticated).toBe(false); expect(sessionStorage.getItem('fittrack.refresh')).toBeNull()
+    expect(JSON.parse(network.mock.calls[1]![1].body)).toEqual({ refreshToken: 'refresh-test' })
+  })
 })

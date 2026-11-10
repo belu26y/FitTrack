@@ -6,9 +6,11 @@ import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useIdleStore } from '../stores/idle'
 const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
+const idle = useIdleStore()
 const correo = ref('')
 const contrasena = ref('')
 const visible = ref(false)
@@ -26,6 +28,9 @@ async function submit() {
 </script>
 <template>
   <AuthLayout :title="t('login.welcome')" :subtitle="t('login.subtitle')">
+    <p v-if="idle.timedOut" class="idle-message" role="status">
+      {{ t('idle.closed') }}
+    </p>
     <form novalidate :aria-busy="auth.loading" @submit.prevent="submit">
       <label for="correo">{{ t('login.email') }}</label><input id="correo" v-model="correo" name="correo" type="email" autocomplete="username" inputmode="email" maxlength="150" required :disabled="auth.loading" :aria-invalid="!!validation" :aria-describedby="validation || auth.error ? 'auth-error' : undefined" :placeholder="t('login.emailPlaceholder')">
       <label for="contrasena">{{ t('login.password') }}</label><div class="password-field">

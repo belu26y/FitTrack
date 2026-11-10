@@ -10,7 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
   const loading = ref(false)
   const error = ref('')
   const authenticated = computed(() => !!user.value && !!accessToken.value)
-  let refreshPromise: Promise<void> | null = null
+  let refreshPromise: Promise<Session> | null = null
   let bootstrapPromise: Promise<void> | null = null
   let generation = 0
   function clearSession() {
@@ -25,7 +25,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = session.accessToken
     user.value = session.usuario
   }
-  function refreshSession(): Promise<void> {
+  function refreshSession(): Promise<Session> {
     if (refreshPromise) return refreshPromise
     const current = generation
     refreshPromise = (async () => {
@@ -34,6 +34,7 @@ export const useAuthStore = defineStore('auth', () => {
         if (!refreshToken) throw new ApiError(401)
         const session = await request<Session>('/api/v1/usuarios/token/refresh', post({ refreshToken }))
         if (current === generation) accept(session)
+        return session
       } catch (cause) {
         if (current === generation) clearSession()
         throw cause
@@ -93,11 +94,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
   async function logout() {
     loading.value = true
-    // Wait for rotation before revoking the current refresh token.
-    try { await refreshPromise } catch { /* Session already cleared. */ }
-    const refreshToken = sessionStorage.getItem(key)
+    const rotation = refreshPromise
+    let refreshToken = sessionStorage.getItem(key)
     clearSession()
     error.value = ''
+    // Wait for rotation before revoking the current refresh token.
+    try { if (rotation) refreshToken = (await rotation).refreshToken } catch { /* Session already cleared. */ }
     try { if (refreshToken) await request<void>('/api/v1/usuarios/logout', post({ refreshToken })) }
     catch { /* Local logout succeeds even while offline. */ }
     finally { loading.value = false }

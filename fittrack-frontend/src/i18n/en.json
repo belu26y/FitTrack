@@ -203,5 +203,10 @@
     "goalsHelp": "Select one or more goals. You can change them later.",
     "goalsRequired": "Select at least one goal.",
     "savedToast": "Changes saved successfully"
+  },
+  "idle": {
+    "warning": "Your session is about to end due to inactivity.",
+    "continue": "Continue session",
+    "closed": "Your session ended due to inactivity."
   }
 }
