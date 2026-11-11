@@ -27,16 +27,19 @@ export const useAuthStore = defineStore('auth', () => {
   }
   function refreshSession(): Promise<Session> {
     if (refreshPromise) return refreshPromise
+    const refreshToken = sessionStorage.getItem(key)
+    if (!refreshToken) {
+      clearSession()
+      return Promise.reject(new ApiError(401))
+    }
     const current = generation
     refreshPromise = (async () => {
       try {
-        const refreshToken = sessionStorage.getItem(key)
-        if (!refreshToken) throw new ApiError(401)
         const session = await request<Session>('/api/v1/usuarios/token/refresh', post({ refreshToken }))
         if (current === generation) accept(session)
         return session
       } catch (cause) {
-        if (current === generation) clearSession()
+        if (current === generation && cause instanceof ApiError && cause.kind === 'AUTH_ERROR') clearSession()
         throw cause
       } finally { refreshPromise = null }
     })()
@@ -47,12 +50,14 @@ export const useAuthStore = defineStore('auth', () => {
     const current = generation
     try { return await request<T>(path, options, token ?? undefined) }
     catch (cause) {
-      if (!(cause instanceof ApiError) || cause.status !== 401 || current !== generation) throw cause
+      if (!(cause instanceof ApiError) || cause.kind !== 'AUTH_ERROR' || current !== generation) throw cause
       if (token === accessToken.value) await refreshSession()
       if (!accessToken.value || current !== generation) throw new ApiError(401)
-      try { return await request<T>(path, options, accessToken.value) }
+      const retryToken = accessToken.value
+      try { return await request<T>(path, options, retryToken) }
       catch (retryError) {
-        if (retryError instanceof ApiError && retryError.status === 401) clearSession()
+        if (retryError instanceof ApiError && retryError.kind === 'AUTH_ERROR'
+          && current === generation && retryToken === accessToken.value) clearSession()
         throw retryError
       }
     }
@@ -87,7 +92,7 @@ export const useAuthStore = defineStore('auth', () => {
       loading.value = true
       try {
         if (sessionStorage.getItem(key)) { await refreshSession(); await fetchCurrentUser() }
-      } catch { clearSession() }
+      } catch { /* Authentication failures clear credentials in refreshSession or authorized. */ }
       finally { initialized.value = true; loading.value = false }
     })()
     return bootstrapPromise

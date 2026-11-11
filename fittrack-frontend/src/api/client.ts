@@ -1,5 +1,9 @@
 export class ApiError extends Error {
   constructor(public status: number, public codigo?: string) { super('API request failed') }
+  get kind() {
+    return this.status === 0 ? 'NETWORK_ERROR' : this.status === 401 ? 'AUTH_ERROR'
+      : this.status >= 500 ? 'SERVER_ERROR' : 'BUSINESS_ERROR'
+  }
 }
 const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, '')
 export async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
@@ -17,6 +21,10 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
       throw new ApiError(response.status, codigo)
     }
     return response.status === 204 ? undefined as T : response.headers.get('Content-Type')?.startsWith('image/') ? await response.blob() as T : await response.json() as T
+  } catch (cause) {
+    if (cause instanceof TypeError || controller.signal.aborted
+      || (typeof cause === 'object' && cause !== null && 'name' in cause && cause.name === 'AbortError')) throw new ApiError(0)
+    throw cause
   } finally { clearTimeout(timer) }
 }
 export const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })

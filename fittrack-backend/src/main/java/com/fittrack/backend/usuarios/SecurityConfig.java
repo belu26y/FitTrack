@@ -5,6 +5,7 @@ import java.net.URI;
 import java.util.Arrays;
 import java.util.List;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
@@ -30,6 +31,8 @@ public class SecurityConfig {
                 .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> error(res, 401))
                         .accessDeniedHandler((req, res, ex) -> error(res, 403)))
                 .authorizeHttpRequests(a -> a
+                        // Conservar el estado original del error; una segunda autorización lo puede convertir en 401.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/usuarios/registro", "/api/v1/usuarios/login",

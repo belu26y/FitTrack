@@ -38,6 +38,9 @@ class BearerSecurityTests {
     }
     @RestController
     static class Probe {
+        @RequestMapping("/error") org.springframework.http.ResponseEntity<Void> error(jakarta.servlet.http.HttpServletRequest request) {
+            return org.springframework.http.ResponseEntity.status((Integer) request.getAttribute(jakarta.servlet.RequestDispatcher.ERROR_STATUS_CODE)).build();
+        }
         @GetMapping("/prueba-authorities") String authorities(Authentication auth) {
             return auth.getAuthorities().iterator().next().getAuthority();
         }
@@ -65,6 +68,18 @@ class BearerSecurityTests {
         when(usuarios.findById(7L)).thenReturn(Optional.of(usuario));
     }
     String bearer() { return "Bearer " + tokens.accessToken(usuario, Instant.now()); }
+
+    @Test void despachoInternoConservaElErrorSinAbrirRutas() throws Exception {
+        for (int status : List.of(400,404,500)) {
+            mvc.perform(get("/error").with(request -> {
+                request.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+                request.setAttribute(jakarta.servlet.RequestDispatcher.ERROR_STATUS_CODE,status);
+                return request;
+            })).andExpect(status().is(status)).andExpect(header().doesNotExist("WWW-Authenticate"));
+        }
+        mvc.perform(get("/error")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/rutinas/propuestas-ia/jornada")).andExpect(status().isUnauthorized());
+    }
 
     @Test void sinCredenciales() throws Exception {
         for (String ruta : List.of("/api/v1/usuarios/me", "/api/v1/ml/salud", "/desconocida"))

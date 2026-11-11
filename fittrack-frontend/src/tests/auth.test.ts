@@ -6,6 +6,52 @@ const session = { accessToken: 'access-test', refreshToken: 'refresh-test', tipo
 function response(body: unknown, status = 200) { return new Response(status === 204 ? null : JSON.stringify(body), { status }) }
 beforeEach(() => setActivePinia(createPinia()))
 describe('auth', () => {
+  const jornada = '/api/v1/rutinas/propuestas-ia/jornada'
+  function activeSession() {
+    const auth = useAuthStore()
+    auth.user = session.usuario; auth.accessToken = session.accessToken
+    sessionStorage.setItem('fittrack.refresh', session.refreshToken)
+    return auth
+  }
+  it.each([200, 400, 403, 404, 409, 422, 500, 503, 504, 0])('keeps IA session after status %s', async status => {
+    const auth = activeSession(), network = vi.fn()
+    if (status) network.mockResolvedValue(response({}, status))
+    else network.mockRejectedValue(new DOMException('timeout', 'AbortError'))
+    vi.stubGlobal('fetch', network)
+    const pending = auth.authorized(jornada, { method: 'POST' })
+    if (status === 200) await expect(pending).resolves.toEqual({})
+    else await expect(pending).rejects.toMatchObject({ status, kind: status === 0 ? 'NETWORK_ERROR' : status >= 500 ? 'SERVER_ERROR' : 'BUSINESS_ERROR' })
+    expect(auth.authenticated).toBe(true)
+    expect(sessionStorage.getItem('fittrack.refresh')).toBe(session.refreshToken)
+    expect(network).toHaveBeenCalledTimes(1)
+    expect(new Headers(network.mock.calls[0]![1].headers).get('Authorization')).toBe('Bearer access-test')
+    expect(localStorage.length).toBe(0)
+  })
+  it.each([401, 500, 0])('only signs out after confirmed refresh rejection (%s)', async status => {
+    const auth = activeSession(), network = vi.fn().mockResolvedValueOnce(response({}, 401))
+    if (status) network.mockResolvedValueOnce(response({}, status))
+    else network.mockRejectedValueOnce(new TypeError('offline'))
+    vi.stubGlobal('fetch', network)
+    await expect(auth.authorized(jornada, { method: 'POST' })).rejects.toMatchObject({ status })
+    expect(auth.authenticated).toBe(status !== 401)
+    expect(sessionStorage.getItem('fittrack.refresh')).toBe(status === 401 ? null : session.refreshToken)
+    expect(network).toHaveBeenCalledTimes(2)
+    expect(network.mock.calls[1]![0]).toContain('/token/refresh')
+  })
+  it('retries the IA POST once with the rotated Bearer after a genuine 401', async () => {
+    const auth = activeSession()
+    const rotated = { ...session, accessToken: 'new-access', refreshToken: 'new-refresh' }
+    const network = vi.fn().mockResolvedValueOnce(response({}, 401))
+      .mockResolvedValueOnce(response(rotated)).mockResolvedValueOnce(response({ id: 42 }))
+    vi.stubGlobal('fetch', network)
+    const options = { method: 'POST', body: '{"objetivos":[1],"grupos":[2],"minutos":60}' }
+    await expect(auth.authorized(jornada, options)).resolves.toEqual({ id: 42 })
+    expect(network).toHaveBeenCalledTimes(3)
+    expect(network.mock.calls[2]![1].body).toBe(options.body)
+    expect(new Headers(network.mock.calls[2]![1].headers).get('Authorization')).toBe('Bearer new-access')
+    expect(sessionStorage.getItem('fittrack.refresh')).toBe('new-refresh')
+    expect(auth.authenticated).toBe(true)
+  })
   it('starts unauthenticated with no session and makes no requests', async () => {
     const network = vi.fn(); vi.stubGlobal('fetch', network)
     const auth = useAuthStore(); await auth.bootstrap()
