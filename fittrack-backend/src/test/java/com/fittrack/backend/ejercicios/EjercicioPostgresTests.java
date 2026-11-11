@@ -87,14 +87,14 @@ class EjercicioPostgresTests {
     }
 
     @Test void catalogoInicialRelacionesYMetadata() throws Exception {
-        assertEquals(48,jdbc.queryForObject("SELECT count(*) FROM ejercicios WHERE es_catalogo_sistema",Integer.class));
+        assertEquals(118,jdbc.queryForObject("SELECT count(*) FROM ejercicios WHERE es_catalogo_sistema",Integer.class));
         assertEquals(13,jdbc.queryForObject("SELECT count(*) FROM grupos_musculares WHERE es_catalogo_sistema",Integer.class));
-        assertEquals(11,jdbc.queryForObject("SELECT count(*) FROM equipamientos",Integer.class));
+        assertEquals(17,jdbc.queryForObject("SELECT count(*) FROM equipamientos",Integer.class));
         assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM ejercicios e WHERE es_catalogo_sistema AND (NOT EXISTS(SELECT 1 FROM ejercicios_musculos m WHERE m.id_ejercicio=e.id_ejercicio AND tipo_participacion='PRINCIPAL') OR NOT EXISTS(SELECT 1 FROM ejercicios_equipamientos q WHERE q.id_ejercicio=e.id_ejercicio))",Integer.class));
-        mvc.perform(get("/api/v1/ejercicios/metadata").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.grupos.length()").value(13)).andExpect(jsonPath("$.equipamientos.length()").value(11));
+        mvc.perform(get("/api/v1/ejercicios/metadata").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.grupos.length()").value(13)).andExpect(jsonPath("$.equipamientos.length()").value(17));
     }
     @Test void listadoPaginadoYDetalleSinInstruccionesEnCards() throws Exception {
-        mvc.perform(get("/api/v1/ejercicios?tamano=5&pagina=1").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(5)).andExpect(jsonPath("$.total").value(48)).andExpect(jsonPath("$.pagina").value(1)).andExpect(jsonPath("$.contenido[0].instrucciones").isEmpty());
+        mvc.perform(get("/api/v1/ejercicios?tamano=5&pagina=1").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.contenido.length()").value(5)).andExpect(jsonPath("$.total").value(118)).andExpect(jsonPath("$.pagina").value(1)).andExpect(jsonPath("$.contenido[0].instrucciones").isEmpty());
         long id=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
         mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.editable").value(false)).andExpect(jsonPath("$.principales[0].codigo").value("PECHO")).andExpect(jsonPath("$.secundarios.length()").value(2)).andExpect(jsonPath("$.instrucciones").isNotEmpty()).andExpect(header().string("Cache-Control","no-store"));
     }
@@ -183,6 +183,87 @@ class EjercicioPostgresTests {
         for(String text:List.of("barbell bench press","press banca con barra"))
             mvc.perform(get("/api/v1/ejercicios").param("idioma","en").param("texto",text).header("Authorization",bearer))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0].nombre").value("Barbell bench press"));
+    }
+
+    @Test void cienIdentidadesFuenteYNuevasRelacionesCompletas() {
+        assertEquals(100,jdbc.queryForObject("SELECT count(*) FROM ejercicios WHERE es_catalogo_sistema AND codigo_dataset IS NOT NULL",Integer.class));
+        assertEquals(18,jdbc.queryForObject("SELECT count(*) FROM ejercicios WHERE es_catalogo_sistema AND codigo_dataset IS NULL",Integer.class));
+        assertEquals(119,jdbc.queryForObject("SELECT count(*) FROM ejercicios_musculos m JOIN ejercicios e USING(id_ejercicio) WHERE e.codigo=e.codigo_dataset",Integer.class));
+        assertEquals(86,jdbc.queryForObject("SELECT count(*) FROM ejercicios_equipamientos m JOIN ejercicios e USING(id_ejercicio) WHERE e.codigo=e.codigo_dataset",Integer.class));
+        assertEquals(0,jdbc.queryForObject("""
+            SELECT count(*) FROM ejercicios e WHERE e.codigo=e.codigo_dataset AND (
+             (SELECT count(*) FROM ejercicios_musculos m WHERE m.id_ejercicio=e.id_ejercicio)<>jsonb_array_length(e.atributos_dataset->'MUSCULOS')
+             OR (SELECT count(*) FROM ejercicios_equipamientos q WHERE q.id_ejercicio=e.id_ejercicio)<>jsonb_array_length(e.atributos_dataset->'EQUIPAMIENTO'))
+            """,Integer.class));
+        assertEquals("FT009",jdbc.queryForObject("SELECT codigo FROM ejercicios WHERE codigo_dataset='E001'",String.class));
+        assertEquals("FT015",jdbc.queryForObject("SELECT codigo FROM ejercicios WHERE codigo_dataset='E061'",String.class));
+    }
+
+    @ParameterizedTest @CsvSource({"E001","E030","E061","E100"})
+    void buscarAbrirFiltrarYUsarEnRutina(String codigo) throws Exception {
+        var exercise=jdbc.queryForMap("SELECT id_ejercicio,nombre,nivel_dificultad FROM ejercicios WHERE codigo_dataset=?",codigo);
+        long id=((Number)exercise.get("id_ejercicio")).longValue();
+        long muscle=jdbc.queryForObject("SELECT id_grupo_muscular FROM ejercicios_musculos WHERE id_ejercicio=? AND tipo_participacion='PRINCIPAL' LIMIT 1",Long.class,id);
+        long equip=jdbc.queryForObject("SELECT id_equipamiento FROM ejercicios_equipamientos WHERE id_ejercicio=? LIMIT 1",Long.class,id);
+        mvc.perform(get("/api/v1/ejercicios").param("texto",exercise.get("nombre").toString())
+                .param("grupo",""+muscle).param("equipamiento",""+equip).param("dificultad",exercise.get("nivel_dificultad").toString())
+                .param("origen","SISTEMA").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[?(@.id == "+id+")]").isNotEmpty());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.icono").isNotEmpty());
+        mvc.perform(get("/api/v1/ejercicios/"+id).param("idioma","en").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").isNotEmpty());
+        String body="""
+            {"nombre":"Dataset %s","descripcion":"Prueba aislada","grupos":[%d],
+             "ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":8,"repsMax":12,"descanso":60,"unidad":"KG","notas":""}]}
+            """.formatted(codigo,muscle,id);
+        mvc.perform(post("/api/v1/rutinas").header("Authorization",bearer).contentType("application/json").content(body))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.ejercicios[0].idEjercicio").value(id));
+    }
+
+    @Test void paginarTodosSinDuplicarYAislarPrivadosConMismoNombreFuente() throws Exception {
+        long own=create();
+        long other=jdbc.queryForObject("INSERT INTO ejercicios(nombre,id_creador_usuario) VALUES ('Plancha lateral',?) RETURNING id_ejercicio",Long.class,createUser());
+        Set<Long> ids=new HashSet<>();
+        var mapper=new tools.jackson.databind.ObjectMapper();
+        for(int page=0;page<10;page++) {
+            var response=mvc.perform(get("/api/v1/ejercicios").param("pagina",""+page).param("tamano","12").header("Authorization",bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(119)).andReturn().getResponse();
+            for(var item:mapper.readTree(response.getContentAsString()).get("contenido")) assertTrue(ids.add(item.get("id").asLong()));
+        }
+        assertEquals(119,ids.size());assertTrue(ids.contains(own));assertFalse(ids.contains(other));
+        mvc.perform(get("/api/v1/ejercicios/"+other).header("Authorization",bearer)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/ejercicios").param("origen","SISTEMA").header("Authorization",bearer)).andExpect(jsonPath("$.total").value(118));
+        mvc.perform(get("/api/v1/ejercicios").param("origen","PERSONALIZADO").header("Authorization",bearer)).andExpect(jsonPath("$.total").value(1));
+    }
+
+    @Test void v17LimpiaUpgradeIdempotenciaYChecksumHistorico() throws Exception {
+        for(boolean upgrade:List.of(false,true)) {
+            String schema=SCHEMA+(upgrade ? "_upgrade" : "_clean");
+            var configuration=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema);
+            try {
+                if(upgrade) configuration.target("16").load().migrate();
+                Map<Long,String> originals=new HashMap<>();
+                try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var s=c.createStatement()) {
+                    if(upgrade) try(var rs=s.executeQuery("SELECT id_ejercicio,row_to_json(e)::text FROM "+schema+".ejercicios e")) {
+                        while(rs.next()) originals.put(rs.getLong(1),rs.getString(2));
+                    }
+                }
+                var f=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).target("17").load();
+                assertEquals(upgrade ? 1 : 17,f.migrate().migrationsExecuted);f.validate();
+                assertEquals(0,f.migrate().migrationsExecuted);
+                try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var s=c.createStatement()) {
+                    c.setAutoCommit(false);s.execute("SET search_path TO "+schema);
+                    var script=java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/db/migration/V17__completar_catalogo_ejercicios_sistema.sql"));
+                    s.execute(script);c.commit();
+                    try(var rs=s.executeQuery("SELECT count(*) FROM "+schema+".ejercicios WHERE es_catalogo_sistema")) {rs.next();assertEquals(118,rs.getInt(1));}
+                    if(upgrade) try(var rs=s.executeQuery("SELECT id_ejercicio,(to_jsonb(e)-'codigo_dataset'-'atributos_dataset')::text FROM "+schema+".ejercicios e WHERE codigo LIKE 'FT%'")) {
+                        var mapper=new tools.jackson.databind.ObjectMapper();
+                        while(rs.next()) assertEquals(mapper.readTree(originals.get(rs.getLong(1))),mapper.readTree(rs.getString(2)));
+                    }
+                }
+            } finally {dropTestSchema(schema);}
+        }
     }
 
 }
