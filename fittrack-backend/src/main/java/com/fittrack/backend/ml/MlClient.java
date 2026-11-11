@@ -1,8 +1,15 @@
 package com.fittrack.backend.ml;
 
+import java.time.Duration;
+import java.util.List;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -11,8 +18,21 @@ import org.springframework.web.client.RestClientException;
 public class MlClient {
     private final RestClient restClient;
 
-    public MlClient(RestClient.Builder builder, @Value("${fittrack.ml.base-url}") String baseUrl) {
+    @Autowired
+    public MlClient(RestClient.Builder builder, @Value("${fittrack.ml.base-url}") String baseUrl,
+                    @Value("${fittrack.ml.timeout:10s}") Duration timeout) {
+        this(builder.requestFactory(requestFactory(timeout)), baseUrl);
+    }
+
+    MlClient(RestClient.Builder builder, String baseUrl) {
         this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    private static SimpleClientHttpRequestFactory requestFactory(Duration timeout) {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(timeout);
+        factory.setReadTimeout(timeout);
+        return factory;
     }
 
     public MlHealthResponse salud() {
@@ -26,18 +46,37 @@ public class MlClient {
     }
 
     public MlRoutineResponse generarRutina(MlRoutineRequest solicitud) {
-        MlRoutineResponse response = restClient.post().uri("/api/v1/rutinas/generar")
-                .contentType(MediaType.APPLICATION_JSON).body(solicitud)
-                .retrieve()
-                .onStatus(status -> status.value() == 400 || status.value() == 422,
-                        (request, external) -> {
-                            throw new ResponseStatusException(external.getStatusCode(),
-                                    "Solicitud rechazada por FitTrack ML. Revisa los valores enviados.");
-                        })
-                .body(MlRoutineResponse.class);
+        MlRoutineResponse response;
+        try {
+            response = restClient.post().uri("/api/v1/rutinas/generar")
+                    .contentType(MediaType.APPLICATION_JSON).body(solicitud).retrieve().body(MlRoutineResponse.class);
+        } catch (RestClientResponseException error) {
+            int status = error.getStatusCode().value();
+            if (status != 400 && status != 422) throw error;
+            String causa = "contrato de entrada";
+            try {
+                var body = error.getResponseBodyAs(JsonNode.class);
+                if (body != null && body.path("detail").isString()) {
+                    String detail = body.path("detail").asString();
+                    causa = List.of("Objetivo no", "Nivel de experiencia no", "Grupo muscular no",
+                                    "Tiempo no", "Se recibió equipamiento no")
+                            .stream().filter(detail::startsWith).findFirst().orElse(causa);
+                }
+            } catch (RestClientException ignored) {
+                // El proveedor puede devolver un error sin JSON.
+            }
+            LoggerFactory.getLogger(MlClient.class).warn("FastAPI rechazó la rutina (HTTP {}): {}", status, causa);
+            throw new ResponseStatusException(error.getStatusCode(),
+                    "Solicitud rechazada por FitTrack ML. Revisa los valores enviados.");
+        }
         if (response == null || !response.completa()) {
             throw new RestClientException("Respuesta de rutina ML incompleta");
         }
         return response;
+    }
+
+    public JsonNode generarJornada(java.util.Map<String,Object> solicitud) {
+        return restClient.post().uri("/api/v1/rutinas/jornada")
+                .contentType(MediaType.APPLICATION_JSON).body(solicitud).retrieve().body(JsonNode.class);
     }
 }

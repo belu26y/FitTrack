@@ -1,0 +1,237 @@
+package com.fittrack.backend.entrenamiento;
+
+import java.util.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.*;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+import com.fittrack.backend.ml.*;
+import com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen;
+import static com.fittrack.backend.entrenamiento.EntrenamientoDto.*;
+
+@RestController
+@RequestMapping("/api/v1/rutinas/propuestas-ia")
+public class RutinaIaController {
+    private final EntrenamientoService training;
+    private final MlClient ml;
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+
+    public RutinaIaController(EntrenamientoService training, MlClient ml, JdbcTemplate db, ObjectMapper json) {
+        this.training = training;
+        this.ml = ml;
+        this.db = db;
+        this.json = json;
+    }
+
+    public record Preferencias(@Positive long objetivo, @Positive long grupo, int minutos,
+                               @NotNull @Size(max=30) List<@NotBlank String> equipos) {}
+
+    public record Jornada(@NotEmpty @Size(max=10) List<@NotNull @Positive Long> objetivos,
+                          @NotEmpty @Size(max=15) List<@NotNull @Positive Long> grupos,
+                          @Min(20) @Max(180) int minutos) {}
+
+    @PostMapping("/jornada")
+    public Map<String,Object> jornada(@AuthenticationPrincipal UsuarioResumen user,@Valid @RequestBody Jornada solicitud) {
+        var perfil = training.contextoIa(user);
+        if (perfil.experiencia() == null)
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Completa el nivel de tu perfil.");
+        var objetivos = new LinkedHashSet<String>();
+        for (Long id : solicitud.objetivos()) {
+            var filas = db.queryForList("select nombre from objetivos where activo and id_objetivo=?",String.class,id);
+            if (filas.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Objetivo no disponible.");
+            String codigo = filas.getFirst();
+            String directo = CatalogoRutinaIa.objetivo(codigo);
+            if (directo.isEmpty() && !Set.of("PERDER_PESO","MEJORAR_CONDICION","MANTENER_ACTIVIDAD").contains(codigo))
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Objetivo sin estrategia de rutina.");
+            objetivos.add(directo.isEmpty() ? codigo : directo);
+        }
+        var idsGrupos = solicitud.grupos().stream().distinct().toList();
+        var grupos = new ArrayList<String>();
+        for (Long id : idsGrupos) {
+            var filas = db.queryForList("select codigo from grupos_musculares where id_grupo_muscular=?",String.class,id);
+            if (filas.isEmpty() || filas.getFirst() == null)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Grupo muscular no disponible.");
+            grupos.add("CORE".equals(filas.getFirst()) ? "ABDOMINALES" : filas.getFirst());
+        }
+        var catalogo = db.query("""
+                select e.id_ejercicio,e.codigo_dataset,e.nombre,e.nivel_dificultad,
+                coalesce(array_agg(case when g.codigo='CORE' then 'ABDOMINALES' else g.codigo end)
+                    filter(where m.tipo_participacion='PRINCIPAL' and g.codigo is not null),array[]::varchar[]) principales,
+                coalesce(array_agg(case when g.codigo='CORE' then 'ABDOMINALES' else g.codigo end)
+                    filter(where m.tipo_participacion='SECUNDARIO' and g.codigo is not null),array[]::varchar[]) secundarios
+                from ejercicios e join ejercicios_musculos m using(id_ejercicio)
+                join grupos_musculares g using(id_grupo_muscular)
+                where e.activo and e.es_catalogo_sistema and e.nivel_dificultad is not null
+                group by e.id_ejercicio order by e.id_ejercicio
+                """, (r,i) -> {
+            var fila = new LinkedHashMap<String,Object>();
+            fila.put("id",r.getLong("id_ejercicio")); fila.put("codigo",r.getString("codigo_dataset"));
+            fila.put("nombre",r.getString("nombre")); fila.put("dificultad",r.getString("nivel_dificultad"));
+            fila.put("principales",r.getArray("principales").getArray()); fila.put("secundarios",r.getArray("secundarios").getArray());
+            return fila;
+        });
+        var porId = new HashMap<Long,Map<String,Object>>();
+        catalogo.forEach(e -> porId.put((Long)e.get("id"),e));
+        var preferencias = Map.of("objetivos",objetivos,"grupos",grupos,"nivel",perfil.experiencia(),"minutos",solicitud.minutos());
+        var input = new LinkedHashMap<String,Object>(preferencias);
+        input.put("candidatos",catalogo);
+        Long id = db.queryForObject("""
+                insert into solicitudes_rutina_ia(id_usuario,id_grupo_muscular_solicitado,datos_entrada,estado)
+                values (?,?,cast(? as jsonb),'PROCESANDO') returning id_solicitud
+                """,Long.class,user.idUsuario(),idsGrupos.getFirst(),
+                json.writeValueAsString(Map.of("solicitud",preferencias,"idsObjetivos",solicitud.objetivos(),"idsGrupos",idsGrupos)));
+        try {
+            var salida = ml.generarJornada(input);
+            if (salida == null || !salida.path("version").asString("").matches("[a-f0-9]{64}")
+                    || !"random_forest_prioridad".equals(salida.path("modelo").asString())
+                    || !salida.path("ejercicios").isArray()
+                    || !salida.path("modeloAplicado").isBoolean()
+                    || !"jornada-v1".equals(salida.path("reglas").asString()))
+                throw new RestClientException("Contrato de jornada inválido");
+            var ejercicios = new ArrayList<Map<String,Object>>();
+            var usados = new HashSet<Long>();
+            int segundos = 300;
+            for (var e : salida.path("ejercicios")) {
+                var seleccionado = porId.get(e.path("idEjercicio").asLong());
+                long ejercicio = e.path("idEjercicio").asLong();
+                int series=e.path("series").asInt(), min=e.path("repsMin").asInt(), max=e.path("repsMax").asInt(), descanso=e.path("descanso").asInt(-1);
+                if (seleccionado == null || !usados.add(ejercicio) || series<1 || series>4 || min<1 || max<min || max>20
+                        || descanso<0 || descanso>180 || java.util.stream.Stream.concat(
+                                Arrays.stream((Object[])seleccionado.get("principales")),
+                                Arrays.stream((Object[])seleccionado.get("secundarios"))).noneMatch(grupos::contains))
+                    throw new RestClientException("Ejercicio de jornada inválido");
+                segundos += series * max * 4 + (series - 1) * descanso + 90;
+                ejercicios.add(Map.of("idEjercicio",ejercicio,"nombre",seleccionado.get("nombre"),"series",series,
+                        "repsMin",min,"repsMax",max,"descanso",descanso,"unidad","KG","notas",""));
+            }
+            int estimados = salida.path("minutosEstimados").asInt();
+            int solicitados = salida.path("cantidadSolicitada").asInt();
+            if (solicitados<1 || solicitados>10 || ejercicios.size()>solicitados
+                    || ejercicios.size()!=salida.path("cantidadGenerada").asInt(-1)
+                    || estimados>solicitud.minutos() || (!ejercicios.isEmpty() && estimados!=(segundos+59)/60))
+                throw new RestClientException("Duración de jornada inválida");
+            if (ejercicios.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay ejercicios compatibles con el nivel y grupos.");
+            var rutina = Map.of("nombre","Rutina orientativa · "+String.join(" / ",grupos.stream().limit(4).toList()),"descripcion","",
+                    "grupos",idsGrupos,"ejercicios",ejercicios);
+            db.update("""
+                    update solicitudes_rutina_ia set estado='GENERADA',modelo_ia=?,resultado_generado=cast(? as jsonb),
+                    fecha_finalizacion=current_timestamp where id_solicitud=?
+                    """,salida.path("modelo").asString(),json.writeValueAsString(Map.of("ml",salida,"rutina",rutina)),id);
+            return Map.of("id",id,"dias",List.of(rutina),"version",salida.path("version").asString(),
+                    "cantidadSolicitada",solicitados,"cantidadGenerada",ejercicios.size(),"minutosEstimados",estimados,
+                    "modeloAplicado",salida.path("modeloAplicado").asBoolean(),"gruposSinCobertura",salida.path("gruposSinCobertura"));
+        } catch (RuntimeException error) {
+            db.update("update solicitudes_rutina_ia set estado='ERROR',fecha_finalizacion=current_timestamp where id_solicitud=?",id);
+            if (error instanceof ResourceAccessException)
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"FitTrack ML no está disponible.");
+            if (error instanceof RestClientException)
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"FitTrack ML devolvió una respuesta inválida.");
+            throw error;
+        }
+    }
+
+    @PostMapping
+    public Map<String,Object> generar(@AuthenticationPrincipal UsuarioResumen user,
+                                      @Valid @RequestBody Preferencias preferencias) {
+        var perfil = training.contextoIa(user);
+        var objetivo = perfil.objetivos().stream().filter(o -> o.idObjetivo() == preferencias.objetivo())
+                .findFirst().map(o -> CatalogoRutinaIa.objetivo(o.nombre())).orElse("");
+        if (objetivo.isEmpty() || perfil.experiencia() == null || perfil.disponibilidad() == null
+                || perfil.disponibilidad() < 1 || !Set.of(30,45,60,90).contains(preferencias.minutos()))
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "Se requiere un objetivo compatible, nivel, disponibilidad y duración válida.");
+        var grupos = db.queryForList("select codigo from grupos_musculares where id_grupo_muscular=?",
+                String.class, preferencias.grupo());
+        if (grupos.isEmpty() || grupos.getFirst() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Grupo muscular inválido.");
+        var input = new MlRoutineRequest(objetivo, perfil.experiencia(), CatalogoRutinaIa.grupo(grupos.getFirst()),
+                preferencias.minutos(), preferencias.equipos().stream().map(CatalogoRutinaIa::equipo).distinct().toList());
+        var id = db.queryForObject("""
+                insert into solicitudes_rutina_ia(id_usuario,id_grupo_muscular_solicitado,datos_entrada,estado)
+                values (?,?,cast(? as jsonb),'PROCESANDO') returning id_solicitud
+                """, Long.class,user.idUsuario(),preferencias.grupo(),
+                json.writeValueAsString(Map.of("solicitud",input,"disponibilidad",perfil.disponibilidad())));
+        try {
+            var salida = ml.generarRutina(input);
+            if (salida.modelo() == null || salida.modelo().isBlank() || salida.modelo().length() > 100
+                    || salida.version() == null || !salida.version().matches("[a-f0-9]{64}")
+                    || salida.cantidadGenerada() != salida.rutina().size()
+                    || salida.rutina().size() > 6)
+                throw new RestClientException("Contrato ML inválido");
+            var ejercicios = new ArrayList<Map<String,Object>>();
+            var usados = new HashSet<Long>();
+            for (var ejercicio : salida.rutina()) {
+                var catalogo = db.queryForList("""
+                        select id_ejercicio as id, nombre from ejercicios
+                        where codigo_dataset=? and es_catalogo_sistema and activo
+                        """, ejercicio.idEjercicio());
+                if (catalogo.isEmpty()) throw new RestClientException("Código ML fuera del catálogo activo");
+                var item = catalogo.getFirst();
+                var ejercicioId = ((Number)item.get("id")).longValue();
+                if (!usados.add(ejercicioId) || !ejercicio.repeticiones().matches("[1-9][0-9]?-[1-9][0-9]?")
+                        || ejercicio.series() < 1 || ejercicio.series() > 50)
+                    throw new RestClientException("Ejercicio ML inválido");
+                var reps = ejercicio.repeticiones().split("-");
+                int min = Integer.parseInt(reps[0]), max = Integer.parseInt(reps[1]);
+                if (max < min) throw new RestClientException("Rango ML inválido");
+                ejercicios.add(Map.of("idEjercicio",ejercicioId,"nombre",item.get("nombre"),"series",ejercicio.series(),
+                        "repsMin",min,"repsMax",max,"descanso",objetivo.equals("FUERZA") ? 180 : 90,
+                        "unidad","KG","notas",""));
+            }
+            if (ejercicios.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "No hay ejercicios compatibles con esas preferencias.");
+            var rutina = Map.of("nombre","Rutina orientativa · "+grupos.getFirst(),"descripcion","",
+                    "grupos",List.of(preferencias.grupo()),"ejercicios",ejercicios);
+            db.update("""
+                    update solicitudes_rutina_ia set estado='GENERADA',modelo_ia=?,resultado_generado=cast(? as jsonb),
+                    fecha_finalizacion=current_timestamp where id_solicitud=?
+                    """, salida.modelo(),json.writeValueAsString(Map.of("ml",salida,"rutina",rutina)),id);
+            return Map.of("id",id,"objetivo",objetivo,"dias",List.of(rutina),"version",salida.version(),
+                    "cantidadSolicitada",salida.cantidadSolicitada(),"cantidadGenerada",salida.cantidadGenerada());
+        } catch (RuntimeException error) {
+            db.update("update solicitudes_rutina_ia set estado='ERROR',fecha_finalizacion=current_timestamp where id_solicitud=?",id);
+            if (error instanceof ResourceAccessException)
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"FitTrack ML no respondió a tiempo o no está disponible.");
+            if (error instanceof RestClientException)
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"FitTrack ML devolvió una respuesta inválida.");
+            throw error;
+        }
+    }
+
+    @PostMapping("/{id}/guardar")
+    @Transactional
+    public Map<String,Object> guardar(@AuthenticationPrincipal UsuarioResumen user,@PathVariable long id,
+                                      @Valid @RequestBody Rutina rutina) {
+        decidir(user.idUsuario(),id,"DESCARTADA");
+        var guardada = training.saveRoutine(user.idUsuario(),null,rutina);
+        db.update("update solicitudes_rutina_ia set decision_usuario='GUARDADA',id_rutina_guardada=? where id_solicitud=?",
+                guardada.get("id"),id);
+        return guardada;
+    }
+
+    @PostMapping("/{id}/descartar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void descartar(@AuthenticationPrincipal UsuarioResumen user,@PathVariable long id) {
+        decidir(user.idUsuario(),id,"DESCARTADA");
+    }
+
+    private void decidir(long usuario,long id,String decision) {
+        if (db.update("""
+                update solicitudes_rutina_ia set decision_usuario=? where id_solicitud=? and id_usuario=?
+                and estado='GENERADA' and decision_usuario is null
+                """,decision,id,usuario) != 1)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Propuesta no disponible.");
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public org.springframework.http.ProblemDetail error(ResponseStatusException error) {
+        return org.springframework.http.ProblemDetail.forStatusAndDetail(error.getStatusCode(),error.getReason());
+    }
+}

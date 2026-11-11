@@ -3,9 +3,21 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MetricChart from '../components/MetricChart.vue'
 import AppLayout from '../layouts/AppLayout.vue'
-import { getProgress, loadHistory, summaryPath, type Progress } from '../api/training'
+import { getProgress, getTrends, loadHistory, summaryPath, type Progress, type Trend } from '../api/training'
+import { useNotificationsStore } from '../stores/notifications'
 const { t, te, locale } = useI18n()
 const data = ref<Progress>(), loading = ref(true), error = ref(false)
+const trends = ref<Trend[]>([]), trendBusy = ref(false), trendError = ref(false)
+const notifications = useNotificationsStore()
+async function loadTrends(refresh = false) {
+  trendBusy.value = true; trendError.value = false
+  try {
+    const result = await getTrends(refresh)
+    if (alive) trends.value = result
+    if (refresh) void notifications.refresh()
+  } catch { if (alive) trendError.value = true }
+  finally { if (alive) trendBusy.value = false }
+}
 let alive = true
 const evolution = computed(() => [...(data.value?.evolucion ?? [])].reverse())
 const selectedExercise = ref(''), loads = ref<{ fecha: string; carga: number }[]>([]), loadError = ref(false), loadingCurve = ref(false)
@@ -19,7 +31,7 @@ watch(selectedExercise, async id => {
   finally { if (alive && current === curveSequence) loadingCurve.value = false }
 })
 async function load() { loading.value = true; error.value = false; try { const p = await getProgress(); if (alive) data.value = p } catch { if (alive) error.value = true } finally { if (alive) loading.value = false } }
-onMounted(() => { void load() }); onUnmounted(() => { alive = false; curveSequence++ })
+onMounted(() => { void load(); void loadTrends() }); onUnmounted(() => { alive = false; curveSequence++ })
 </script>
 <template>
   <AppLayout>
@@ -30,6 +42,31 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false; curveSequen
         {{ t('ex.retry') }}
       </button>
     </p>
+    <section class="flow-panel">
+      <h2>{{ t('trends.title') }}</h2>
+      <button class="secondary" :disabled="trendBusy" @click="loadTrends(true)">
+        {{ t('trends.refresh') }}
+      </button>
+      <p v-if="trendBusy" role="status">
+        {{ t('ex.loading') }}
+      </p>
+      <p v-else-if="trendError" role="alert">
+        {{ t('flow.loadError') }}
+      </p>
+      <p v-else-if="!trends.length">
+        {{ t('trends.empty') }}
+      </p>
+      <div v-if="trends.length" class="analytics-grid">
+        <article v-for="trend in trends" :key="trend.id" class="flow-panel">
+          <h3>{{ trend.nombre ?? t(`trends.metrics.${trend.metrica}`) }}</h3>
+          <small v-if="trend.nombre">{{ t(`trends.metrics.${trend.metrica}`) }}</small>
+          <strong>{{ t(`trends.states.${trend.estado}`) }}</strong>
+          <p>{{ t(`trends.messages.${trend.estado}`) }}</p>
+          <p>{{ trend.inicio }} – {{ trend.fin }}</p>
+          <small>{{ t('trends.updated') }}: {{ new Date(trend.actualizacion).toLocaleString(locale) }}</small>
+        </article>
+      </div>
+    </section>
     <template v-if="data">
       <section v-if="data.historial[0]" class="flow-panel last-workout">
         <p class="eyebrow">

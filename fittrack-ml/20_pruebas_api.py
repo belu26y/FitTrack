@@ -1,4 +1,6 @@
 import unittest
+from hashlib import sha256
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 
@@ -9,6 +11,17 @@ client = TestClient(app)
 
 
 class TestApiFitTrack(unittest.TestCase):
+    def test_abdominales_con_banco_predicador(self):
+        payload = dict(objetivo="HIPERTROFIA", nivel="AVANZADO", musculo="CORE",
+                       tiempo=45, equipamiento=["BANCO_PREDICADOR"])
+        invalid = client.post("/api/v1/rutinas/generar", json=payload)
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn("Grupo muscular no válido", invalid.json()["detail"])
+        payload["musculo"] = "ABDOMINALES"
+        valid = client.post("/api/v1/rutinas/generar", json=payload)
+        self.assertEqual(valid.status_code, 200)
+        self.assertEqual(valid.json()["estado"], "INCOMPLETA")
+        self.assertEqual(valid.json()["cantidad_generada"], 3)
 
     # =====================================================
     # 1. HEALTH CHECK
@@ -36,6 +49,9 @@ class TestApiFitTrack(unittest.TestCase):
             data["servicio"],
             "FitTrack ML"
         )
+        self.assertEqual(data["modelo"], "random_forest_prioridad")
+        artifact = Path(__file__).parent / "modelos" / "modelo_prioridad_fittrack.joblib"
+        self.assertEqual(data["version"], sha256(artifact.read_bytes()).hexdigest())
 
 
     # =====================================================

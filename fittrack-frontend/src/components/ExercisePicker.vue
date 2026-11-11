@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ExerciseVisual from './ExerciseVisual.vue'
 import { listExercises, metadata, levels, type Exercise, type ExercisePage, type Metadata } from '../api/exercises'
-const props = defineProps<{ suggested?: number[]; selected?: number[]; embedded?: boolean }>()
+const props = defineProps<{ suggested?: number[]; selected?: number[]; embedded?: boolean; fixedGroup?: number }>()
 const emit = defineEmits<{ select: [exercise: Exercise] }>()
 const { t, te, locale } = useI18n()
 const filters = reactive({ texto: '', grupo: '', equipamiento: '', dificultad: '', origen: 'TODOS' })
@@ -20,14 +20,14 @@ async function load(reset = true) {
 }
 watch(() => filters.texto, () => { sequence++; clearTimeout(searchTimer); searchTimer = setTimeout(() => { void load() }, 275) })
 watch(locale, () => { void load(false) })
-onMounted(async () => { if (props.suggested?.[0]) filters.grupo = String(props.suggested[0]); try { catalog.value = await metadata() } catch { error.value = true }; if (alive) void load() })
+onMounted(async () => { const group = props.fixedGroup ?? props.suggested?.[0]; if (group) filters.grupo = String(group); try { catalog.value = await metadata() } catch { error.value = true }; if (alive) void load() })
 onUnmounted(() => { alive = false; sequence++; clearTimeout(searchTimer) })
 </script>
 <template>
   <section class="picker" :aria-label="t('flow.addExercise')" :aria-busy="loading">
     <div class="exercise-filter-grid">
       <label>{{ t('ex.search') }}<input v-model="filters.texto" type="search" maxlength="150" :placeholder="t('ex.search')" @keydown.enter.prevent></label>
-      <label v-for="kind in (['grupo', 'equipamiento'] as const)" :key="kind">{{ t(kind === 'grupo' ? 'ex.group' : 'ex.equipamientos') }}<select v-model="filters[kind]" @change="load()"><option value="">{{ t('ex.all') }}</option><option v-for="o in (kind === 'grupo' ? catalog.grupos : catalog.equipamientos)" :key="o.id" :value="String(o.id)">{{ o.codigo && te(`ex.options.${o.codigo}`) ? t(`ex.options.${o.codigo}`) : o.nombre }}</option></select></label>
+      <label v-for="kind in (props.fixedGroup ? ['equipamiento'] as const : ['grupo', 'equipamiento'] as const)" :key="kind">{{ t(kind === 'grupo' ? 'ex.group' : 'ex.equipamientos') }}<select v-model="filters[kind]" @change="load()"><option value="">{{ t('ex.all') }}</option><option v-for="o in (kind === 'grupo' ? catalog.grupos : catalog.equipamientos)" :key="o.id" :value="String(o.id)">{{ o.codigo && te(`ex.options.${o.codigo}`) ? t(`ex.options.${o.codigo}`) : o.nombre }}</option></select></label>
       <label>{{ t('ex.difficulty') }}<select v-model="filters.dificultad" @change="load()"><option value="">{{ t('ex.all') }}</option><option v-for="l in levels" :key="l" :value="l">{{ t(`ex.levels.${l}`) }}</option></select></label>
       <label>{{ t('ex.origin') }}<select v-model="filters.origen" @change="load()"><option value="TODOS">{{ t('ex.all') }}</option><option v-for="o in ['SISTEMA', 'PERSONALIZADO']" :key="o" :value="o">{{ t(`ex.origins.${o}`) }}</option></select></label>
     </div>

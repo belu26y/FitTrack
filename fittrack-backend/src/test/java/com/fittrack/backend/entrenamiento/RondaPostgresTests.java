@@ -168,6 +168,10 @@ class RondaPostgresTests {
     }
     @Test void contextoIaRequiereObjetivosSinGenerar() throws Exception {
         mvc.perform(get("/api/v1/rutinas/contexto-ia").header("Authorization",bearer)).andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/rutinas/propuestas-ia/jornada").header("Authorization",bearer)
+                .contentType("application/json").content("{\"objetivos\":[1],\"grupos\":[2],\"minutos\":0}"))
+                .andExpect(status().isBadRequest()).andExpect(header().doesNotExist("WWW-Authenticate"));
+        mvc.perform(get("/api/v1/usuarios/me").header("Authorization",bearer)).andExpect(status().isOk());
         jdbc.update("INSERT INTO usuarios_objetivos(id_usuario,id_objetivo) SELECT ?,min(id_objetivo) FROM objetivos",user);
         mvc.perform(get("/api/v1/rutinas/contexto-ia").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.objetivos.length()").value(1)).andExpect(jsonPath("$.disponible").value(false)).andExpect(jsonPath("$.orientativa").value(true));
         assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM rutinas WHERE id_usuario=?",Integer.class,user));

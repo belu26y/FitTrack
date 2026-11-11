@@ -35,6 +35,8 @@ export const saveSet = (id: number, exercise: number, number: number, input: Set
 export const substitute = (id: number, exercise: number, idEjercicio: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/sustitucion`, 'PUT', { idEjercicio })
 export const closeSession = (id: number, estado: 'COMPLETADO' | 'CANCELADO' | 'PENDIENTE_COMPLETAR') => api<Session>(`sesiones/${id}/cierre`, 'PUT', { estado })
 export const getProgress = () => api<Progress>(`progreso?${zone()}`)
+export interface Trend { id: number; nombre: string | null; metrica: string; estado: string; inicio: string; fin: string; actualizacion: string; mensaje: string }
+export const getTrends = (refresh = false) => api<Trend[]>('progreso/tendencias', refresh ? 'POST' : 'GET')
 export function routineValid(r: Routine) {
   return !!r.nombre.trim() && r.nombre.trim().length <= 150 && (r.descripcion?.length ?? 0) <= 300 && r.grupos.length > 0 && r.ejercicios.length > 0 && r.ejercicios.length <= 40
     && r.ejercicios.every(e => Number.isInteger(e.series) && e.series > 0 && e.series <= 50 && Number.isInteger(e.descanso) && e.descanso >= 0 && e.descanso <= 3600
@@ -55,6 +57,11 @@ export const addSet = (id: number, exercise: number) => api<Session>(`sesiones/$
 export const loadHistory = (exercise: number) => api<{ fecha: string; carga: number }[]>(`progreso/ejercicios/${exercise}/carga`)
 export interface IaContext { objetivos: { idObjetivo: number; nombre: string }[]; experiencia: string | null; disponibilidad: number | null; disponible: false; orientativa: true }
 export const getIaContext = () => api<IaContext>('rutinas/contexto-ia')
+export interface IaProposal { id: number; modeloAplicado: boolean; minutosEstimados: number; gruposSinCobertura: string[]; dias: Routine[]; version: string; cantidadSolicitada: number; cantidadGenerada: number }
+export const generateIa = (input: { objetivos: number[]; grupos: number[]; minutos: number }) =>
+  api<IaProposal>('rutinas/propuestas-ia/jornada', 'POST', input)
+export const saveIa = (id: number, routine: Routine) => api<Routine>(`rutinas/propuestas-ia/${id}/guardar`, 'POST', routine)
+export const discardIa = (id: number) => api<void>(`rutinas/propuestas-ia/${id}/descartar`, 'POST')
 
 export function trainingRegion(codes: string[] = []): 'upper' | 'lower' | 'full' {
   const upper = codes.some(c => ['PECHO', 'ESPALDA', 'HOMBROS', 'BICEPS', 'TRICEPS', 'ANTEBRAZOS'].includes(c))

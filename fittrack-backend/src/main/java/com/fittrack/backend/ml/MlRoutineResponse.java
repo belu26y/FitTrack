@@ -8,7 +8,7 @@ public record MlRoutineResponse(
         @JsonProperty("cantidad_solicitada") Integer cantidadSolicitada,
         @JsonProperty("cantidad_generada") Integer cantidadGenerada,
         String mensaje,
-        List<MlRoutineExercise> rutina) {
+        List<MlRoutineExercise> rutina, String modelo, String version) {
 
     boolean completa() {
         return estado != null && cantidadSolicitada != null && cantidadGenerada != null

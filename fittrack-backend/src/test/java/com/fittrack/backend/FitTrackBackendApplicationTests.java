@@ -10,6 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 @org.springframework.test.context.ActiveProfiles("test")
 class FitTrackBackendApplicationTests {
     @org.springframework.test.context.bean.override.mockito.MockitoBean
+    org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.notificaciones.NotificacionRepository notificaciones;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.ejercicios.ImagenService imagenes;

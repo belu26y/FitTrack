@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from generador_reutilizable import generar_respuesta_rutina
+from generador_reutilizable import MODELO, generar_respuesta_rutina
 
 
 # =========================================================
@@ -45,6 +45,7 @@ class SolicitudRutina(BaseModel):
 def verificar_salud():
 
     return {
+        **MODELO,
         "estado": "OK",
         "servicio": "FitTrack ML",
         "mensaje": "El servicio se encuentra disponible."
@@ -154,6 +155,7 @@ def generar_rutina_api(
         # -------------------------------------------------
 
         return {
+            **MODELO,
             "estado":
                 respuesta["estado"],
 
@@ -181,3 +183,13 @@ def generar_rutina_api(
             status_code=400,
             detail=str(error)
         )
+
+from jornada import Jornada, construir
+
+
+@app.post("/api/v1/rutinas/jornada")
+def generar_jornada(solicitud: Jornada):
+    try:
+        return construir(solicitud)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
