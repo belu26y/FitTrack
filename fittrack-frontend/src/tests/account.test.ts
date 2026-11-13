@@ -113,9 +113,15 @@ it('recovery uses non-enumerative result for any successful response', async () 
     expect(JSON.parse(network.mock.lastCall![1].body)).toEqual({ correo })
   }
 })
-it('recovery error does not falsely claim instructions were sent', async () => {
-  network.mockResolvedValue(response({}, 500)); const { wrapper } = await account('recover'); await wrapper.get('input').setValue('test@example.com')
-  await wrapper.get('form').trigger('submit'); await flushPromises(); expect(wrapper.find('.account-result').exists()).toBe(false); expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+it.each([
+  [0, 'errors.connection'], [400, 'account.requestError'], [429, 'account.requestError'], [500, 'errors.connection'],
+] as const)('recovery reports the correct error for status %s', async (status, message) => {
+  if (status === 0) network.mockRejectedValue(new DOMException('timeout', 'AbortError'))
+  else network.mockResolvedValue(response({}, status))
+  const { wrapper } = await account('recover'); await wrapper.get('input').setValue('test@example.com')
+  await wrapper.get('form').trigger('submit'); await flushPromises()
+  expect(wrapper.find('.account-result').exists()).toBe(false)
+  expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t(message))
 })
 it('reset rejects mismatched passwords and removes the URL fragment', async () => {
   const { wrapper, router } = await account('reset', '#token=' + token); await passwords(wrapper, password, 'different password here')

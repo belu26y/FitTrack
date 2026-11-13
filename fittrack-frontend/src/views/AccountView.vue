@@ -40,7 +40,9 @@ async function submit() {
     else { await resetPassword(token, normalizePassword(password.value)); token = ''; auth.clearSession() }
     success.value = true
   } catch (cause) {
-    error.value = cause instanceof ApiError && cause.status < 500 ? (props.mode === 'register' ? 'account.registerError' : props.mode === 'reset' ? 'account.resetError' : 'account.requestError') : 'errors.connection'
+    error.value = cause instanceof ApiError && cause.status < 500 && (props.mode !== 'recover' || cause.status !== 0)
+      ? (props.mode === 'register' ? 'account.registerError' : props.mode === 'reset' ? 'account.resetError' : 'account.requestError')
+      : 'errors.connection'
   } finally { loading.value = false; password.value = ''; confirmation.value = '' }
 }
 </script>
