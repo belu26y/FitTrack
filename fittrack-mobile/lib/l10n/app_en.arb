@@ -1,0 +1,21 @@
+{
+  "home": "Home",
+  "routines": "Routines",
+  "workout": "Training",
+  "progress": "Progress",
+  "settings": "Settings",
+  "homeTitle": "Your training space",
+  "homeDescription": "Find your routines, training sessions and progress in one place.",
+  "explore": "Explore FITTRACK",
+  "routinesDescription": "Create and organize your training routines.",
+  "workoutDescription": "Follow a routine and log your exercises during a session.",
+  "progressDescription": "Review your training history and see how you improve over time.",
+  "pending": "Coming soon",
+  "appearance": "Appearance",
+  "system": "System",
+  "light": "Light",
+  "dark": "Dark",
+  "language": "Language",
+  "settingsDescription": "Choose how FITTRACK looks and which language it uses.",
+  "workoutTab": "Train"
+}

@@ -1,28 +1,45 @@
 import 'package:material_ui/material_ui.dart';
 
-class FittrackApp extends StatelessWidget {
+import '../core/fittrack_theme.dart';
+import '../features/navigation/main_shell.dart';
+import '../features/settings/settings_view_model.dart';
+import '../l10n/generated/app_localizations.dart';
+
+class FittrackApp extends StatefulWidget {
   const FittrackApp({super.key});
 
   @override
+  State<FittrackApp> createState() => _FittrackAppState();
+}
+
+class _FittrackAppState extends State<FittrackApp> {
+  final _settings = SettingsViewModel();
+
+  @override
+  void dispose() {
+    _settings.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'FITTRACK',
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7C3AED)),
+    return ListenableBuilder(
+      listenable: _settings,
+      builder: (context, child) => MaterialApp(
+        title: 'FITTRACK',
+        debugShowCheckedModeBanner: false,
+        theme: fittrackTheme(Brightness.light),
+        darkTheme: fittrackTheme(Brightness.dark),
+        themeMode: _settings.themeMode,
+        locale: _settings.locale,
+        localizationsDelegates: [
+          ...GlobalMaterialLocalizations.delegates,
+          ...AppLocalizations.localizationsDelegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: child,
       ),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('FITTRACK')),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Estamos preparando FITTRACK Móvil.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      ),
+      child: MainShell(settings: _settings),
     );
   }
 }
