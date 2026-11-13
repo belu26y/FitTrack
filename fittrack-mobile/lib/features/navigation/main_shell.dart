@@ -1,15 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../auth/session_view_model.dart';
+import '../home/home_screen.dart';
+import '../profile/profile_repository.dart';
+import '../profile/profile_screen.dart';
+import '../profile/profile_view_model.dart';
+
 import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_view_model.dart';
 
 class MainShell extends StatefulWidget {
-  const MainShell({required this.settings, required this.logout, super.key});
+  const MainShell({required this.settings, required this.session, super.key});
 
   final SettingsViewModel settings;
-  final VoidCallback logout;
+  final SessionViewModel session;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -18,6 +24,19 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int selected = 0;
   int? shortcut;
+
+  late final profile = ProfileViewModel(ProfileRepository(widget.session));
+
+  void select(int index) => setState(() {
+    selected = index;
+    shortcut = null;
+  });
+
+  @override
+  void dispose() {
+    profile.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -91,48 +110,54 @@ class _MainShellState extends State<MainShell> {
                     ),
                     PreferencesButton(widget.settings),
                     OutlinedButton(
-                      onPressed: widget.logout,
+                      onPressed: widget.session.logout,
                       child: Text(strings.logout),
                     ),
                   ],
                 ),
                 const SizedBox(height: 20),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                if (selected == 0 && shortcut == null)
+                  HomeScreen(
+                    profile,
+                    key: const ValueKey("home"),
+                    onProfile: () => select(4),
+                    onPlan: () => select(1),
+                    onTrain: () => select(2),
+                  )
+                else if (selected == 4 && shortcut == null)
+                  ProfileScreen(
+                    profile,
+                    key: const ValueKey("profile"),
+                    onBack: () {
+                      profile.defer();
+                      select(0);
+                    },
+                    onSaved: (saved) {
+                      select(0);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            saved.complete
+                                ? strings.profileSavedToast
+                                : strings.profileSavedIncomplete,
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                else ...[
+                  Semantics(
+                    header: true,
+                    child: Text(title, style: theme.textTheme.headlineMedium),
+                  ),
+                  const SizedBox(height: 20),
+                  FittrackPanel(
+                    child: Text(
+                      strings.pending,
+                      style: theme.textTheme.titleLarge,
                     ),
                   ),
-                ),
-                if (selected == 0 && shortcut == null) ...[
-                  const SizedBox(height: 8),
-                  Text(strings.intro, style: theme.textTheme.bodyLarge),
                 ],
-                const SizedBox(height: 20),
-                FittrackPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        selected == 0 && shortcut == null
-                            ? strings.today
-                            : strings.pending,
-                        style: theme.textTheme.titleLarge,
-                      ),
-                      if (selected == 0 && shortcut == null) ...[
-                        const SizedBox(height: 8),
-                        Text(strings.noTraining),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: () => setState(() => selected = 1),
-                          child: Text(strings.routines),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
               ],
             ),
           ),

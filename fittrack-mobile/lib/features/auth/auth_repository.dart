@@ -38,14 +38,26 @@ class FittrackApi {
     String path, {
     Map<String, String>? body,
     String? accessToken,
+  }) async => (await requestJson(
+    'usuarios/$path',
+    body: body,
+    accessToken: accessToken,
+  )) as Map<String, dynamic>;
+
+  Future<Object?> requestJson(
+    String path, {
+    Map<String, Object?>? body,
+    String? accessToken,
+    String? method,
+    Map<String, String>? query,
   }) async {
     final base = _base;
     if (base == null) throw const ApiFailure(0);
     final request = http.Request(
-      body == null ? 'GET' : 'POST',
+      method ?? (body == null ? 'GET' : 'POST'),
       base.replace(
-        path:
-            '${base.path.replaceFirst(RegExp(r'/+$'), '')}/api/v1/usuarios/$path',
+        path: '${base.path.replaceFirst(RegExp(r'/+$'), '')}/api/v1/$path',
+        queryParameters: query,
       ),
     )..followRedirects = false;
     request.headers['Accept'] = 'application/json';
@@ -62,7 +74,7 @@ class FittrackApi {
         .timeout(const Duration(seconds: 15));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var unverified = false;
-      if (path == 'login' && response.statusCode == 403) {
+      if (path == 'usuarios/login' && response.statusCode == 403) {
         try {
           final problem = jsonDecode(utf8.decode(response.bodyBytes));
           unverified = problem is Map && problem['detail'] == 'Debes verificar tu correo electrónico antes de iniciar sesión.';
@@ -73,7 +85,7 @@ class FittrackApi {
       throw ApiFailure(response.statusCode, unverified: unverified);
     }
     if (response.statusCode == 204 || response.bodyBytes.isEmpty) return {};
-    return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    return jsonDecode(utf8.decode(response.bodyBytes));
   }
 }
 

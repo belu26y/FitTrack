@@ -86,7 +86,7 @@ class _FittrackAppState extends State<FittrackApp> {
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : _session.user == null
           ? AuthScreen(_settings, _session)
-          : MainShell(settings: _settings, logout: _session.logout),
+          : MainShell(settings: _settings, session: _session),
     ),
   );
 }
