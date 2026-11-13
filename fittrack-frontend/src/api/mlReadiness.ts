@@ -26,6 +26,12 @@ export function useMlReadiness(
     run = current
     state.value = 'preparing'
     deadline = setTimeout(() => { state.value = 'timeout'; stop() }, limitMs)
+    const wakeUrl = import.meta.env.VITE_ML_WAKE_URL
+    if (wakeUrl) {
+      // La respuesta opaca solo activa el servicio. Spring confirma la disponibilidad.
+      void fetch(wakeUrl, { mode: 'no-cors', credentials: 'omit', cache: 'no-store',
+        referrerPolicy: 'no-referrer', redirect: 'error', signal: current.signal }).catch(() => {})
+    }
     async function check() {
       try {
         const result = await auth.authorized<{ estado: string }>('/api/v1/ml/salud', { signal: current.signal })

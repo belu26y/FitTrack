@@ -354,6 +354,32 @@ it('prepares a cold generator without posting or losing form selections', async 
   expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
 })
 
+it('wakes ML without credentials and waits for authenticated readiness', async () => {
+  vi.useFakeTimers()
+  const wake = 'https://ml.example.test/api/v1/salud'
+  vi.stubEnv('VITE_ML_WAKE_URL', wake)
+  try {
+    const fetch = network('RUTINA', false, false, true)
+    const respond = fetch.getMockImplementation()!
+    let checks = 0
+    fetch.mockImplementation((url, init) => url === wake ? Promise.resolve(response({}))
+      : url.endsWith('/ml/salud') ? Promise.resolve(++checks === 1 ? response({}, 503) : response({ estado: 'OK' }))
+      : respond(url, init))
+    const { view } = await page('/app/rutinas/generar-ia', fetch)
+    const calls = () => fetch.mock.calls.filter(([url]) => url === wake)
+    expect(calls()).toHaveLength(1)
+    expect(calls()[0]?.[1]).toMatchObject({ mode: 'no-cors', credentials: 'omit' })
+    expect(calls()[0]?.[1]?.headers).toBeUndefined()
+    expect(view.text()).toContain('Preparando el generador')
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(view.text()).not.toContain('Preparando el generador')
+    expect(calls()).toHaveLength(1)
+    expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it.each([503, 403])('stops checking after timeout or permanent HTTP %s', async status => {
   vi.useFakeTimers()
   const fetch = network()

@@ -31,8 +31,10 @@ public class MlController {
             return client.salud();
         } catch (RestClientResponseException error) {
             int status = error.getStatusCode().value();
-            if (status == 502 || status == 503 || status == 504)
-                throw new ResourceAccessException("FitTrack ML todavía no responde.");
+            if (status == 502 || status == 503 || status == 504) {
+                log.warn("Pasarela ML HTTP {}", status);
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "FitTrack ML todavía no responde.");
+            }
             throw error;
         }
     }
@@ -49,7 +51,7 @@ public class MlController {
 
     @ExceptionHandler(ResourceAccessException.class)
     public ProblemDetail noDisponible(ResourceAccessException error) {
-        log.warn("No se pudo conectar con FitTrack ML: {}", error.getMessage());
+        log.warn("FitTrack ML no disponible ({})", error.getMostSpecificCause().getClass().getSimpleName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "El servicio FitTrack ML no esta disponible. Intenta nuevamente mas tarde.");
     }
