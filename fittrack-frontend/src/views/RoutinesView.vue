@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { getProfile } from '../api/profile'
 import AppLayout from '../layouts/AppLayout.vue'
 import { archiveRoutine, canonicalDays, emptyDays, getPlan, getRoutines, savePlan, type Plan, type RoutineSummary } from '../api/training'
 const { t } = useI18n()
 const routines = ref<RoutineSummary[]>([]), plan = ref<Plan>({ dias: emptyDays() })
 const loading = ref(true), error = ref(''), saving = ref(false), confirm = ref<number>(), saved = ref(false)
-const goalsReady = ref(false), hasGoals = ref(false)
-async function loadGoals() { try { const profile = await getProfile(); if (alive) { hasGoals.value = profile.objetivos.length > 0; goalsReady.value = true } } catch { if (alive) goalsReady.value = false } }
 let alive = true
 async function load() {
   loading.value = true; error.value = ''
@@ -28,7 +25,7 @@ async function archive() {
   try { await archiveRoutine(confirm.value); confirm.value = undefined; await load() } catch { error.value = 'flow.saveError' }
   finally { saving.value = false }
 }
-onMounted(() => { void load(); void loadGoals() }); onUnmounted(() => { alive = false })
+onMounted(() => { void load() }); onUnmounted(() => { alive = false })
 </script>
 <template>
   <AppLayout>
@@ -38,16 +35,9 @@ onMounted(() => { void load(); void loadGoals() }); onUnmounted(() => { alive = 
           FITTRACK
         </p><h1>{{ t('flow.routines') }}</h1><p>{{ t('flow.routinesIntro') }}</p>
       </div><div class="profile-actions">
-        <RouterLink class="primary exercise-action" to="/app/rutinas/nueva">{{ t('flow.newRoutine') }}</RouterLink><RouterLink v-if="goalsReady && hasGoals" class="secondary exercise-action" to="/app/rutinas/generar-ia">{{ t('round.generateIa') }}</RouterLink><button v-else class="secondary" disabled>
-          {{ t('round.generateIa') }}
-        </button>
+        <RouterLink class="primary exercise-action" to="/app/rutinas/nueva">{{ t('flow.newRoutine') }}</RouterLink><RouterLink class="secondary exercise-action" to="/app/rutinas/generar-ia">{{ t('round.generateIa') }}</RouterLink>
       </div>
     </section>
-    <p v-if="goalsReady && !hasGoals" class="profile-note">
-      {{ t('round.goalsRequired') }} <RouterLink to="/app/perfil">{{ t('round.goProfile') }}</RouterLink>
-    </p><p v-else-if="!goalsReady" class="profile-note">
-      {{ t('round.checkingGoals') }}
-    </p>
     <p v-if="error" class="error" role="alert">
       {{ t(error) }} <button class="text-button" @click="load">
         {{ t('ex.retry') }}

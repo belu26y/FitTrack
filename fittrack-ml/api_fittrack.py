@@ -1,7 +1,18 @@
-from fastapi import FastAPI, HTTPException
+from hmac import compare_digest
+import os
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from generador_reutilizable import MODELO, generar_respuesta_rutina
+
+
+def autenticar_ml(x_fittrack_ml_key: str = Header(default="")):
+    esperada = os.environ.get("FITTRACK_ML_API_KEY", "")
+    if not esperada and os.environ.get("RENDER") == "true":
+        raise HTTPException(status_code=503, detail="Servicio ML no configurado.")
+    if esperada and not compare_digest(esperada.encode(), x_fittrack_ml_key.encode()):
+        raise HTTPException(status_code=401, detail="Credencial ML inválida.")
 
 
 # =========================================================
@@ -56,7 +67,7 @@ def verificar_salud():
 # 4. ENDPOINT PARA GENERAR RUTINA
 # =========================================================
 
-@app.post("/api/v1/rutinas/generar")
+@app.post("/api/v1/rutinas/generar", dependencies=[Depends(autenticar_ml)])
 def generar_rutina_api(
     solicitud: SolicitudRutina
 ):
@@ -187,7 +198,7 @@ def generar_rutina_api(
 from jornada import Jornada, construir
 
 
-@app.post("/api/v1/rutinas/jornada")
+@app.post("/api/v1/rutinas/jornada", dependencies=[Depends(autenticar_ml)])
 def generar_jornada(solicitud: Jornada):
     try:
         return construir(solicitud)

@@ -13,10 +13,14 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.ResourceAccessException;
 
 @Component
 public class MlClient {
     private final RestClient restClient;
+
+    @Value("${FITTRACK_ML_API_KEY:}")
+    private String apiKey = "";
 
     @Autowired
     public MlClient(RestClient.Builder builder, @Value("${fittrack.ml.base-url}") String baseUrl,
@@ -49,6 +53,7 @@ public class MlClient {
         MlRoutineResponse response;
         try {
             response = restClient.post().uri("/api/v1/rutinas/generar")
+                    .headers(headers -> { if (!apiKey.isBlank()) headers.set("X-FitTrack-ML-Key", apiKey); })
                     .contentType(MediaType.APPLICATION_JSON).body(solicitud).retrieve().body(MlRoutineResponse.class);
         } catch (RestClientResponseException error) {
             int status = error.getStatusCode().value();
@@ -76,7 +81,18 @@ public class MlClient {
     }
 
     public JsonNode generarJornada(java.util.Map<String,Object> solicitud) {
+        // Despierta el servicio con un GET antes de enviar una única generación.
+        if (!apiKey.isBlank()) {
+            try {
+                if (!"OK".equals(salud().estado())) {
+                    throw new ResourceAccessException("FitTrack ML aún no está listo");
+                }
+            } catch (RestClientException error) {
+                throw new ResourceAccessException("FitTrack ML aún no está listo");
+            }
+        }
         return restClient.post().uri("/api/v1/rutinas/jornada")
+                .headers(headers -> { if (!apiKey.isBlank()) headers.set("X-FitTrack-ML-Key", apiKey); })
                 .contentType(MediaType.APPLICATION_JSON).body(solicitud).retrieve().body(JsonNode.class);
     }
 }

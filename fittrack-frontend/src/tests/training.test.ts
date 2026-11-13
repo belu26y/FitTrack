@@ -324,10 +324,13 @@ it('reload preserves completed set state and drops', async () => {
   const next = await page('/app/entrenar', fetch)
   expect(next.view.get('.set-form').classes()).toContain('completed'); expect(next.view.findAll('.drop-segment')).toHaveLength(1)
 })
-it('disables AI flow for missing goals and offers profile', async () => {
-  const { view } = await page('/app/rutinas')
-  expect(button(view, 'Generar rutina con IA').attributes('disabled')).toBeDefined()
+it('opens the AI flow and offers profile setup when goals are missing', async () => {
+  const { view, router, fetch } = await page('/app/rutinas')
+  const link = view.get('a[href="/app/rutinas/generar-ia"]')
+  expect(link.attributes('href')).toBe('/app/rutinas/generar-ia')
+  await router.push('/app/rutinas/generar-ia'); await flushPromises()
   expect(view.text()).toContain('Completa tus objetivos'); expect(view.find('a[href="/app/perfil"]').exists()).toBe(true)
+  expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
 })
 it('shows the real profile context and waits for explicit generation', async () => {
   const { view, router, fetch } = await page('/app/rutinas', network('RUTINA', false, false, true))

@@ -43,7 +43,7 @@
     "confirm": "Cambiaste la propuesta. ¿Quieres descartar los cambios?",
     "keep": "Seguir editando",
     "saved": "Rutina guardada correctamente",
-    "unavailable": "FitTrack ML no está disponible o agotó el tiempo de espera.",
+    "unavailable": "FitTrack ML no está disponible. Si está iniciándose, espera un minuto e inténtalo de nuevo.",
     "invalid": "FitTrack ML devolvió una respuesta inválida.",
     "noProposal": "No hay una propuesta compatible. Ajusta el grupo, equipo o duración.",
     "actionError": "No se pudo completar la acción. Revisa los datos e inténtalo de nuevo."

@@ -43,7 +43,7 @@
     "confirm": "You edited this proposal. Discard your changes?",
     "keep": "Keep editing",
     "saved": "Routine saved successfully",
-    "unavailable": "FitTrack ML is unavailable or timed out.",
+    "unavailable": "The AI service may be starting. Wait a minute and try again.",
     "invalid": "FitTrack ML returned an invalid response.",
     "noProposal": "No compatible proposal. Adjust the muscle group, equipment or duration.",
     "actionError": "Action failed. Check the inputs and try again."
