@@ -2,17 +2,35 @@ package com.fittrack.backend.usuarios;
 
 import java.net.URI;
 import java.time.OffsetDateTime;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.*;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @Service
 public class SmtpCorreoService implements CorreoService {
     private final ObjectProvider<JavaMailSender> sender;
     private final String from;
     private final String baseUrl;
+    @Value("${fittrack.mail.resend-api-key:}")
+    private String resendApiKey = "";
+    @Value("${fittrack.mail.brevo-api-key:}")
+    private String brevoApiKey = "";
+
+    RestClient httpMailClient() {
+        var factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(3));
+        factory.setReadTimeout(Duration.ofSeconds(5));
+        return RestClient.builder().requestFactory(factory).build();
+    }
     public SmtpCorreoService(ObjectProvider<JavaMailSender> sender,
             @Value("${fittrack.mail.from:}") String from,
             @Value("${fittrack.app.base-url:}") String baseUrl) {
@@ -34,6 +52,37 @@ public class SmtpCorreoService implements CorreoService {
         if (uri.getHost() == null || uri.getRawQuery() != null || uri.getRawFragment() != null || uri.getUserInfo() != null
                 || !("https".equals(uri.getScheme()) || local && "http".equals(uri.getScheme())) || from.isBlank())
             throw new MailSendException("Configuración de correo inválida.");
+        if (!brevoApiKey.isBlank()) {
+            try {
+                httpMailClient().post().uri("https://api.brevo.com/v3/smtp/email")
+                        .header("api-key", brevoApiKey)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .body(Map.of("sender", Map.of("email", from), "to", List.of(Map.of("email", correo)),
+                                "subject", asunto, "textContent", texto))
+                        .retrieve().toBodilessEntity();
+            } catch (RestClientResponseException error) {
+                // Solo el código HTTP; la respuesta puede contener datos privados.
+                org.slf4j.LoggerFactory.getLogger(SmtpCorreoService.class)
+                        .warn("Brevo rechazó el envío (HTTP {}).", error.getStatusCode().value());
+                throw new MailSendException("Brevo rechazó el envío.");
+            } catch (RestClientException error) {
+                throw new MailSendException("No se pudo conectar con Brevo.");
+            }
+            return;
+        }
+        if (!resendApiKey.isBlank()) {
+            try {
+                httpMailClient().post().uri("https://api.resend.com/emails")
+                        .headers(headers -> headers.setBearerAuth(resendApiKey))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .body(Map.of("from", from, "to", List.of(correo), "subject", asunto, "text", texto))
+                        .retrieve().toBodilessEntity();
+            } catch (RestClientException error) {
+                // El proveedor puede incluir datos privados en el cuerpo del error.
+                throw new MailSendException("No se pudo enviar el correo por HTTPS.");
+            }
+            return;
+        }
         JavaMailSender mail = sender.getIfAvailable();
         if (mail == null) throw new MailSendException("SMTP no configurado.");
         var mensaje = new SimpleMailMessage();
