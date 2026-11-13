@@ -115,6 +115,7 @@
   },
   "errors": {
     "credentials": "We could not sign you in. Check your credentials or try again later.",
+    "emailNotVerified": "Verify your email address before signing in.",
     "connection": "We could not connect to the service. Please try again.",
     "validation": "Enter a valid email and a password of up to 256 characters."
   },

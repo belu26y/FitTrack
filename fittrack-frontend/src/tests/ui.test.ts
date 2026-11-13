@@ -46,6 +46,44 @@ it('renders labelled login fields, toggles password, validates without network',
   expect(wrapper.find('.google').attributes('disabled')).toBeDefined()
 })
 
+it('offers verification resend only after the login API identifies an unverified email', async () => {
+  const reply = (status: number, detail: string) => new Response(JSON.stringify({ detail }), { status })
+  const network = vi.fn()
+    .mockResolvedValueOnce(reply(401, 'Credenciales inválidas.'))
+    .mockResolvedValueOnce(reply(403, 'Cuenta no disponible.'))
+    .mockResolvedValueOnce(reply(403, 'Debes verificar tu correo electrónico antes de iniciar sesión.'))
+  vi.stubGlobal('fetch', network)
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/login', component: LoginView },
+    { path: '/registro', component: LoginView },
+    { path: '/recuperar-contrasena', component: LoginView },
+  ] })
+  await router.push('/login')
+  const wrapper = mount(LoginView, { global: { plugins: [createPinia(), i18n, router] } })
+  try {
+    expect(wrapper.find('.resend').exists()).toBe(false)
+    expect(wrapper.findAll('.auth-links a').map(link => link.attributes('href'))).toEqual(['/registro', '/recuperar-contrasena'])
+    expect(wrapper.get('.access-panel > .session-note').text()).toBe(i18n.global.t('login.sessionNote'))
+    await wrapper.get('#correo').setValue('test@example.com')
+    const submit = async () => {
+      await wrapper.get('#contrasena').setValue('test-password')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+    }
+    for (const status of [401, 403]) {
+      await submit()
+      expect(wrapper.find('.resend').exists(), `HTTP ${status}`).toBe(false)
+    }
+    await submit()
+    expect(wrapper.get('#auth-error').text()).toBe(i18n.global.t('errors.emailNotVerified'))
+    expect((wrapper.get('.resend input').element as HTMLInputElement).value).toBe('test@example.com')
+    await wrapper.get('#correo').setValue('other@example.com')
+    expect(wrapper.find('.resend').exists()).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
 it('opens preferences, closes on Escape and restores focus, outside click and focus', async () => {
   const wrapper = mount(PreferencesControls, { attachTo: document.body, global: { plugins: [createPinia(), i18n] } })
   const trigger = wrapper.get('.preferences-trigger')

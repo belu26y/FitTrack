@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useIdleStore } from '../stores/idle'
+import { ApiError } from '../api/client'
 const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
@@ -15,15 +16,20 @@ const correo = ref('')
 const contrasena = ref('')
 const visible = ref(false)
 const validation = ref('')
+const pendingEmail = ref('')
 async function submit() {
   if (auth.loading) return
   validation.value = ''
+  pendingEmail.value = ''
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.value.trim()) || correo.value.trim().length > 150 || !contrasena.value || contrasena.value.length > 256) { validation.value = 'errors.validation'; return }
   try {
     await auth.login({ correo: correo.value.trim(), contrasena: contrasena.value, dispositivo: 'FitTrack Web' })
     contrasena.value = ''
     if (auth.authenticated) await router.replace('/app')
-  } catch { contrasena.value = '' }
+  } catch (cause) {
+    contrasena.value = ''
+    if (cause instanceof ApiError && cause.codigo === 'EMAIL_NOT_VERIFIED') pendingEmail.value = correo.value.trim()
+  }
 }
 </script>
 <template>
@@ -31,7 +37,7 @@ async function submit() {
     <p v-if="idle.timedOut" class="idle-message" role="status">
       {{ t('idle.closed') }}
     </p>
-    <form novalidate :aria-busy="auth.loading" @submit.prevent="submit">
+    <form novalidate :aria-busy="auth.loading" @input="pendingEmail = ''" @submit.prevent="submit">
       <label for="correo">{{ t('login.email') }}</label><input id="correo" v-model="correo" name="correo" type="email" autocomplete="username" inputmode="email" maxlength="150" required :disabled="auth.loading" :aria-invalid="!!validation" :aria-describedby="validation || auth.error ? 'auth-error' : undefined" :placeholder="t('login.emailPlaceholder')">
       <label for="contrasena">{{ t('login.password') }}</label><div class="password-field">
         <input id="contrasena" v-model="contrasena" name="contrasena" :type="visible ? 'text' : 'password'" autocomplete="current-password" maxlength="256" required :disabled="auth.loading" :aria-invalid="!!validation" :aria-describedby="validation || auth.error ? 'auth-error' : undefined"><button type="button" :aria-pressed="visible" :disabled="auth.loading" @click="visible = !visible">
@@ -39,19 +45,19 @@ async function submit() {
         </button>
       </div>
       <p v-if="validation || auth.error" id="auth-error" class="error" role="alert">
-        {{ t(validation || auth.error) }}
+        {{ t(pendingEmail ? 'errors.emailNotVerified' : validation || auth.error) }}
       </p>
       <button class="primary submit" type="submit" :disabled="auth.loading">
         {{ t(auth.loading ? 'login.submitting' : 'login.submit') }}<span aria-hidden="true">↗</span>
       </button>
     </form>
+    <ResendVerification v-if="pendingEmail" :initial-email="pendingEmail" />
     <div class="divider">
       <span>{{ t('login.or') }}</span>
     </div><GoogleSignIn />
     <p class="auth-links">
       <RouterLink to="/registro">{{ t('account.registerTitle') }}</RouterLink><RouterLink to="/recuperar-contrasena">{{ t('account.recoverTitle') }}</RouterLink>
     </p>
-    <ResendVerification />
     <p class="session-note">
       {{ t('login.sessionNote') }}
     </p>

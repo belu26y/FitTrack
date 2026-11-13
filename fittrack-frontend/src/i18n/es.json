@@ -115,6 +115,7 @@
   },
   "errors": {
     "credentials": "No pudimos iniciar sesión. Revisa tus credenciales o inténtalo más tarde.",
+    "emailNotVerified": "Verifica tu correo electrónico antes de iniciar sesión.",
     "connection": "No pudimos conectar con el servicio. Inténtalo de nuevo.",
     "validation": "Introduce un correo válido y una contraseña de hasta 256 caracteres."
   },

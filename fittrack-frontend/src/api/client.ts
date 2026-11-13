@@ -20,7 +20,12 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
     const response = await fetch(`${base}${path}`, { ...options, headers, signal: controller.signal, cache: 'no-store', credentials: 'omit' })
     if (!response.ok) {
       let codigo: string | undefined
-      try { const problem = await response.json(); if (typeof problem.codigo === 'string' && /^IMAGEN_[A-Z_]+$/.test(problem.codigo)) codigo = problem.codigo } catch { /* Non-JSON errors retain their HTTP status. */ }
+      try {
+        const problem = await response.json()
+        if (typeof problem.codigo === 'string' && /^IMAGEN_[A-Z_]+$/.test(problem.codigo)) codigo = problem.codigo
+        if (path === '/api/v1/usuarios/login' && response.status === 403
+          && problem.detail === 'Debes verificar tu correo electrónico antes de iniciar sesión.') codigo = 'EMAIL_NOT_VERIFIED'
+      } catch { /* Non-JSON errors retain their HTTP status. */ }
       throw new ApiError(response.status, codigo)
     }
     return response.status === 204 ? undefined as T : response.headers.get('Content-Type')?.startsWith('image/') ? await response.blob() as T : await response.json() as T
