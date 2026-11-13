@@ -33,6 +33,7 @@ function network(state: Today['estado'] = 'RUTINA', running = false, progress = 
   let plan = { id: 1, nombre: 'Semana', dias: emptyDays() }
   return vi.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname
+    if (path.endsWith('/ml/salud')) return response({ estado: 'OK' })
     if (path.endsWith('/no-leidas')) return response({ noLeidas: 0 })
     if (path.endsWith('/resumen')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600 })
     if (path.endsWith('/perfil')) return response({ identidad: { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }, nombre: 'Yara', nombreUsuario: 'yara', perfilCompleto: true, objetivos: goals ? [{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }] : [] })
@@ -332,6 +333,62 @@ it('opens the AI flow and offers profile setup when goals are missing', async ()
   expect(view.text()).toContain('Completa tus objetivos'); expect(view.find('a[href="/app/perfil"]').exists()).toBe(true)
   expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
 })
+it('prepares a cold generator without posting or losing form selections', async () => {
+  vi.useFakeTimers()
+  const fetch = network('RUTINA', false, false, true)
+  let checks = 0
+  const respond = fetch.getMockImplementation()!
+  fetch.mockImplementation((url, init) => url.endsWith('/ml/salud')
+    ? Promise.resolve(++checks === 1 ? response({}, 503) : response({ estado: 'OK' }))
+    : respond(url, init))
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  const group = view.get('.ia-choice:nth-child(2) input')
+  await group.setValue(true)
+  expect(view.text()).toContain('Preparando el generador')
+  expect(button(view, 'Generar propuesta').attributes('disabled')).toBeDefined()
+  await vi.advanceTimersByTimeAsync(4000)
+  await flushPromises()
+  expect((group.element as HTMLInputElement).checked).toBe(true)
+  expect(button(view, 'Generar propuesta').attributes('disabled')).toBeUndefined()
+  expect(checks).toBe(2)
+  expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
+})
+
+it.each([503, 403])('stops checking after timeout or permanent HTTP %s', async status => {
+  vi.useFakeTimers()
+  const fetch = network()
+  const respond = fetch.getMockImplementation()!
+  let checks = 0
+  fetch.mockImplementation((url, init) => {
+    if (!url.endsWith('/ml/salud')) return respond(url, init)
+    checks++
+    return Promise.resolve(response({}, status))
+  })
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  await vi.advanceTimersByTimeAsync(120_000)
+  expect(view.text()).toContain(status === 503 ? 'dentro del tiempo' : 'No se pudo comprobar')
+  expect(checks).toBe(status === 503 ? 30 : 1)
+  await vi.advanceTimersByTimeAsync(8000)
+  expect(checks).toBe(status === 503 ? 30 : 1)
+})
+
+it('aborts the in-flight health check when leaving routines', async () => {
+  const fetch = network()
+  const respond = fetch.getMockImplementation()!
+  let signal: AbortSignal | null | undefined
+  fetch.mockImplementation((url, init) => {
+    if (!url.endsWith('/ml/salud')) return respond(url, init)
+    signal = init?.signal
+    return new Promise(() => {})
+  })
+  const { router } = await page('/app/rutinas', fetch)
+  expect(signal?.aborted).toBe(false)
+  await router.push('/app/rutinas/generar-ia'); await flushPromises()
+  // The new view starts its own check. Inspect the first request.
+  const first = fetch.mock.calls.find(c => c[0].endsWith('/ml/salud'))
+  expect(first?.[1]?.signal?.aborted).toBe(true)
+})
+
 it('shows the real profile context and waits for explicit generation', async () => {
   const { view, router, fetch } = await page('/app/rutinas', network('RUTINA', false, false, true))
   expect(view.find('a[href="/app/rutinas/generar-ia"]').exists()).toBe(true)

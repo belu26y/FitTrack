@@ -7,6 +7,7 @@ import ExercisePicker from '../components/ExercisePicker.vue'
 import ExerciseVisual from '../components/ExerciseVisual.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { ApiError } from '../api/client'
+import { useMlReadiness } from '../api/mlReadiness'
 import { discardIa, generateIa, getIaContext, routineValid, saveIa, type IaContext, type IaProposal } from '../api/training'
 import { getExercise, metadata, type Exercise, type Metadata } from '../api/exercises'
 import { getGoals } from '../api/profile'
@@ -14,6 +15,7 @@ import { useToastStore } from '../stores/toast'
 
 const { t, te, locale } = useI18n()
 const router = useRouter(), toast = useToastStore()
+const { state: mlState, start: prepareMl } = useMlReadiness()
 const data = ref<IaContext>(), options = ref<Metadata>(), proposal = ref<IaProposal>()
 const loading = ref(true), blocked = ref(false), error = ref(false)
 const busy = ref(false), actionError = ref(''), canRetry = ref(false)
@@ -52,11 +54,12 @@ async function perform(action: () => Promise<void>, generation = false) {
   catch (e) {
     const status = e instanceof ApiError ? e.status : 0
     actionError.value = !generation ? 'actionError' : status === 503 ? 'unavailable' : status === 502 ? 'invalid' : status === 422 ? 'noProposal' : 'actionError'
-    canRetry.value = generation && (status === 0 || status >= 500)
+    canRetry.value = generation && (status === 0 || status === 503 || status === 504)
+    if (canRetry.value) prepareMl()
   } finally { busy.value = false }
 }
 const generate = () => perform(async () => {
-  if (!validPreferences.value || routine.value) return
+  if (!validPreferences.value || routine.value || mlState.value !== 'ready') return
   const generated = await generateIa({ objetivos: objectives.value, grupos: groups.value, minutos: minutes.value })
   if (!alive) return
   proposal.value = generated
@@ -90,7 +93,7 @@ function replace(exercise: Exercise) {
   current.idEjercicio = exercise.id; current.nombre = exercise.nombre; current.nombreEn = null
   visuals.value[exercise.id] = exercise; replacing.value = undefined; editing.value = undefined
 }
-onMounted(() => { void load() }); onUnmounted(() => { alive = false })
+onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false })
 </script>
 
 <template>
@@ -101,6 +104,14 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
         <h1>{{ t('round.generateIa') }}</h1>
         <p>{{ t('routineIa.subtitle') }}</p>
       </header>
+      <div v-if="mlState === 'preparing'" class="ia-panel ia-notice" role="status">
+        <progress :aria-label="t('routineIa.preparing')" />
+        <p>{{ t('routineIa.preparing') }} {{ t('routineIa.starting') }}</p>
+      </div>
+      <div v-else-if="mlState === 'timeout' || mlState === 'error'" class="ia-panel ia-notice">
+        <p role="alert">{{ t(mlState === 'timeout' ? 'routineIa.prepareTimeout' : 'routineIa.prepareError') }}</p>
+        <button type="button" class="secondary" @click="prepareMl">{{ t('ex.retry') }}</button>
+      </div>
       <p v-if="loading" role="status">
         {{ t('round.checkingGoals') }}
       </p>
@@ -134,11 +145,11 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
           </dl>
         </section>
 
-        <section v-if="actionError" class="ia-panel ia-notice ia-error">
+        <section v-if="actionError && (!canRetry || mlState === 'ready')" class="ia-panel ia-notice ia-error">
           <p role="alert">
             {{ t(`routineIa.${actionError}`) }}
           </p>
-          <button v-if="canRetry" type="button" class="secondary" :disabled="busy" @click="generate">
+          <button v-if="canRetry && mlState === 'ready'" type="button" class="secondary" :disabled="busy" @click="generate">
             {{ t('ex.retry') }}
           </button>
         </section>
@@ -166,7 +177,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
               <label>{{ t('routineIa.duration') }}<select v-model.number="minutes"><option v-for="n in [30,45,60,75,90,120]" :key="n" :value="n">{{ n }} min</option></select></label>
             </div>
             <div class="ia-actions">
-              <button ref="generateButton" class="primary" :disabled="busy || !validPreferences">
+              <button ref="generateButton" class="primary" :disabled="busy || !validPreferences || mlState !== 'ready'">
                 <span v-if="busy" class="ia-spinner" aria-hidden="true" />
                 {{ t(busy ? 'routineIa.generating' : 'routineIa.generate') }}
               </button>

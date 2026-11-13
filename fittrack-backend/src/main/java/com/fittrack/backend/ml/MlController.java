@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 @RestController
 public class MlController {
@@ -26,7 +27,13 @@ public class MlController {
 
     @GetMapping("/api/v1/ml/salud")
     public MlHealthResponse salud() {
-        return client.salud();
+        try {
+            return client.salud();
+        } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == 503 || error.getStatusCode().value() == 504)
+                throw new ResourceAccessException("FitTrack ML todavía no responde.");
+            throw error;
+        }
     }
 
     @PostMapping("/api/v1/ml/rutinas/generar")
@@ -48,7 +55,7 @@ public class MlController {
 
     @ExceptionHandler(RestClientException.class)
     public ProblemDetail respuestaInvalida(RestClientException error, HttpServletRequest request) {
-        log.warn("Error en la respuesta de FitTrack ML: {}", error.getMessage());
+        log.warn("Respuesta inválida de FitTrack ML ({})", error.getClass().getSimpleName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
                 request.getRequestURI().equals("/api/v1/ml/salud")
                         ? "El servicio FitTrack ML no devolvio una respuesta de salud valida."

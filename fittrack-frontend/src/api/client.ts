@@ -8,6 +8,9 @@ export class ApiError extends Error {
 const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, '')
 export async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const controller = new AbortController()
+  const cancel = () => controller.abort()
+  if (options.signal?.aborted) cancel()
+  options.signal?.addEventListener('abort', cancel, { once: true })
   const timer = setTimeout(() => controller.abort(), 15000)
   try {
     const headers = new Headers(options.headers)
@@ -25,6 +28,6 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
     if (cause instanceof TypeError || controller.signal.aborted
       || (typeof cause === 'object' && cause !== null && 'name' in cause && cause.name === 'AbortError')) throw new ApiError(0)
     throw cause
-  } finally { clearTimeout(timer) }
+  } finally { clearTimeout(timer); options.signal?.removeEventListener('abort', cancel) }
 }
 export const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })

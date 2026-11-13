@@ -1,5 +1,9 @@
 {
   "routineIa": {
+    "preparing": "Preparing the smart routine generator…",
+    "starting": "The service is starting. You can keep filling in the form.",
+    "prepareTimeout": "The generator did not respond in time. You can try preparing it again.",
+    "prepareError": "Could not check the generator. Check your session or try again later.",
     "secondary": "Secondary muscles",
     "groups": "Muscle groups",
     "estimated": "{estimated} min estimated out of {available} available",

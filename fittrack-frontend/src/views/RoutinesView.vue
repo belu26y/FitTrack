@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '../layouts/AppLayout.vue'
+import { useMlReadiness } from '../api/mlReadiness'
 import { archiveRoutine, canonicalDays, emptyDays, getPlan, getRoutines, savePlan, type Plan, type RoutineSummary } from '../api/training'
 const { t } = useI18n()
 const routines = ref<RoutineSummary[]>([]), plan = ref<Plan>({ dias: emptyDays() })
@@ -25,7 +26,8 @@ async function archive() {
   try { await archiveRoutine(confirm.value); confirm.value = undefined; await load() } catch { error.value = 'flow.saveError' }
   finally { saving.value = false }
 }
-onMounted(() => { void load() }); onUnmounted(() => { alive = false })
+const ml = useMlReadiness()
+onMounted(() => { void load(); ml.start() }); onUnmounted(() => { alive = false })
 </script>
 <template>
   <AppLayout>

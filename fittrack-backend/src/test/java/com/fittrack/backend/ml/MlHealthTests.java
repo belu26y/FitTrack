@@ -55,6 +55,13 @@ class MlHealthTests {
     }
 
     @Test
+    void arranqueEnFrioDevuelve503() throws Exception {
+        expectation.andRespond(withServiceUnavailable());
+        mvc.perform(get("/api/v1/ml/salud")).andExpect(status().isServiceUnavailable());
+        server.verify();
+    }
+
+    @Test
     void errorExternoDevuelve502() throws Exception {
         expectation.andRespond(withServerError());
         comprobarRespuestaInvalida();

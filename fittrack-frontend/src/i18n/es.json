@@ -1,5 +1,9 @@
 {
   "routineIa": {
+    "preparing": "Preparando el generador inteligente de rutinas…",
+    "starting": "El servicio se está iniciando. Puedes seguir completando el formulario.",
+    "prepareTimeout": "El generador no respondió dentro del tiempo de espera. Puedes volver a prepararlo.",
+    "prepareError": "No se pudo comprobar el generador. Revisa tu sesión o inténtalo más tarde.",
     "secondary": "Secundarios",
     "groups": "Grupos musculares",
     "estimated": "{estimated} min estimados de {available} disponibles",
