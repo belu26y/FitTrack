@@ -1,5 +1,6 @@
 with cuenta as (
-    select id_usuario, disponibilidad_semanal as objetivo from perfiles where id_usuario=?
+    select u.id_usuario, p.disponibilidad_semanal as objetivo
+    from usuarios u left join perfiles p using(id_usuario) where u.id_usuario=?
 ), historial as (
     select s.id_sesion,s.fecha_entrenamiento as fecha
     from sesiones_entrenamiento s join cuenta using(id_usuario) where s.estado='COMPLETADO'

@@ -116,6 +116,38 @@ class FinalPostgresTests {
         return mvc.perform(multipart("/api/v1/ejercicios/"+id+"/imagen").file(new org.springframework.mock.web.MockMultipartFile("archivo",name,type,bytes)).header("Authorization",bearer));
     }
 
+    @Test void sesionesNuevasSinPerfilActualizanTendenciaYNotificacion() throws Exception {
+        String trends = "/api/v1/progreso/tendencias";
+        write("POST", trends, "{}").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        for (int i = 0; i < 4; i++) {
+            long session = start();
+            write("PUT", seriesPath(session, exercise(session), 1),
+                    "{\"repeticiones\":10,\"carga\":" + (i < 2 ? 20 : 25) + ",\"unidad\":\"KG\"}")
+                    .andExpect(status().isOk());
+            write("PUT", "/api/v1/sesiones/" + session + "/cierre", "{\"estado\":\"COMPLETADO\"}")
+                    .andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=CURRENT_DATE-? WHERE id_sesion=?",
+                    (3 - i) * 7, session);
+            if (i == 0) {
+                write("POST", trends, "{}").andExpect(status().isOk())
+                        .andExpect(jsonPath("$[?(@.metrica == 'RENDIMIENTO' && @.estado == 'DATOS_INSUFICIENTES')]").isNotEmpty());
+                mvc.perform(get("/api/v1/notificaciones").header("Authorization", bearer))
+                        .andExpect(jsonPath("$.total").value(0));
+            }
+        }
+        for (int i = 0; i < 2; i++) {
+            write("POST", trends, "{}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.metrica == 'RENDIMIENTO' && @.estado == 'PROGRESO')]").isNotEmpty());
+            mvc.perform(get("/api/v1/notificaciones").header("Authorization", bearer))
+                    .andExpect(jsonPath("$.total").value(1))
+                    .andExpect(jsonPath("$.contenido[0].tipo").value("PROGRESO"));
+        }
+        bearer = bearer(createUser());
+        mvc.perform(get(trends).header("Authorization", bearer)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization", bearer))
+                .andExpect(jsonPath("$.total").value(0));
+    }
+
     @Test void iconosPersistenPersonalizadoAutomaticoYAislamiento() throws Exception {
         long c=custom();
         mvc.perform(get("/api/v1/ejercicios/"+c).header("Authorization",bearer)).andExpect(jsonPath("$.icono").value("PECHO")).andExpect(jsonPath("$.iconoElegido").isEmpty());
