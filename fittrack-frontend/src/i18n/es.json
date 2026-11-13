@@ -206,6 +206,7 @@
     "signingIn": "Iniciando sesión con Google…",
     "waiting": "Completa el acceso en Google. Si la ventana no se abre o la cierras, puedes reintentar o usar tu correo.",
     "incomplete": "El acceso con Google no se completó. Reintenta o utiliza tu correo.",
+    "conflict": "No se vinculó Google ni se inició sesión. Si ya tienes una cuenta FITTRACK con este correo, utiliza tu método de acceso habitual. Tus datos se conservan.",
     "retry": "Reintentar Google"
   },
   "profile": {

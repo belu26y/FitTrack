@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '../layouts/AuthLayout.vue'
 import PasswordField from '../components/auth/PasswordField.vue'
 import ResendVerification from '../components/auth/ResendVerification.vue'
+import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import { fragmentToken, normalizePassword, recoverPassword, register, resetPassword, validEmail, passwordRequirements } from '../api/account'
 import { ApiError } from '../api/client'
 import { useAuthStore } from '../stores/auth'
@@ -72,6 +73,7 @@ async function submit() {
         {{ t(loading ? 'account.processing' : `account.${mode}Submit`) }}
       </button>
     </form>
+    <GoogleSignIn v-if="mode === 'register' && !success" />
     <ResendVerification v-if="mode === 'register' && success" :initial-email="email" />
     <p class="auth-links">
       <RouterLink to="/login">{{ t('account.backLogin') }}</RouterLink><RouterLink v-if="mode === 'reset' && error" to="/recuperar-contrasena">{{ t('account.newLink') }}</RouterLink>

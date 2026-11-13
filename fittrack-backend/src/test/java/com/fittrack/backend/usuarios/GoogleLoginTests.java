@@ -115,6 +115,17 @@ class GoogleLoginTests {
         verify(usuarios, never()).saveAndFlush(any()); verify(identidades, never()).saveAndFlush(any());
         verifyNoInteractions(sesiones, roles);
     }
+    @Test void identidadExistenteConservaUsuarioYCredencialLocal() {
+        var usuario = vincular();
+        usuario.setContrasenaHash("TEST-ONLY-EXISTING-HASH");
+        var respuesta = entrar();
+        verify(usuarios, never()).saveAndFlush(any());
+        assertEquals("TEST-ONLY-EXISTING-HASH", usuario.getContrasenaHash());
+        assertEquals("original@example.com", usuario.getCorreo());
+        assertEquals("9", org.springframework.security.oauth2.jwt.NimbusJwtDecoder.withSecretKey(
+                new javax.crypto.spec.SecretKeySpec(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"))
+                .build().decode(respuesta.accessToken()).getSubject());
+    }
     @ParameterizedTest @ValueSource(strings = {"INACTIVO", "BLOQUEADO", "ROL_INACTIVO", "SIN_ROL"})
     void controlesAdministrativos(String caso) throws Exception {
         var u = vincular();

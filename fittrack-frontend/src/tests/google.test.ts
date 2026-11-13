@@ -3,6 +3,8 @@ import { createPinia } from 'pinia'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
+import AccountView from '../views/AccountView.vue'
+import LoginView from '../views/LoginView.vue'
 import { useAuthStore } from '../stores/auth'
 import { i18n } from '../i18n'
 import type { GoogleCredential, GoogleIdentity } from '../types/google'
@@ -18,13 +20,37 @@ beforeEach(() => {
   vi.stubGlobal('google', { accounts: { id: api } }); vi.stubGlobal('fetch', network); network.mockReset()
 })
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()); vi.useRealTimers(); vi.unstubAllEnvs() })
-async function render() {
+async function render(screen: 'component' | 'register' | 'login' = 'component') {
   const pinia = createPinia()
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/login', component: { template: '<div />' } }, { path: '/app', component: { template: '<div />' } }] }); await router.push('/login')
-  const wrapper = mount(GoogleSignIn, { global: { plugins: [pinia, router, i18n] } }); wrappers.push(wrapper); await flushPromises()
+  const wrapper = screen === 'register'
+    ? mount(AccountView, { props: { mode: 'register' }, global: { plugins: [pinia, router, i18n] } })
+    : mount(screen === 'login' ? LoginView : GoogleSignIn, { global: { plugins: [pinia, router, i18n] } })
+  wrappers.push(wrapper); await flushPromises()
   return { wrapper, router, auth: useAuthStore(pinia) }
 }
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status }) }
+it.each(['register', 'login'] as const)('Google works from the %s screen alongside the password form', async screen => {
+  network.mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response(session.usuario))
+  const { wrapper, auth, router } = await render(screen)
+  expect(wrapper.find('form input[type="email"]').exists()).toBe(true)
+  expect(wrapper.find('form input[type="password"]').exists()).toBe(true)
+  expect(wrapper.findComponent(GoogleSignIn).exists()).toBe(true)
+  expect(api.initialize).toHaveBeenCalledWith(expect.not.objectContaining({ scope: expect.anything() }))
+  callback({ credential: 'google-test-credential' }); await flushPromises()
+  expect(auth.authenticated).toBe(true)
+  expect(router.currentRoute.value.path).toBe('/app')
+  expect(network).toHaveBeenCalledTimes(2)
+})
+it('explains account conflicts without linking or exposing server details', async () => {
+  network.mockResolvedValue(response({ detail: 'private account detail' }, 409))
+  const { wrapper, auth } = await render()
+  callback({ credential: 'google-test-credential' }); await flushPromises()
+  expect(wrapper.text()).toContain(i18n.global.t('google.conflict'))
+  expect(wrapper.text()).not.toContain('private account detail')
+  expect(auth.authenticated).toBe(false)
+  expect(network).toHaveBeenCalledTimes(1)
+})
 it('missing Client ID does not load GIS or break local login', async () => {
   vi.stubEnv('VITE_GOOGLE_CLIENT_ID', ''); const { wrapper } = await render()
   expect(wrapper.get('button.google').attributes('disabled')).toBeDefined(); expect(wrapper.text()).toContain(i18n.global.t('google.unconfigured'))

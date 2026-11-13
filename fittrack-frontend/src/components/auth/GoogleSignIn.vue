@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { configureGoogle, loadGoogle } from '../../api/google'
+import { ApiError } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 import type { GoogleCredential } from '../../types/google'
 const { t, locale } = useI18n()
@@ -24,7 +25,12 @@ async function credential(response: GoogleCredential) {
   try {
     await auth.loginGoogle(response.credential)
     if (alive && auth.authenticated) await router.replace('/app')
-  } catch { if (alive) { status.value = 'google.failed'; failed.value = true } }
+  } catch (error) {
+    if (alive) {
+      status.value = error instanceof ApiError && error.status === 409 ? 'google.conflict' : 'google.failed'
+      failed.value = true
+    }
+  }
 }
 function clicked() {
   clearTimeout(timer)

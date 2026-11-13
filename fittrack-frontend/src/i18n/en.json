@@ -206,6 +206,7 @@
     "signingIn": "Signing in with Google…",
     "waiting": "Complete sign-in in Google. If the window does not open or you close it, try again or use email.",
     "incomplete": "Google sign-in was not completed. Try again or use email.",
+    "conflict": "Google was not linked and you were not signed in. If you already have a FITTRACK account with this email, use your usual sign-in method. Your data is preserved.",
     "retry": "Retry Google"
   },
   "profile": {

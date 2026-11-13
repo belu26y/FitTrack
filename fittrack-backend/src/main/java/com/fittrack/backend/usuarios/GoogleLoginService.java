@@ -57,6 +57,6 @@ public class GoogleLoginService {
 
     static ResponseStatusException vinculacionRequerida() {
         return new ResponseStatusException(HttpStatus.CONFLICT,
-                "Ya existe una cuenta FitTrack con este correo. Inicia sesión con tu método actual para vincular Google.");
+                "Ya existe una cuenta FitTrack con este correo. Inicia sesión con tu método actual; no se vinculó Google.");
     }
 }
