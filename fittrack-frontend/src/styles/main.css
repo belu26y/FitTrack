@@ -502,7 +502,7 @@ input::placeholder {
   color:var(--muted)
 }
 @media(min-width:1400px) {
-  .login-layout {
+  .login-layout:not(.login-page) {
     padding-top:85px
   }
 }

@@ -27,7 +27,7 @@ async function submit() {
 }
 </script>
 <template>
-  <AuthLayout :title="t('login.welcome')" :subtitle="t('login.subtitle')">
+  <AuthLayout class="login-page" :title="t('login.welcome')" :subtitle="t('login.subtitle')">
     <p v-if="idle.timedOut" class="idle-message" role="status">
       {{ t('idle.closed') }}
     </p>

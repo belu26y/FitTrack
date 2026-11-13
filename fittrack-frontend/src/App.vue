@@ -10,7 +10,7 @@ const { t } = useI18n()
 </script>
 <template>
   <a class="skip-link" href="#main">{{ t('common.skip') }}</a>
-  <header class="topbar" :class="{ 'authenticated-topbar': auth.authenticated }">
+  <header v-if="$route.matched.length && $route.name !== 'login'" class="topbar" :class="{ 'authenticated-topbar': auth.authenticated }">
     <RouterLink class="brand" to="/"><BrandLogo /></RouterLink>
   </header>
   <main v-if="!auth.initialized" id="main" class="loading" role="status">

@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
+import App from '../App.vue'
+import { router as appRouter } from '../router'
 import { i18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 import { navigationSection } from '../router/navigation'
@@ -49,6 +51,18 @@ it('updates by link navigation and direct URL without stale account state', asyn
 })
 it('has no sidebar on a public route', async () => {
   await shell('/login'); expect(view!.find('.app-sidebar').exists()).toBe(false)
+})
+it('omits the topbar only on login and keeps the login hero brand', async () => {
+  const pinia = createPinia()
+  const auth = useAuthStore(pinia)
+  auth.initialized = true
+  const router = createRouter({ history: createMemoryHistory(), routes: appRouter.getRoutes() })
+  await router.push('/login?source=test')
+  view = mount(App, { global: { plugins: [pinia, router, i18n] } })
+  expect(view.find('.topbar').exists()).toBe(false)
+  expect(view.find('.login-page .hero-brand').exists()).toBe(true)
+  await router.push('/registro')
+  expect(view.find('.topbar .brand').exists()).toBe(true)
 })
 it('matches section boundaries and trailing slashes only', () => {
   expect(navigationSection('/app/entrenar/')).toBe('/app/entrenar')
