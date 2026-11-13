@@ -368,7 +368,7 @@ it('wakes ML without credentials and waits for authenticated readiness', async (
     const { view } = await page('/app/rutinas/generar-ia', fetch)
     const calls = () => fetch.mock.calls.filter(([url]) => url === wake)
     expect(calls()).toHaveLength(1)
-    expect(calls()[0]?.[1]).toMatchObject({ mode: 'no-cors', credentials: 'omit' })
+    expect(calls()[0]?.[1]).toMatchObject({ mode: 'no-cors', redirect: 'follow', credentials: 'omit' })
     expect(calls()[0]?.[1]?.headers).toBeUndefined()
     expect(view.text()).toContain('Preparando el generador')
     await vi.advanceTimersByTimeAsync(4000)

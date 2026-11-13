@@ -30,7 +30,7 @@ export function useMlReadiness(
     if (wakeUrl) {
       // La respuesta opaca solo activa el servicio. Spring confirma la disponibilidad.
       void fetch(wakeUrl, { mode: 'no-cors', credentials: 'omit', cache: 'no-store',
-        referrerPolicy: 'no-referrer', redirect: 'error', signal: current.signal }).catch(() => {})
+        referrerPolicy: 'no-referrer', redirect: 'follow', signal: current.signal }).catch(() => {})
     }
     async function check() {
       try {
