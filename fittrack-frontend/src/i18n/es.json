@@ -206,7 +206,12 @@
     "signingIn": "Iniciando sesión con Google…",
     "waiting": "Completa el acceso en Google. Si la ventana no se abre o la cierras, puedes reintentar o usar tu correo.",
     "incomplete": "El acceso con Google no se completó. Reintenta o utiliza tu correo.",
-    "conflict": "No se vinculó Google ni se inició sesión. Si ya tienes una cuenta FITTRACK con este correo, utiliza tu método de acceso habitual. Tus datos se conservan.",
+    "conflict": "Si ya tienes una cuenta FITTRACK con este correo, inicia sesión con tu contraseña y vincula Google desde Perfil. Si acabas de registrarte con Google, reintenta.",
+    "link": "Vincular cuenta de Google",
+    "linkPassword": "Confirma tu contraseña de FITTRACK y luego continúa con Google.",
+    "linkPasswordFailed": "No se pudo confirmar tu contraseña. Comprueba tu contraseña de FITTRACK y vuelve a intentarlo.",
+    "linkConflict": "Esta cuenta de Google ya está vinculada o tu perfil ya tiene otra vinculación.",
+    "linked": "Cuenta de Google vinculada. Ya puedes acceder con Google o con tu contraseña.",
     "retry": "Reintentar Google"
   },
   "profile": {

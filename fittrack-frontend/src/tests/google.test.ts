@@ -20,16 +20,38 @@ beforeEach(() => {
   vi.stubGlobal('google', { accounts: { id: api } }); vi.stubGlobal('fetch', network); network.mockReset()
 })
 afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()); vi.useRealTimers(); vi.unstubAllEnvs() })
-async function render(screen: 'component' | 'register' | 'login' = 'component') {
+async function render(screen: 'component' | 'register' | 'login' | 'link' = 'component') {
   const pinia = createPinia()
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/login', component: { template: '<div />' } }, { path: '/app', component: { template: '<div />' } }] }); await router.push('/login')
   const wrapper = screen === 'register'
     ? mount(AccountView, { props: { mode: 'register' }, global: { plugins: [pinia, router, i18n] } })
-    : mount(screen === 'login' ? LoginView : GoogleSignIn, { global: { plugins: [pinia, router, i18n] } })
+    : screen === 'login' ? mount(LoginView, { global: { plugins: [pinia, router, i18n] } })
+      : mount(GoogleSignIn, { props: { linking: screen === 'link' }, global: { plugins: [pinia, router, i18n] } })
   wrappers.push(wrapper); await flushPromises()
   return { wrapper, router, auth: useAuthStore(pinia) }
 }
 function response(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status }) }
+it('links only after explicit confirmation, clears the password and preserves the session', async () => {
+  const { wrapper, auth, router } = await render('link')
+  auth.user = session.usuario
+  auth.accessToken = session.accessToken
+  network.mockResolvedValue(new Response(null, { status: 204 }))
+  callback({ credential: 'ignored-token' })
+  expect(network).not.toHaveBeenCalled()
+  const input = wrapper.get('input[type="password"]')
+  await input.setValue('test-password')
+  clicked()
+  callback({ credential: 'google-test-credential' }); await flushPromises()
+  expect(network).toHaveBeenCalledTimes(1)
+  const [url, options] = network.mock.calls[0]!
+  expect(url).toContain('/api/v1/usuarios/google/vincular')
+  expect(options.headers.get('Authorization')).toBe('Bearer access-test')
+  expect(JSON.parse(options.body)).toEqual({ contrasena: 'test-password', idToken: 'google-test-credential' })
+  expect((input.element as HTMLInputElement).value).toBe('')
+  expect(wrapper.text()).toContain(i18n.global.t('google.linked'))
+  expect(auth.user).toEqual(session.usuario)
+  expect(router.currentRoute.value.path).toBe('/login')
+})
 it.each(['register', 'login'] as const)('Google works from the %s screen alongside the password form', async screen => {
   network.mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response(session.usuario))
   const { wrapper, auth, router } = await render(screen)

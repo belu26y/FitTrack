@@ -23,12 +23,8 @@ public class GoogleLoginService {
 
     @Transactional
     public LoginResponse login(GoogleLoginRequest solicitud) {
-        var claims = google.verificar(solicitud.idToken());
-        if (claims == null || !claims.emailVerified() || claims.subject() == null || claims.subject().isBlank()
-                || claims.subject().length() > 255 || claims.email() == null) throw GoogleIdTokenService.invalido();
-        String email = claims.email().trim().toLowerCase(Locale.ROOT);
-        if (email.length() > 150 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw GoogleIdTokenService.invalido();
-        claims = new GoogleIdentityClaims(claims.subject(), email, true, claims.hostedDomain());
+        var claims = validar(solicitud.idToken());
+        String email = claims.email();
         var ahora = OffsetDateTime.now(ZoneOffset.UTC);
         var identidad = identidades.findByProveedorAndSubjectProveedor(ProveedorIdentidad.GOOGLE, claims.subject()).orElse(null);
         Usuario usuario;
@@ -57,6 +53,41 @@ public class GoogleLoginService {
 
     static ResponseStatusException vinculacionRequerida() {
         return new ResponseStatusException(HttpStatus.CONFLICT,
-                "Ya existe una cuenta FitTrack con este correo. Inicia sesión con tu método actual; no se vinculó Google.");
+                "Inicia sesión con tu contraseña y vincula Google desde Perfil.");
+    }
+
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public void vincular(LoginResponse.UsuarioResumen cuenta, String contrasena, String idToken) {
+        GoogleIdentityClaims claims;
+        try {
+            claims = validar(idToken);
+        } catch (ResponseStatusException error) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo verificar la identidad de Google.");
+        }
+        // La misma fila se bloquea durante cambios de contraseña y vinculaciones de esta cuenta.
+        var usuario = usuarios.findByCorreo(cuenta.correo())
+                .filter(u -> cuenta.idUsuario().equals(u.getIdUsuario()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Cuenta no disponible."));
+        var ahora = OffsetDateTime.now(ZoneOffset.UTC);
+        try {
+            login.confirmarContrasena(usuario, contrasena, ahora);
+        } catch (ResponseStatusException error) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No se pudo confirmar la contraseña.");
+        }
+        var proveedor = ProveedorIdentidad.GOOGLE;
+        var identidad = identidades.findByProveedorAndSubjectProveedor(proveedor, claims.subject()).orElse(null);
+        if (identidad != null && usuario.getIdUsuario().equals(identidad.getUsuario().getIdUsuario())) return;
+        if (identidad != null || identidades.existsByUsuario_IdUsuarioAndProveedor(usuario.getIdUsuario(), proveedor))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta ya tiene una vinculación incompatible.");
+        identidades.saveAndFlush(new IdentidadFederada(usuario, claims, ahora));
+    }
+
+    private GoogleIdentityClaims validar(String idToken) {
+        var claims = google.verificar(idToken);
+        if (claims == null || !claims.emailVerified() || claims.subject() == null || claims.subject().isBlank()
+                || claims.subject().length() > 255 || claims.email() == null) throw GoogleIdTokenService.invalido();
+        String email = claims.email().trim().toLowerCase(Locale.ROOT);
+        if (email.length() > 150 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw GoogleIdTokenService.invalido();
+        return new GoogleIdentityClaims(claims.subject(), email, true, claims.hostedDomain());
     }
 }

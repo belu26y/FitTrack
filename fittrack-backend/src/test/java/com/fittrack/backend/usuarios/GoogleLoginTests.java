@@ -126,6 +126,53 @@ class GoogleLoginTests {
                 new javax.crypto.spec.SecretKeySpec(SECRET.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"))
                 .build().decode(respuesta.accessToken()).getSubject());
     }
+    private Usuario prepararVinculacion() {
+        var usuario = new Usuario();
+        usuario.setCorreo("person@gmail.com");
+        usuario.setRol(rol);
+        usuario.setCorreoVerificado(true);
+        usuario.setContrasenaHash(new PasswordConfig().passwordEncoder().encode("password-test"));
+        ReflectionTestUtils.setField(usuario, "idUsuario", 9L);
+        when(usuarios.findByCorreo(usuario.getCorreo())).thenReturn(Optional.of(usuario));
+        return usuario;
+    }
+    private LoginResponse.UsuarioResumen cuenta() {
+        return new LoginResponse.UsuarioResumen(9L, "person@gmail.com", "USUARIO");
+    }
+    @Test void vinculaUnaVezYLuegoEntraConElMismoUsuario() {
+        var usuario = prepararVinculacion();
+        servicio.vincular(cuenta(), "password-test", ORIGINAL);
+        var captura = ArgumentCaptor.forClass(IdentidadFederada.class);
+        verify(identidades).saveAndFlush(captura.capture());
+        assertSame(usuario, captura.getValue().getUsuario());
+        when(identidades.findByProveedorAndSubjectProveedor(ProveedorIdentidad.GOOGLE, "google-sub-123"))
+                .thenReturn(Optional.of(captura.getValue()));
+        servicio.vincular(cuenta(), "password-test", ORIGINAL);
+        verify(identidades, times(1)).saveAndFlush(any());
+        verifyNoInteractions(sesiones);
+        assertEquals(9L, entrar().usuario().idUsuario());
+        verify(usuarios, never()).saveAndFlush(any());
+    }
+    @Test void vincularRechazaContrasenaIncorrecta() {
+        prepararVinculacion();
+        assertEquals(403, assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> servicio.vincular(cuenta(), "incorrecta", ORIGINAL)).getStatusCode().value());
+        verifyNoInteractions(identidades, sesiones);
+    }
+    @Test void vincularRechazaIdentidadDeOtroUsuario() {
+        var otro = vincular();
+        ReflectionTestUtils.setField(otro, "idUsuario", 10L);
+        prepararVinculacion();
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> servicio.vincular(cuenta(), "password-test", ORIGINAL)).getStatusCode().value());
+        verify(identidades, never()).saveAndFlush(any());
+    }
+    @Test void vincularRechazaTokenInvalido() {
+        when(google.verificar(ORIGINAL)).thenThrow(GoogleIdTokenService.invalido());
+        assertEquals(400, assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> servicio.vincular(cuenta(), "password-test", ORIGINAL)).getStatusCode().value());
+        verifyNoInteractions(usuarios, identidades, sesiones);
+    }
     @ParameterizedTest @ValueSource(strings = {"INACTIVO", "BLOQUEADO", "ROL_INACTIVO", "SIN_ROL"})
     void controlesAdministrativos(String caso) throws Exception {
         var u = vincular();

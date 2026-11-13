@@ -44,6 +44,11 @@ public class LoginService {
     public LoginResponse login(LoginRequest solicitud) {
         Usuario usuario = usuarios.findByCorreo(solicitud.correo()).orElse(null);
         OffsetDateTime ahora = OffsetDateTime.now(ZoneOffset.UTC);
+        confirmarContrasena(usuario, solicitud.contrasena(), ahora);
+        return crearSesion(usuario, solicitud.dispositivo(), ahora);
+    }
+
+    void confirmarContrasena(Usuario usuario, String contrasena, OffsetDateTime ahora) {
         if (usuario != null && usuario.getBloqueadoHasta() != null) {
             if (usuario.getBloqueadoHasta().isAfter(ahora)) {
                 encoder.matches("intento bloqueado", dummyHash);
@@ -51,7 +56,7 @@ public class LoginService {
             }
             usuario.reiniciarIntentos();
         }
-        String password = PasswordConfig.normalizar(solicitud.contrasena());
+        String password = PasswordConfig.normalizar(contrasena);
         boolean longitudValida = password != null && password.codePointCount(0, password.length()) <= 128;
         boolean sinPassword = usuario == null || usuario.getContrasenaHash() == null;
         boolean coincide = encoder.matches(longitudValida ? password : "", sinPassword ? dummyHash : usuario.getContrasenaHash());
@@ -68,7 +73,6 @@ public class LoginService {
                 "Debes verificar tu correo electrónico antes de iniciar sesión.");
         usuario.reiniciarIntentos();
         if (encoder.upgradeEncoding(usuario.getContrasenaHash())) usuario.setContrasenaHash(encoder.encode(password));
-        return crearSesion(usuario, solicitud.dispositivo(), ahora);
     }
 
     // El llamador mantiene la transacción de autenticación, identidad y sesión.

@@ -206,7 +206,12 @@
     "signingIn": "Signing in with Google…",
     "waiting": "Complete sign-in in Google. If the window does not open or you close it, try again or use email.",
     "incomplete": "Google sign-in was not completed. Try again or use email.",
-    "conflict": "Google was not linked and you were not signed in. If you already have a FITTRACK account with this email, use your usual sign-in method. Your data is preserved.",
+    "conflict": "If you already have a FITTRACK account with this email, sign in with your password and link Google from Profile. If you just signed up with Google, try again.",
+    "link": "Link Google account",
+    "linkPassword": "Confirm your FITTRACK password, then continue with Google.",
+    "linkPasswordFailed": "We could not confirm your password. Check your FITTRACK password and try again.",
+    "linkConflict": "This Google account is already linked or your profile already has another Google link.",
+    "linked": "Google account linked. You can now sign in with Google or your password.",
     "retry": "Retry Google"
   },
   "profile": {

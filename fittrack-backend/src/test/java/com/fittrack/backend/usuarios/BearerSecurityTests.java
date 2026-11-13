@@ -26,12 +26,13 @@ class BearerSecurityTests {
     static final String KEY = "TEST-ONLY-FICTITIOUS-KEY-0123456789-ABCDEF";
     @Configuration @EnableWebMvc @EnableWebSecurity
     @Import({SecurityConfig.class, MeController.class, Probe.class, LoginController.class,
-            UsuarioController.class, SesionController.class})
+            UsuarioController.class, SesionController.class, GoogleLoginController.class})
     static class Config {
         @Bean TokenService tokens() { return new TokenService(KEY); }
         @Bean UsuarioRepository usuarios() { return mock(UsuarioRepository.class); }
         @Bean AccessService access(TokenService t, UsuarioRepository u) { return new AccessService(t, u); }
         @Bean LoginService login() { return mock(LoginService.class); }
+        @Bean GoogleLoginService google() { return mock(GoogleLoginService.class); }
         @Bean UsuarioService registro() { return mock(UsuarioService.class); }
         @Bean VerificacionCorreoService correo() { return mock(VerificacionCorreoService.class); }
         @Bean SesionService sesiones() { return mock(SesionService.class); }
@@ -68,6 +69,18 @@ class BearerSecurityTests {
         when(usuarios.findById(7L)).thenReturn(Optional.of(usuario));
     }
     String bearer() { return "Bearer " + tokens.accessToken(usuario, Instant.now()); }
+
+    @Test void vincularGoogleExigeBearerYUsaSuIdentidad() throws Exception {
+        var ruta = "/api/v1/usuarios/google/vincular";
+        var json = "{\"idToken\":\"test-token\",\"contrasena\":\"test-password\"}";
+        mvc.perform(post(ruta).contentType("application/json").content(json)).andExpect(status().isUnauthorized());
+        var google = context.getBean(GoogleLoginService.class);
+        verifyNoInteractions(google);
+        mvc.perform(post(ruta).header("Authorization", bearer()).contentType("application/json").content(json))
+                .andExpect(status().isNoContent());
+        verify(google).vincular(new LoginResponse.UsuarioResumen(7L, usuario.getCorreo(), "USUARIO"),
+                "test-password", "test-token");
+    }
 
     @Test void despachoInternoConservaElErrorSinAbrirRutas() throws Exception {
         for (int status : List.of(400,404,500)) {

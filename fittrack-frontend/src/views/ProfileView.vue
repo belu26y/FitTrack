@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
+import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import { ApiError } from '../api/client'
 import { getGoals, localDate, profileErrors } from '../api/profile'
 import { useProfileStore } from '../stores/profile'
@@ -18,6 +19,7 @@ const loadError = ref(false)
 const submitted = ref(false)
 const error = ref('')
 const result = ref<HTMLElement | null>(null)
+const showGoogleLink = ref(false)
 let alive = true
 const form = reactive<ProfileInput>({ nombre: '', apellidos: '', nombreUsuario: '', fechaNacimiento: '', estaturaCm: null, pesoKg: null, nivelExperiencia: null, disponibilidadSemanal: null, idsObjetivos: [], genero: null })
 const personalFields = ['nombre', 'apellidos', 'nombreUsuario', 'fechaNacimiento'] as const
@@ -170,5 +172,11 @@ onUnmounted(() => { alive = false })
         </button>
       </div>
     </form>
+    <section>
+      <button class="text-button" type="button" :aria-expanded="showGoogleLink" @click="showGoogleLink = !showGoogleLink">
+        {{ t('google.link') }}
+      </button>
+      <GoogleSignIn v-if="showGoogleLink" linking />
+    </section>
   </AppLayout>
 </template>

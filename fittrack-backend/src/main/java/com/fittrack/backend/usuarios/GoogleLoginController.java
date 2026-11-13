@@ -1,6 +1,8 @@
 package com.fittrack.backend.usuarios;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.sql.SQLException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
@@ -8,11 +10,24 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @RestController
 public class GoogleLoginController {
     private final GoogleLoginService servicio;
     public GoogleLoginController(GoogleLoginService servicio) { this.servicio = servicio; }
+
+    @PostMapping("/api/v1/usuarios/google/vincular")
+    public ResponseEntity<Void> vincular(@AuthenticationPrincipal LoginResponse.UsuarioResumen usuario,
+            @Valid @RequestBody Vinculacion solicitud) {
+        if (usuario == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Autenticación requerida.");
+        servicio.vincular(usuario, solicitud.contrasena(), solicitud.idToken());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    public record Vinculacion(@NotBlank @Size(max = 256) String contrasena, @NotBlank @Size(max = 8192) String idToken) {
+        @Override public String toString() { return "Vinculacion[contenido protegido]"; }
+    }
 
     @PostMapping("/api/v1/usuarios/login/google")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody GoogleLoginRequest solicitud) {
