@@ -13,13 +13,20 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  http: ^1.6.0
+  shared_preferences: ^2.5.0
+  flutter_secure_storage: ^10.0.0
   material_ui: ^1.1.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  shared_preferences_platform_interface: ^2.4.0
   flutter_lints: ^6.0.0
 
 flutter:
   generate: true
+  assets:
+    - assets/fittrack-logo.png
+    - assets/gym-background.jpg
   uses-material-design: true

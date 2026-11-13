@@ -1,21 +1,33 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsViewModel extends ChangeNotifier {
-  ThemeMode _themeMode = ThemeMode.system;
-  Locale? _locale;
+  SettingsViewModel(this._preferences);
 
-  ThemeMode get themeMode => _themeMode;
-  Locale? get locale => _locale;
+  final SharedPreferencesAsync _preferences;
+  ThemeMode themeMode = ThemeMode.system;
+  Locale? locale;
 
-  void setThemeMode(ThemeMode value) {
-    if (_themeMode == value) return;
-    _themeMode = value;
+  Future<void> restore() async {
+    themeMode = switch (await _preferences.getString('fittrack.theme')) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+    final language = await _preferences.getString('fittrack.locale');
+    if (language == 'es' || language == 'en') locale = Locale(language!);
     notifyListeners();
   }
 
-  void setLocale(Locale? value) {
-    if (_locale == value) return;
-    _locale = value;
+  Future<void> setThemeMode(ThemeMode value) async {
+    themeMode = value;
     notifyListeners();
+    await _preferences.setString('fittrack.theme', value.name);
+  }
+
+  Future<void> setLocale(Locale value) async {
+    locale = value;
+    notifyListeners();
+    await _preferences.setString('fittrack.locale', value.languageCode);
   }
 }
