@@ -42,8 +42,9 @@ public class MlClient {
     public MlHealthResponse salud() {
         MlHealthResponse response = restClient.get().uri("/api/v1/salud")
                 .retrieve().body(MlHealthResponse.class);
-        if (response == null || response.estado() == null || response.servicio() == null
-                || response.mensaje() == null) {
+        if (response == null || !"OK".equals(response.estado())
+                || response.servicio() == null || response.servicio().isBlank()
+                || response.mensaje() == null || response.mensaje().isBlank()) {
             throw new RestClientException("Respuesta de salud ML incompleta");
         }
         return response;

@@ -33,7 +33,9 @@ class MlHealthTests {
     @Test
     void devuelveLosTresCamposDeFastApi() throws Exception {
         expectation.andRespond(withSuccess("""
-                {"estado":"OK","servicio":"FitTrack ML",
+                {"modelo":"random_forest_prioridad",
+                 "version":"dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+                 "estado":"OK","servicio":"FitTrack ML",
                  "mensaje":"El servicio se encuentra disponible."}
                 """, MediaType.APPLICATION_JSON));
         mvc.perform(get("/api/v1/ml/salud"))
@@ -54,9 +56,31 @@ class MlHealthTests {
         server.verify();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {502, 503, 504})
+    void gatewayTemporalDevuelve503(int status) throws Exception {
+        expectation.andRespond(withStatus(org.springframework.http.HttpStatusCode.valueOf(status))
+                .contentType(MediaType.TEXT_HTML).body("<html>Waking up</html>"));
+        mvc.perform(get("/api/v1/ml/salud")).andExpect(status().isServiceUnavailable());
+        server.verify();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {401, 403})
+    void rechazoDeFastApiNoSeTrataComoArranque(int status) throws Exception {
+        expectation.andRespond(withStatus(org.springframework.http.HttpStatusCode.valueOf(status)));
+        comprobarRespuestaInvalida();
+    }
+
     @Test
-    void arranqueEnFrioDevuelve503() throws Exception {
-        expectation.andRespond(withServiceUnavailable());
+    void htmlCon200EsRespuestaInvalida() throws Exception {
+        expectation.andRespond(withSuccess("<html>Unexpected page</html>", MediaType.TEXT_HTML));
+        comprobarRespuestaInvalida();
+    }
+
+    @Test
+    void timeoutDevuelve503() throws Exception {
+        expectation.andRespond(withException(new java.net.SocketTimeoutException("timeout")));
         mvc.perform(get("/api/v1/ml/salud")).andExpect(status().isServiceUnavailable());
         server.verify();
     }

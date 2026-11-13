@@ -30,7 +30,8 @@ public class MlController {
         try {
             return client.salud();
         } catch (RestClientResponseException error) {
-            if (error.getStatusCode().value() == 503 || error.getStatusCode().value() == 504)
+            int status = error.getStatusCode().value();
+            if (status == 502 || status == 503 || status == 504)
                 throw new ResourceAccessException("FitTrack ML todavía no responde.");
             throw error;
         }
