@@ -148,7 +148,7 @@ void main() {
           .map((text) => text.data)
           .join(' | '),
     );
-    for (final tab in [s.routines, s.workoutTab, s.progress]) {
+    for (final tab in [s.progress]) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
       expect(find.text(s.pending), findsOneWidget);

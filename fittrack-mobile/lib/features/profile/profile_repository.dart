@@ -124,13 +124,7 @@ class ProfileRepository {
       Profile.fromJson(await _request('perfil', body: input) as Json);
 
   Future<TrainingToday> today() async {
-    String? zone;
-    try {
-      zone = await const MethodChannel('fittrack/device')
-          .invokeMethod<String>('timeZone');
-    } on MissingPluginException {
-      // The backend supplies its standard zone outside Android.
-    }
+    final zone = await deviceTimeZone();
     return TrainingToday.fromJson(
       await _request(
         'entrenamiento-hoy',
@@ -145,5 +139,14 @@ class ProfileRepository {
       'EN_PROGRESO',
       'PENDIENTE_COMPLETAR',
     ].contains(data['estado']);
+  }
+}
+
+Future<String?> deviceTimeZone() async {
+  try {
+    return await const MethodChannel('fittrack/device')
+        .invokeMethod<String>('timeZone');
+  } on MissingPluginException {
+    return null;
   }
 }

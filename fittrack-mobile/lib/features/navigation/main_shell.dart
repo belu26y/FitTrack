@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../auth/session_view_model.dart';
 import '../home/home_screen.dart';
+import '../training/routines_screen.dart';
+import '../training/training_repository.dart';
+import '../training/workout_screen.dart';
 import '../profile/profile_repository.dart';
 import '../profile/profile_screen.dart';
 import '../profile/profile_view_model.dart';
@@ -25,6 +28,7 @@ class _MainShellState extends State<MainShell> {
   int selected = 0;
   int? shortcut;
 
+  late final training = TrainingRepository(widget.session);
   late final profile = ProfileViewModel(ProfileRepository(widget.session));
 
   void select(int index) => setState(() {
@@ -123,6 +127,14 @@ class _MainShellState extends State<MainShell> {
                     onProfile: () => select(4),
                     onPlan: () => select(1),
                     onTrain: () => select(2),
+                  )
+                else if (selected == 1 && shortcut == null)
+                  RoutinesScreen(training)
+                else if (selected == 2 && shortcut == null)
+                  WorkoutScreen(
+                    training,
+                    onPlan: () => select(1),
+                    onHome: () => select(0),
                   )
                 else if (selected == 4 && shortcut == null)
                   ProfileScreen(
