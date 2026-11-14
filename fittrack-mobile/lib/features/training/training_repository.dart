@@ -68,4 +68,24 @@ class TrainingRepository {
     method: 'POST',
     query: {'idioma': language, 'zona': ?await deviceTimeZone()},
   );
+
+  Future<Json> progress() async =>
+      object('progreso', query: {'zona': ?await deviceTimeZone()});
+  Future<Json> summary(int id) => object('sesiones/$id/resumen');
+  Future<Json> aiContext() => object('rutinas/contexto-ia');
+  Future<Json> aiHealth() => object('ml/salud');
+  Future<Json> generate(List<int> goals, List<int> groups, int minutes) =>
+      object(
+        'rutinas/propuestas-ia/jornada',
+        method: 'POST',
+        body: {'objetivos': goals, 'grupos': groups, 'minutos': minutes},
+      );
+  Future<Json> saveProposal(int id, Json routine) => object(
+    'rutinas/propuestas-ia/$id/guardar',
+    method: 'POST',
+    body: routine,
+  );
+  Future<void> discardProposal(int id) async {
+    await request('rutinas/propuestas-ia/$id/descartar', method: 'POST');
+  }
 }

@@ -1,0 +1,362 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/fittrack_theme.dart';
+import '../../l10n/generated/app_localizations.dart';
+import '../auth/auth_repository.dart';
+import '../profile/profile_repository.dart';
+import 'routines_screen.dart';
+import 'training_repository.dart';
+
+class AiRoutineScreen extends StatefulWidget {
+  const AiRoutineScreen(this.repository, {required this.onProfile, super.key});
+
+  final TrainingRepository repository;
+  final VoidCallback onProfile;
+
+  @override
+  State<AiRoutineScreen> createState() => _AiRoutineScreenState();
+}
+
+class _AiRoutineScreenState extends State<AiRoutineScreen> {
+  Json? profile, proposal;
+  List<Json> catalog = [], objectives = [];
+  final groups = <int>{}, goals = <int>{};
+  bool busy = false, ready = false, loading = true, blocked = false;
+  bool generationError = false;
+  int? error;
+  int minutes = 45;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = null;
+      blocked = false;
+      ready = false;
+    });
+    try {
+      final (context, metadata, activeGoals) = await (
+        widget.repository.aiContext(),
+        widget.repository.object('ejercicios/metadata'),
+        ProfileRepository(widget.repository.session).goals(),
+      ).wait;
+      if (!mounted) return;
+      profile = context;
+      catalog = (metadata['grupos'] as List).cast<Json>();
+      objectives = [
+        for (final goal in activeGoals) {'id': goal.id, 'nombre': goal.name},
+      ];
+      final initial = (context['objetivos'] as List).cast<Json>();
+      goals.addAll(
+        initial
+            .map((g) => g['idObjetivo'] as int)
+            .where((id) => objectives.any((g) => g['id'] == id)),
+      );
+      blocked = context['experiencia'] == null || initial.isEmpty;
+      if (!blocked) {
+        final health = await widget.repository.aiHealth();
+        ready = health['estado'] == 'OK';
+      }
+    } on ParallelWaitError catch (failure) {
+      final errors = failure.errors as (AsyncError?, AsyncError?, AsyncError?);
+      final cause = errors.$1?.error ?? errors.$2?.error ?? errors.$3?.error;
+      blocked = cause is ApiFailure && cause.status == 409;
+      error = blocked ? null : 0;
+    } catch (_) {
+      error = 0;
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> perform(
+    Future<void> Function() action, {
+    bool generating = false,
+  }) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+      generationError = generating;
+    });
+    try {
+      await action();
+    } on ApiFailure catch (failure) {
+      if (mounted) setState(() => error = failure.status);
+    } catch (_) {
+      if (mounted) setState(() => error = 0);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> edit(Json result, Json routine) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => RoutineEditor(
+          widget.repository,
+          null,
+          proposal: routine,
+          saveProposal: (body) =>
+              widget.repository.saveProposal(result['id'] as int, body),
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    final s = AppLocalizations.of(context)!;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(s.iaSaved)));
+    Navigator.pop(context, true);
+  }
+
+  String goalName(AppLocalizations s, Object? value) => switch (value) {
+    'GANAR_MASA_MUSCULAR' => s.profilegoals_GANAR_MASA_MUSCULAR,
+    'AUMENTAR_FUERZA' => s.profilegoals_AUMENTAR_FUERZA,
+    'PERDER_PESO' => s.profilegoals_PERDER_PESO,
+    'MEJORAR_CONDICION' => s.profilegoals_MEJORAR_CONDICION,
+    'MANTENER_ACTIVIDAD' => s.profilegoals_MANTENER_ACTIVIDAD,
+    _ => value as String,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    final result = proposal;
+    final routine = result == null
+        ? null
+        : (result['dias'] as List).first as Json;
+    final level = switch (profile?['experiencia']) {
+      'PRINCIPIANTE' => s.profilelevels_PRINCIPIANTE,
+      'INTERMEDIO' => s.profilelevels_INTERMEDIO,
+      'AVANZADO' => s.profilelevels_AVANZADO,
+      _ => '',
+    };
+    return PopScope(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppBar(title: Text(s.iaTitle)),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(s.iaSubtitle),
+              const SizedBox(height: 16),
+              if (loading || busy) const LinearProgressIndicator(),
+              if (blocked)
+                FittrackPanel(
+                  child: Column(
+                    children: [
+                      Text(s.iaGoalsRequired),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          widget.onProfile();
+                        },
+                        child: Text(s.iaGoProfile),
+                      ),
+                    ],
+                  ),
+                )
+              else if (!loading && profile == null)
+                loadFailure(s)
+              else if (!loading && routine == null) ...[
+                FittrackPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.iaProfile,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text('${s.iaLevel}: $level'),
+                      if (profile?['disponibilidad'] case final int days)
+                        Text('${s.iaAvailability}: ${s.profileDays(days)}'),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FittrackPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        s.iaPreferences,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(s.iaGoal),
+                      chips(
+                        objectives,
+                        goals,
+                        10,
+                        (item) => goalName(s, item['nombre']),
+                      ),
+                      Text(s.iaGroups),
+                      chips(
+                        catalog,
+                        groups,
+                        15,
+                        (item) => item['nombre'] as String,
+                      ),
+                      DropdownButtonFormField<int>(
+                        initialValue: minutes,
+                        decoration: InputDecoration(labelText: s.iaDuration),
+                        items: [
+                          for (final option in [30, 45, 60, 75, 90, 120])
+                            DropdownMenuItem(
+                              value: option,
+                              child: Text('$option min'),
+                            ),
+                        ],
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() => minutes = value!),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed:
+                            busy || !ready || goals.isEmpty || groups.isEmpty
+                            ? null
+                            : () => perform(() async {
+                                final value = await widget.repository.generate(
+                                  goals.toList(),
+                                  groups.toList(),
+                                  minutes,
+                                );
+                                final days = value['dias'];
+                                if (days is! List ||
+                                    days.isEmpty ||
+                                    days.first is! Json) {
+                                  throw const ApiFailure(502);
+                                }
+                                if (mounted) proposal = value;
+                              }, generating: true),
+                        child: Text(busy ? s.iaGenerating : s.iaGenerate),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!ready) loadFailure(s),
+              ] else if (routine != null && result != null)
+                FittrackPanel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        s.iaResult,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(routine['nombre'] as String),
+                      Text(s.iaEstimated(result['minutosEstimados'], minutes)),
+                      Text(
+                        result['modeloAplicado'] == true
+                            ? s.iaModelDescription
+                            : s.iaDomainDescription,
+                      ),
+                      if ((result['cantidadGenerada'] as int) <
+                          (result['cantidadSolicitada'] as int))
+                        Text(
+                          s.iaPartialDescription(
+                            result['cantidadGenerada'],
+                            result['cantidadSolicitada'],
+                          ),
+                        ),
+                      if (result['gruposSinCobertura'] case final List missing
+                          when missing.isNotEmpty)
+                        Text(s.iaMissingGroups(missing.join(', '))),
+                      const SizedBox(height: 8),
+                      for (final exercise
+                          in (routine['ejercicios'] as List).cast<Json>())
+                        ListTile(
+                          title: Text(exercise['nombre'] as String),
+                          subtitle: Text(
+                            '${exercise['series']} × ${exercise['repsMin']}–${exercise['repsMax']} · ${exercise['descanso']} s',
+                          ),
+                        ),
+                      Text(s.iaGuidance),
+                      FilledButton(
+                        onPressed: busy ? null : () => edit(result, routine),
+                        child: Text(s.trainround_editSet),
+                      ),
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                if (!await confirm(context, s.iaDiscard) ||
+                                    !mounted) {
+                                  return;
+                                }
+                                await perform(() async {
+                                  await widget.repository.discardProposal(
+                                    result['id'] as int,
+                                  );
+                                  if (mounted) proposal = null;
+                                });
+                              },
+                        child: Text(s.iaDiscard),
+                      ),
+                    ],
+                  ),
+                ),
+              if (error != null && ready)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    generationError
+                        ? switch (error) {
+                            503 || 504 => s.iaUnavailable,
+                            502 => s.iaInvalid,
+                            422 => s.iaNoProposal,
+                            _ => s.iaActionError,
+                          }
+                        : s.iaActionError,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget loadFailure(AppLocalizations s) => Column(
+    children: [
+      Text(s.iaPrepareError),
+      TextButton(onPressed: load, child: Text(s.profileRetry)),
+    ],
+  );
+
+  Widget chips(
+    List<Json> items,
+    Set<int> selection,
+    int limit,
+    String Function(Json) label,
+  ) => Wrap(
+    spacing: 8,
+    children: [
+      for (final item in items)
+        FilterChip(
+          label: Text(label(item)),
+          selected: selection.contains(item['id']),
+          onSelected:
+              busy ||
+                  (!selection.contains(item['id']) && selection.length >= limit)
+              ? null
+              : (selected) => setState(() {
+                  final id = item['id'] as int;
+                  if (selected) {
+                    selection.add(id);
+                  } else {
+                    selection.remove(id);
+                  }
+                }),
+        ),
+    ],
+  );
+}

@@ -1,0 +1,190 @@
+import 'dart:convert';
+
+import 'package:fittrack_mobile/features/auth/auth_repository.dart';
+import 'package:fittrack_mobile/features/auth/session_view_model.dart';
+import 'package:fittrack_mobile/features/training/progress_screen.dart';
+import 'package:fittrack_mobile/features/training/training_repository.dart';
+import 'package:fittrack_mobile/l10n/generated/app_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+const user = {
+  'idUsuario': 7,
+  'correo': 'fake@example.invalid',
+  'rol': 'USUARIO',
+};
+const session = {
+  'accessToken': 'test-access',
+  'refreshToken': 'test-refresh',
+  'tipoToken': 'Bearer',
+};
+http.Response reply(Object body, [int status = 200]) =>
+    http.Response(jsonEncode(body), status);
+
+Future<TrainingRepository> repository(http.Client client) async {
+  FlutterSecureStorage.setMockInitialValues({});
+  final model = SessionViewModel(
+    AuthRepository(FittrackApi(client, 'https://fittrack.example.invalid')),
+    const FlutterSecureStorage(),
+  );
+  addTearDown(model.dispose);
+  await model.restore();
+  await model.login('fake@example.invalid', 'fake');
+  return TrainingRepository(model);
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Progreso: error de carga, historial y detalle con series', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('fittrack/device'),
+          (_) async => 'America/La_Paz',
+        );
+    var attempts = 0;
+    final repo = await repository(
+      MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/usuarios/login':
+            return reply(session);
+          case '/api/v1/usuarios/me':
+            return reply(user);
+          case '/api/v1/progreso':
+            if (++attempts == 1) return reply({}, 503);
+            return reply({
+              'completados': 1,
+              'semana': 1,
+              'mes': 1,
+              'segundos': 600,
+              'volumen': 40,
+              'historial': [
+                {
+                  'id': 5,
+                  'fecha': '2026-01-02',
+                  'nombre': 'Rutina A',
+                  'estado': 'COMPLETADO',
+                  'duracion': 600,
+                  'volumen': 40,
+                  'ejercicios': 1,
+                },
+              ],
+            });
+          case '/api/v1/sesiones/5/resumen':
+            return reply({
+              'fecha': '2026-01-02',
+              'nombre': 'Rutina A',
+              'estado': 'COMPLETADO',
+              'duracion': 600,
+              'resumen': {
+                'series': 1,
+                'seriesObjetivo': 2,
+                'ejercicios': 1,
+                'volumen': 40,
+              },
+              'ejercicios': [
+                {
+                  'nombre': 'Sentadilla',
+                  'registros': [
+                    {
+                      'numero': 1,
+                      'carga': 10,
+                      'unidad': 'KG',
+                      'repeticiones': 4,
+                    },
+                  ],
+                },
+              ],
+            });
+          default:
+            throw StateError(request.url.path);
+        }
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: [
+          ...GlobalMaterialLocalizations.delegates,
+          ...AppLocalizations.localizationsDelegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(child: ProgressScreen(repo)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final s = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
+    expect(find.text(s.trainflow_loadError), findsOneWidget);
+    await tester.tap(find.text(s.profileRetry));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-01-02'), findsOneWidget);
+    await tester.tap(find.text('Rutina A'));
+    await tester.pumpAndSettle();
+    expect(find.text(s.trainfinal_summaryTitle), findsOneWidget);
+    expect(find.text('Sentadilla'), findsOneWidget);
+    expect(find.textContaining('10 KG'), findsOneWidget);
+  });
+
+  test(
+    'IA autenticada: estado de servicio, solicitud, rechazo y guardado editado',
+    () async {
+      var generation = 0;
+      final repo = await repository(
+        MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/login')) return reply(session);
+          if (path.endsWith('/me')) return reply(user);
+          expect(request.headers['authorization'], 'Bearer test-access');
+          if (path.endsWith('/salud')) return reply({'estado': 'OK'});
+          if (path.endsWith('/contexto-ia')) {
+            return reply({'experiencia': 'PRINCIPIANTE'});
+          }
+          if (path.endsWith('/jornada')) {
+            expect(jsonDecode(request.body), {
+              'objetivos': [1],
+              'grupos': [2],
+              'minutos': 45,
+            });
+            if (++generation == 1) return reply({}, 503);
+            return reply({
+              'id': 3,
+              'dias': [
+                {'nombre': 'Propuesta'},
+              ],
+              'modeloAplicado': true,
+            });
+          }
+          if (path.endsWith('/3/guardar')) {
+            expect(jsonDecode(request.body), {'nombre': 'Revisada'});
+            return reply({'id': 11, 'nombre': 'Revisada'});
+          }
+          expect(path, '/api/v1/rutinas/propuestas-ia/4/descartar');
+          return http.Response('', 204);
+        }),
+      );
+      expect((await repo.aiContext())['experiencia'], 'PRINCIPIANTE');
+      expect((await repo.aiHealth())['estado'], 'OK');
+      await expectLater(
+        repo.generate([1], [2], 45),
+        throwsA(isA<ApiFailure>().having((e) => e.status, 'status', 503)),
+      );
+      final proposal = await repo.generate([1], [2], 45);
+      expect(proposal['modeloAplicado'], true);
+      expect(
+        (await repo.saveProposal(proposal['id'] as int, {
+          'nombre': 'Revisada',
+        }))['id'],
+        11,
+      );
+      await repo.discardProposal(4);
+    },
+  );
+}

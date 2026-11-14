@@ -7,7 +7,8 @@ import '../profile/profile_repository.dart';
 import 'training_repository.dart';
 
 class RoutinesScreen extends StatefulWidget {
-  const RoutinesScreen(this.repository, {super.key});
+  const RoutinesScreen(this.repository, {required this.onAi, super.key});
+  final Future<bool?> Function(BuildContext) onAi;
   final TrainingRepository repository;
 
   @override
@@ -102,6 +103,16 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
           FilledButton(
             onPressed: busy ? null : () => edit(null),
             child: Text(s.trainflow_newRoutine),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    final changed = await widget.onAi(context);
+                    if (mounted && changed == true) await load();
+                  },
+            child: Text(s.iaTitle),
           ),
           const SizedBox(height: 12),
           FittrackPanel(
@@ -354,7 +365,15 @@ class _CatalogState extends State<_Catalog> {
 }
 
 class RoutineEditor extends StatefulWidget {
-  const RoutineEditor(this.repository, this.id, {super.key});
+  const RoutineEditor(
+    this.repository,
+    this.id, {
+    this.proposal,
+    this.saveProposal,
+    super.key,
+  });
+  final Json? proposal;
+  final Future<Json> Function(Json)? saveProposal;
   final TrainingRepository repository;
   final int? id;
   @override
@@ -390,7 +409,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
       final (catalog, routine) = await (
         widget.repository.object('ejercicios/metadata'),
         id == null
-            ? Future.value(<String, dynamic>{})
+            ? Future.value(widget.proposal ?? <String, dynamic>{})
             : widget.repository.object('rutinas/$id'),
       ).wait;
       if (!mounted) return;
@@ -427,7 +446,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
       failed = false;
     });
     try {
-      await widget.repository.saveRoutine(widget.id, {
+      final body = <String, dynamic>{
         'nombre': name.text.trim(),
         'descripcion': description.text.trim(),
         'grupos': groups.toList(),
@@ -446,7 +465,13 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 key: exercise[key],
             },
         ],
-      });
+      };
+      final save = widget.saveProposal;
+      if (save == null) {
+        await widget.repository.saveRoutine(widget.id, body);
+      } else {
+        await save(body);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
       if (mounted) {

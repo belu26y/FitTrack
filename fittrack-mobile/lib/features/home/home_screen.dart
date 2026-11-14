@@ -177,9 +177,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       Align(
                         alignment: Alignment.centerLeft,
                         child: TextButton(
-                          onPressed: () => setState(
-                            () => today = widget.profile.repository.today(),
-                          ),
+                          onPressed: () => setState(() {
+                            today = widget.profile.repository.today();
+                          }),
                           child: Text(s.profileRetry),
                         ),
                       ),

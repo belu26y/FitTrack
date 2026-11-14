@@ -100,6 +100,16 @@ void main() {
         return jsonResponse({'estado': 'SIN_PLAN'});
       }
       if (path == '/api/v1/sesiones/actual') return jsonResponse({});
+      if (path == '/api/v1/progreso') {
+        return jsonResponse({
+          'completados': 0,
+          'semana': 0,
+          'mes': 0,
+          'segundos': 0,
+          'volumen': 0,
+          'historial': [],
+        });
+      }
       expect(path, '/api/v1/usuarios/logout');
       expect(jsonDecode(request.body), {'refreshToken': 'refresh'});
       return http.Response('', 204);
@@ -148,11 +158,9 @@ void main() {
           .map((text) => text.data)
           .join(' | '),
     );
-    for (final tab in [s.progress]) {
-      await tester.tap(find.text(tab).last);
-      await tester.pumpAndSettle();
-      expect(find.text(s.pending), findsOneWidget);
-    }
+    await tester.tap(find.text(s.progress).last);
+    await tester.pumpAndSettle();
+    expect(find.text(s.historyEmpty), findsOneWidget);
     await tester.tap(find.text(s.logout));
     await tester.pumpAndSettle();
     expect(find.text(s.welcome), findsOneWidget);

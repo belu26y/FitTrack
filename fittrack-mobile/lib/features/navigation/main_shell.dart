@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../auth/session_view_model.dart';
 import '../home/home_screen.dart';
 import '../training/routines_screen.dart';
+import '../training/progress_screen.dart';
+import '../training/ai_routine_screen.dart';
 import '../training/training_repository.dart';
 import '../training/workout_screen.dart';
 import '../profile/profile_repository.dart';
@@ -129,13 +131,25 @@ class _MainShellState extends State<MainShell> {
                     onTrain: () => select(2),
                   )
                 else if (selected == 1 && shortcut == null)
-                  RoutinesScreen(training)
+                  RoutinesScreen(
+                    training,
+                    onAi: (context) => Navigator.of(context).push<bool>(
+                      MaterialPageRoute(
+                        builder: (_) => AiRoutineScreen(
+                          training,
+                          onProfile: () => select(4),
+                        ),
+                      ),
+                    ),
+                  )
                 else if (selected == 2 && shortcut == null)
                   WorkoutScreen(
                     training,
                     onPlan: () => select(1),
                     onHome: () => select(0),
                   )
+                else if (selected == 3 && shortcut == null)
+                  ProgressScreen(training)
                 else if (selected == 4 && shortcut == null)
                   ProfileScreen(
                     profile,
