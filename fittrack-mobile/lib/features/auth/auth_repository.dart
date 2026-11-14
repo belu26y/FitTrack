@@ -52,6 +52,7 @@ class FittrackApi {
     Map<String, Object?>? body,
     String? accessToken,
     String? method,
+    int? expectedStatus,
     Map<String, String>? query,
   }) async {
     final base = _base;
@@ -86,6 +87,9 @@ class FittrackApi {
         }
       }
       throw ApiFailure(response.statusCode, unverified: unverified);
+    }
+    if (expectedStatus != null && response.statusCode != expectedStatus) {
+      throw const FormatException('Unexpected successful HTTP status');
     }
     if (response.statusCode == 204 || response.bodyBytes.isEmpty) return {};
     return jsonDecode(utf8.decode(response.bodyBytes));

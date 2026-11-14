@@ -271,5 +271,10 @@
   "notice_SISTEMA": "Sistema",
   "catalogOfficial": "Catálogo oficial",
   "catalogCustom": "Personalizados",
-  "catalogSecondary": "Músculos secundarios"
+  "catalogSecondary": "Músculos secundarios",
+  "catalogClear": "Limpiar filtros",
+  "catalogSaved": "Ejercicio guardado",
+  "catalogForbidden": "Tu cuenta no tiene permiso para guardar este ejercicio.",
+  "catalogDuplicate": "Ya existe un ejercicio con ese nombre en tu catálogo.",
+  "catalogUnconfirmed": "No se pudo confirmar el guardado. Vuelve al catálogo y busca el nombre antes de volver a crear el ejercicio."
 }

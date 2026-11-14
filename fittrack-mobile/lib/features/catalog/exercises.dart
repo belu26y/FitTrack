@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
+import '../auth/auth_repository.dart';
 import '../training/training_repository.dart';
 
 Future<Json?> pickExercise(
@@ -46,6 +47,26 @@ class _ExercisesState extends State<Exercises> {
   final filters = <String, String>{};
   String? language;
   int page = 0;
+  final search = TextEditingController();
+  int filterVersion = 0;
+  Json? saved;
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  void clearFilters() {
+    search.clear();
+    setState(() {
+      filters.clear();
+      filterVersion++;
+      page = 0;
+      saved = null;
+      pending = query();
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -68,15 +89,17 @@ class _ExercisesState extends State<Exercises> {
       filters[key] = value.trim();
     }
     page = 0;
+    saved = null;
     pending = query();
   });
 
   Future<void> open(int? id) async {
-    final changed = await Navigator.of(context).push<bool>(
+    final changed = await Navigator.of(context).push<Object>(
       MaterialPageRoute(builder: (_) => ExerciseDetails(widget.repository, id)),
     );
-    if (mounted && changed == true) {
+    if (mounted && changed != null) {
       setState(() {
+        saved = changed is Json ? changed : null;
         page = 0;
         pending = query();
       });
@@ -97,13 +120,31 @@ class _ExercisesState extends State<Exercises> {
           ),
         ],
         TextField(
+          controller: search,
+          maxLength: 150,
           decoration: InputDecoration(
             labelText: s.catalogex_search,
-            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(
+              tooltip: s.catalogex_search,
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                FocusScope.of(context).unfocus();
+                filter('texto', search.text);
+              },
+            ),
           ),
           textInputAction: TextInputAction.search,
           onSubmitted: (text) => filter('texto', text),
         ),
+        TextButton(onPressed: clearFilters, child: Text(s.catalogClear)),
+        if (saved case final item?)
+          Card(
+            child: ListTile(
+              title: Text(s.catalogSaved),
+              subtitle: Text(item['nombre'] as String),
+              onTap: () => open(item['id'] as int),
+            ),
+          ),
         FutureBuilder(
           future: metadata,
           builder: (context, snapshot) {
@@ -223,6 +264,7 @@ class _ExercisesState extends State<Exercises> {
   ) => Padding(
     padding: const EdgeInsets.only(top: 8),
     child: DropdownButtonFormField<String>(
+      key: ValueKey((key, filterVersion)),
       initialValue: filters[key] ?? '',
       isExpanded: true,
       decoration: InputDecoration(labelText: label),
@@ -449,10 +491,12 @@ class _ExerciseFormState extends State<ExerciseForm> {
     ],
     'icono': widget.item['iconoElegido'],
   };
-  bool busy = false, invalid = false, failed = false;
+  bool busy = false, invalid = false;
+  int? status;
+  bool unconfirmedCreation = false;
 
   Future<void> save() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy || unconfirmedCreation || !form.currentState!.validate()) return;
     final primary = body['principales'] as Set<int>;
     final secondary = body['secundarios'] as Set<int>;
     final equipment = body['equipamientos'] as Set<int>;
@@ -469,25 +513,46 @@ class _ExerciseFormState extends State<ExerciseForm> {
     if (invalid) return;
     setState(() {
       busy = true;
-      failed = false;
+      status = null;
     });
     try {
-      await widget.repository.object(
-        widget.id == null ? 'ejercicios' : 'ejercicios/${widget.id}',
-        method: widget.id == null ? 'POST' : 'PUT',
-        body: {
-          for (final entry in body.entries)
-            entry.key: entry.value is Set
-                ? (entry.value as Set).toList()
-                : entry.value,
-        },
+      final result = await widget.repository.session.authorized(
+        (token) => widget.repository.session.repository.api.requestJson(
+          widget.id == null ? 'ejercicios' : 'ejercicios/${widget.id}',
+          method: widget.id == null ? 'POST' : 'PUT',
+          expectedStatus: widget.id == null ? 201 : 200,
+          accessToken: token,
+          body: {
+            for (final entry in body.entries)
+              entry.key: entry.value is Set
+                  ? (entry.value as Set).toList()
+                  : entry.value,
+          },
+        ),
       );
-      if (mounted) Navigator.pop(context, true);
+      if (result is! Json ||
+          result['id'] is! int ||
+          (result['id'] as int) <= 0 ||
+          result['nombre'] is! String ||
+          (result['nombre'] as String).trim().isEmpty ||
+          (widget.id != null && result['id'] != widget.id)) {
+        throw const FormatException('Invalid saved exercise');
+      }
+      if (mounted) Navigator.pop(context, result);
+    } on ApiFailure catch (error) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          status = error.status;
+          unconfirmedCreation = widget.id == null && error.status >= 500;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
           busy = false;
-          failed = true;
+          status = 0;
+          unconfirmedCreation = widget.id == null;
         });
       }
     }
@@ -574,10 +639,24 @@ class _ExerciseFormState extends State<ExerciseForm> {
                 ),
               ],
               if (invalid) Text(s.profileInvalid),
-              if (failed) Text(s.trainflow_saveError),
+              if (status != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    unconfirmedCreation
+                        ? s.catalogUnconfirmed
+                        : switch (status) {
+                            400 => s.profileInvalid,
+                            401 => s.sessionExpired,
+                            403 => s.catalogForbidden,
+                            409 => s.catalogDuplicate,
+                            _ => s.trainflow_saveError,
+                          },
+                  ),
+                ),
               if (busy) const LinearProgressIndicator(),
               FilledButton(
-                onPressed: busy ? null : save,
+                onPressed: busy || unconfirmedCreation ? null : save,
                 child: Text(s.trainround_saveChanges),
               ),
             ],

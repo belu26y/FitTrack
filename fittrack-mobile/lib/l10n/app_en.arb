@@ -271,5 +271,10 @@
   "notice_SISTEMA": "System",
   "catalogOfficial": "Official catalog",
   "catalogCustom": "Custom",
-  "catalogSecondary": "Secondary muscles"
+  "catalogSecondary": "Secondary muscles",
+  "catalogClear": "Clear filters",
+  "catalogSaved": "Exercise saved",
+  "catalogForbidden": "Your account cannot save this exercise.",
+  "catalogDuplicate": "An exercise with that name already exists in your catalog.",
+  "catalogUnconfirmed": "Saving could not be confirmed. Return to the catalog and search for the name before creating the exercise again."
 }
