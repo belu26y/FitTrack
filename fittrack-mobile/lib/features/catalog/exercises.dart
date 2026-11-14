@@ -79,7 +79,12 @@ class _ExercisesState extends State<Exercises> {
 
   Future<Json> query() => widget.repository.object(
     'ejercicios',
-    query: {...filters, 'pagina': '$page', 'tamano': '12', 'idioma': language!},
+    query: {
+      if (widget.selecting) ...filters else 'texto': ?filters['texto'],
+      'pagina': '$page',
+      'tamano': '12',
+      'idioma': language!,
+    },
   );
 
   void filter(String key, String value) => setState(() {
@@ -136,7 +141,8 @@ class _ExercisesState extends State<Exercises> {
           textInputAction: TextInputAction.search,
           onSubmitted: (text) => filter('texto', text),
         ),
-        TextButton(onPressed: clearFilters, child: Text(s.catalogClear)),
+        if (widget.selecting)
+          TextButton(onPressed: clearFilters, child: Text(s.catalogClear)),
         if (saved case final item?)
           Card(
             child: ListTile(
@@ -145,44 +151,45 @@ class _ExercisesState extends State<Exercises> {
               onTap: () => open(item['id'] as int),
             ),
           ),
-        FutureBuilder(
-          future: metadata,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return TextButton(
-                onPressed: () => setState(() {
-                  metadata = widget.repository.object('ejercicios/metadata');
-                }),
-                child: Text(s.profileRetry),
+        if (widget.selecting)
+          FutureBuilder(
+            future: metadata,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return TextButton(
+                  onPressed: () => setState(() {
+                    metadata = widget.repository.object('ejercicios/metadata');
+                  }),
+                  child: Text(s.profileRetry),
+                );
+              }
+              final data = snapshot.data;
+              if (data == null) return const LinearProgressIndicator();
+              return Column(
+                children: [
+                  dropdown(
+                    s.catalogex_group,
+                    'grupo',
+                    optionLabels(data['grupos']),
+                    s,
+                  ),
+                  dropdown(
+                    s.catalogex_equipamientos,
+                    'equipamiento',
+                    optionLabels(data['equipamientos']),
+                    s,
+                  ),
+                  dropdown(s.catalogex_difficulty, 'dificultad', {
+                    for (final level in levels) level: levelLabel(s, level),
+                  }, s),
+                  dropdown(s.catalogex_origin, 'origen', {
+                    'SISTEMA': s.catalogOfficial,
+                    'PERSONALIZADO': s.catalogCustom,
+                  }, s),
+                ],
               );
-            }
-            final data = snapshot.data;
-            if (data == null) return const LinearProgressIndicator();
-            return Column(
-              children: [
-                dropdown(
-                  s.catalogex_group,
-                  'grupo',
-                  optionLabels(data['grupos']),
-                  s,
-                ),
-                dropdown(
-                  s.catalogex_equipamientos,
-                  'equipamiento',
-                  optionLabels(data['equipamientos']),
-                  s,
-                ),
-                dropdown(s.catalogex_difficulty, 'dificultad', {
-                  for (final level in levels) level: levelLabel(s, level),
-                }, s),
-                dropdown(s.catalogex_origin, 'origen', {
-                  'SISTEMA': s.catalogOfficial,
-                  'PERSONALIZADO': s.catalogCustom,
-                }, s),
-              ],
-            );
-          },
-        ),
+            },
+          ),
         FutureBuilder(
           future: pending,
           builder: (context, snapshot) {

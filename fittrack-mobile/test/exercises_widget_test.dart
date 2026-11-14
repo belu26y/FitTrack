@@ -103,14 +103,21 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap(find.byType(DropdownButtonFormField<String>).first);
-      await tap(find.text('Espalda').last);
+      expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+      expect(
+        queries.last.keys,
+        unorderedEquals(['pagina', 'tamano', 'idioma']),
+      );
       await tester.enterText(find.byType(TextField).first, 'sin coincidencias');
       await tap(find.byTooltip(s.catalogex_search));
       expect(queries.last, containsPair('texto', 'sin coincidencias'));
-      expect(queries.last, containsPair('grupo', '2'));
+      expect(
+        queries.last.keys,
+        unorderedEquals(['texto', 'pagina', 'tamano', 'idioma']),
+      );
       expect(find.text(s.catalogex_empty), findsOneWidget);
-      await tap(find.text(s.catalogClear));
+      await tester.enterText(find.byType(TextField).first, '');
+      await tap(find.byTooltip(s.catalogex_search));
       expect(
         queries.last.keys,
         unorderedEquals(['pagina', 'tamano', 'idioma']),
