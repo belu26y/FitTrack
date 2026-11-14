@@ -33,7 +33,7 @@ expone endpoints para iniciar sesión y vincular una cuenta con Google.
 
 ## Google Sign-In Android
 
-El paquete actual es `com.example.fittrack_mobile`. En Google Cloud, abre el
+El paquete actual es `com.yara.fittrack`. En Google Cloud, abre el
 proyecto OAuth de FITTRACK y crea un cliente de tipo **Android** en Google Auth
 Platform → Clients. Introduce el paquete y el SHA-1 del certificado que firma
 el APK que se instalará. Obtén las huellas con:

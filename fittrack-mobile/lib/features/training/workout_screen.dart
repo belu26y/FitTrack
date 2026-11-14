@@ -6,6 +6,7 @@ import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
 import 'routines_screen.dart';
+import '../catalog/exercises.dart';
 import 'training_repository.dart';
 
 class WorkoutScreen extends StatefulWidget {

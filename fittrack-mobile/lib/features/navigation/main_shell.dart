@@ -1,3 +1,6 @@
+import '../catalog/exercises.dart';
+import '../catalog/inbox.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/session_view_model.dart';
@@ -11,7 +14,6 @@ import '../profile/profile_repository.dart';
 import '../profile/profile_screen.dart';
 import '../profile/profile_view_model.dart';
 
-import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_view_model.dart';
@@ -32,6 +34,23 @@ class _MainShellState extends State<MainShell> {
 
   late final training = TrainingRepository(widget.session);
   late final profile = ProfileViewModel(ProfileRepository(widget.session));
+
+  int unread = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    refreshUnread();
+  }
+
+  Future<void> refreshUnread() async {
+    try {
+      final value = await training.object('notificaciones/no-leidas');
+      if (mounted) setState(() => unread = value['noLeidas'] as int);
+    } catch (_) {
+      // The inbox remains available after a badge request fails.
+    }
+  }
 
   void select(int index) => setState(() {
     selected = index;
@@ -56,11 +75,6 @@ class _MainShellState extends State<MainShell> {
       strings.progress,
       strings.profile,
     ];
-    final title = switch (shortcut) {
-      0 => strings.exercises,
-      1 => strings.notifications,
-      _ => destinations[selected],
-    };
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -111,8 +125,15 @@ class _MainShellState extends State<MainShell> {
                       child: Text(strings.exercises),
                     ),
                     TextButton(
-                      onPressed: () => setState(() => shortcut = 1),
-                      child: Text(strings.notifications),
+                      onPressed: () {
+                        setState(() => shortcut = 1);
+                        refreshUnread();
+                      },
+                      child: Text(
+                        unread == 0
+                            ? strings.notifications
+                            : "${strings.notifications} ($unread)",
+                      ),
                     ),
                     PreferencesButton(widget.settings),
                     OutlinedButton(
@@ -171,19 +192,14 @@ class _MainShellState extends State<MainShell> {
                       );
                     },
                   )
-                else ...[
-                  Semantics(
-                    header: true,
-                    child: Text(title, style: theme.textTheme.headlineMedium),
+                else if (shortcut == 0)
+                  Exercises(training)
+                else if (shortcut == 1)
+                  Inbox(
+                    training,
+                    onProgress: () => select(3),
+                    onChanged: refreshUnread,
                   ),
-                  const SizedBox(height: 20),
-                  FittrackPanel(
-                    child: Text(
-                      strings.pending,
-                      style: theme.textTheme.titleLarge,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),

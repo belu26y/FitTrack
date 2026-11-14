@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
+import '../catalog/exercises.dart';
 import 'training_repository.dart';
 
 class RoutinesScreen extends StatefulWidget {
@@ -238,130 +239,6 @@ Future<bool> confirm(BuildContext context, String message) async {
         ),
       ) ??
       false;
-}
-
-Future<Json?> pickExercise(
-  BuildContext context,
-  TrainingRepository repository,
-) {
-  final s = AppLocalizations.of(context)!;
-  return showDialog<Json>(
-    context: context,
-    builder: (_) => _Catalog(repository, s.localeName),
-  );
-}
-
-class _Catalog extends StatefulWidget {
-  const _Catalog(this.repository, this.language);
-  final TrainingRepository repository;
-  final String language;
-  @override
-  State<_Catalog> createState() => _CatalogState();
-}
-
-class _CatalogState extends State<_Catalog> {
-  late Future<Json> page;
-  int index = 0;
-  String filter = '';
-
-  @override
-  void initState() {
-    super.initState();
-    page = load();
-  }
-
-  Future<Json> load() => widget.repository.object(
-    'ejercicios',
-    query: {
-      'idioma': widget.language,
-      'pagina': '$index',
-      'tamano': '8',
-      if (filter.isNotEmpty) 'texto': filter,
-    },
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
-    return AlertDialog(
-      title: Text(s.trainflow_chooseExercises),
-      content: SizedBox(
-        width: 420,
-        height: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              decoration: InputDecoration(
-                labelText: s.trainex_search,
-                prefixIcon: const Icon(Icons.search),
-              ),
-              onSubmitted: (value) => setState(() {
-                filter = value.trim();
-                index = 0;
-                page = load();
-              }),
-            ),
-            Flexible(
-              child: FutureBuilder<Json>(
-                future: page,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return TextButton(
-                      onPressed: () => setState(() => page = load()),
-                      child: Text(s.profileRetry),
-                    );
-                  }
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return Text(s.loadingToday);
-                  }
-                  final result = snapshot.data!;
-                  final items = (result['contenido'] as List).cast<Json>();
-                  return ListView(
-                    shrinkWrap: true,
-                    children: [
-                      if (items.isEmpty) Text(s.trainex_empty),
-                      for (final item in items)
-                        ListTile(
-                          title: Text(item['nombre'] as String),
-                          onTap: () => Navigator.pop(context, item),
-                        ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            tooltip: s.trainex_previous,
-                            onPressed: index == 0
-                                ? null
-                                : () => setState(() {
-                                    index--;
-                                    page = load();
-                                  }),
-                            icon: const Icon(Icons.chevron_left),
-                          ),
-                          IconButton(
-                            tooltip: s.trainex_next,
-                            onPressed:
-                                (index + 1) * 8 >= (result['total'] as int)
-                                ? null
-                                : () => setState(() {
-                                    index++;
-                                    page = load();
-                                  }),
-                            icon: const Icon(Icons.chevron_right),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class RoutineEditor extends StatefulWidget {
