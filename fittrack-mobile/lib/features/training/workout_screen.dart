@@ -21,24 +21,38 @@ class WorkoutScreen extends StatefulWidget {
   State<WorkoutScreen> createState() => _WorkoutScreenState();
 }
 
-class _WorkoutScreenState extends State<WorkoutScreen> {
+class _WorkoutScreenState extends State<WorkoutScreen>
+    with WidgetsBindingObserver {
   Json? session;
   TrainingToday? today;
   bool busy = false, failed = false;
   int exerciseIndex = 0;
   DateTime? restUntil;
   Timer? timer;
+  bool reloadOnResume = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     load();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (busy) {
+      reloadOnResume = true;
+    } else {
+      load();
+    }
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -52,21 +66,36 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     } catch (_) {
       if (mounted) setState(() => failed = true);
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() => busy = false);
+        if (reloadOnResume) {
+          reloadOnResume = false;
+          load();
+        }
+      }
     }
   }
 
   Future<void> load() => run(() async {
-    final current = await widget.repository.object('sesiones/actual');
+    final previousId = session?['id'];
+    var current = await widget.repository.object('sesiones/actual');
     if (!mounted) return;
+    if (current.isEmpty && previousId != null) {
+      current = await widget.repository.summary(previousId as int);
+      if (!mounted) return;
+    }
     if (current.isNotEmpty) {
+      if (current['id'] != previousId) {
+        exerciseIndex = 0;
+        timer?.cancel();
+        restUntil = null;
+      }
       session = current;
     } else {
       final daily = await ProfileRepository(widget.repository.session).today();
       if (mounted) today = daily;
     }
   });
-
   Future<void> close(String state) async {
     if (!await confirm(
           context,
@@ -130,11 +159,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                 ? s.trainflow_loadError
                 : s.trainflow_saveError,
           ),
-          if (current == null && daily == null)
-            TextButton(
-              onPressed: busy ? null : load,
-              child: Text(s.profileRetry),
-            ),
+
+          TextButton(
+            onPressed: busy ? null : load,
+            child: Text(s.profileRetry),
+          ),
         ],
         if (current == null && daily != null)
           FittrackPanel(

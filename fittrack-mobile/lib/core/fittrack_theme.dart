@@ -54,14 +54,14 @@ class FittrackPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.outline),
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: colors.outline),
         borderRadius: BorderRadius.circular(18),
       ),
-      child: child,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: const EdgeInsets.all(20), child: child),
     );
   }
 }

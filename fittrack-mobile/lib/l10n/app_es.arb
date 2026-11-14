@@ -230,5 +230,8 @@
   "iaGoalsRequired": "Completa tus objetivos en tu perfil para generar una rutina asistida por IA.",
   "iaGoProfile": "Ir a mi perfil",
   "iaAvailability": "Días disponibles por semana",
-  "iaGoal": "Objetivo"
+  "iaGoal": "Objetivo",
+  "googleButton": "Continuar con Google",
+  "googleError": "No se pudo acceder con Google. Revisa la conexión o la configuración de Android.",
+  "googleLinkRequired": "Accede con tu contraseña y vincula Google desde FITTRACK Web."
 }

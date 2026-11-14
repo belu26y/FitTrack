@@ -30,3 +30,52 @@ Google Android se activará después de confirmar el identificador definitivo y 
 huellas de firma aplicables. Se deberá verificar que la audiencia del ID token
 sea aceptada por Spring Boot y conservar el cliente web existente. El backend ya
 expone endpoints para iniciar sesión y vincular una cuenta con Google.
+
+## Google Sign-In Android
+
+El paquete actual es `com.example.fittrack_mobile`. En Google Cloud, abre el
+proyecto OAuth de FITTRACK y crea un cliente de tipo **Android** en Google Auth
+Platform → Clients. Introduce el paquete y el SHA-1 del certificado que firma
+el APK que se instalará. Obtén las huellas con:
+
+```powershell
+Set-Location 'C:\src\FITTRACK\fittrack-mobile\android'
+.\gradlew.bat :app:signingReport
+```
+
+Para distribución, registra la huella de la firma de distribución. Si Google
+Play firma las instalaciones, usa la huella de **App signing** de Play Console.
+Registra cada combinación de paquete y certificado que vayas a usar.
+
+Usa un Client ID de tipo **Web application** como audiencia del ID token. La
+web obtiene el suyo de `VITE_GOOGLE_CLIENT_ID`. Confirma el valor autorizado del
+entorno de prueba y pásalo vía `--dart-define=FITTRACK_GOOGLE_SERVER_CLIENT_ID`.
+El cliente Android registra el paquete y la firma. Su ID no se pasa como
+`serverClientId`. Si el proyecto OAuth está en modo de prueba, agrega la cuenta
+de Google que usarás a sus usuarios de prueba.
+
+Para Spring Boot local, incluye ese Client ID web público en
+`FITTRACK_GOOGLE_CLIENT_IDS`. Si se usa el mismo Client ID web que el backend ya
+acepta, la audiencia no cambia. Si eliges un Client ID web separado, añade su
+audiencia al entorno autorizado conservando las existentes. No se necesita un
+Client Secret en Flutter. Para una cuenta existente que requiera vinculación,
+inicia sesión con contraseña y completa la vinculación en FITTRACK Web.
+
+```powershell
+Set-Location 'C:\src\FITTRACK\fittrack-mobile'
+$clientId = Read-Host 'Client ID OAuth de tipo Web autorizado para pruebas'
+& 'C:\src\flutter\bin\flutter.bat' run -d 13012704AF002597 `
+    --dart-define=FITTRACK_API_URL=http://127.0.0.1:8080 `
+    "--dart-define=FITTRACK_GOOGLE_SERVER_CLIENT_ID=$clientId"
+```
+
+## APK
+
+El APK de laboratorio se construye con
+`flutter build apk --debug --dart-define=FITTRACK_API_URL=http://127.0.0.1:8080`.
+Requiere Spring Boot local, ADB reverse y, para IA, FastAPI configurado en el
+backend. HTTP loopback solo se acepta en debug.
+
+Una compilación para distribución requiere la URL HTTPS verificada del backend
+publicado, la configuración OAuth correspondiente y una firma de publicación.
+La configuración Gradle actual firma release con la clave de depuración.

@@ -1,3 +1,4 @@
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,42 @@ class _AuthScreenState extends State<AuthScreen> {
   bool visible = false;
   bool invalid = false;
   bool working = false;
+  bool googleFailed = false;
+  static const googleClient = String.fromEnvironment(
+    'FITTRACK_GOOGLE_SERVER_CLIENT_ID',
+  );
+  static Future<void>? googleInitialization;
+
+  Future<void> signInWithGoogle() async {
+    if (working || widget.session.busy || googleClient.isEmpty) return;
+    setState(() {
+      working = true;
+      googleFailed = false;
+    });
+    try {
+      final google = GoogleSignIn.instance;
+      await (googleInitialization ??= google.initialize(
+        serverClientId: googleClient,
+      ));
+      final account = await google.authenticate();
+      final token = account.authentication.idToken;
+      if (!mounted) return;
+      if (token == null || token.isEmpty) {
+        setState(() => googleFailed = true);
+        return;
+      }
+      await widget.session.loginGoogle(token);
+    } on GoogleSignInException catch (error) {
+      if (mounted && error.code != GoogleSignInExceptionCode.canceled) {
+        setState(() => googleFailed = true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => googleFailed = true);
+    } finally {
+      if (mounted) setState(() => working = false);
+    }
+  }
+
   bool failed = false;
   bool done = false;
   String? unverifiedEmail;
@@ -152,6 +189,7 @@ class _AuthScreenState extends State<AuthScreen> {
       LoginIssue.connection => s.connection,
       LoginIssue.unverified => s.emailNotVerified,
       LoginIssue.expired => s.sessionExpired,
+      LoginIssue.googleLinkRequired => s.googleLinkRequired,
       null => null,
     };
     final error = !configured
@@ -365,9 +403,21 @@ class _AuthScreenState extends State<AuthScreen> {
                           if (page == null && !done) ...[
                             Center(child: Text(s.orLabel)),
                             OutlinedButton(
-                              onPressed: null,
-                              child: Text(s.googlePending),
+                              onPressed:
+                                  configured && !busy && googleClient.isNotEmpty
+                                  ? signInWithGoogle
+                                  : null,
+                              child: Text(
+                                googleClient.isEmpty
+                                    ? s.googlePending
+                                    : s.googleButton,
+                              ),
                             ),
+                            if (googleFailed)
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(s.googleError),
+                              ),
                             Wrap(
                               children: [
                                 TextButton(

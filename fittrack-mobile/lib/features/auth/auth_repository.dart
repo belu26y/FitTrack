@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:http/http.dart' as http;
 
 class ApiFailure implements Exception {
@@ -25,7 +27,8 @@ class FittrackApi {
       return null;
     }
     if (uri.scheme == 'https' ||
-        (uri.scheme == 'http' &&
+        (kDebugMode &&
+            uri.scheme == 'http' &&
             const ['localhost', '127.0.0.1', '10.0.2.2'].contains(uri.host))) {
       return uri;
     }
@@ -127,6 +130,14 @@ class AuthRepository {
             'contrasena': password,
             'dispositivo': 'FitTrack Android',
           },
+        ),
+      );
+
+  Future<SessionTokens> loginGoogle(String idToken) async =>
+      SessionTokens.fromJson(
+        await api.request(
+          'login/google',
+          body: {'idToken': idToken, 'dispositivo': 'FitTrack Android'},
         ),
       );
 

@@ -3,7 +3,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'auth_repository.dart';
 
-enum LoginIssue { credentials, connection, unverified, expired }
+enum LoginIssue {
+  credentials,
+  connection,
+  unverified,
+  expired,
+  googleLinkRequired,
+}
 
 class SessionViewModel extends ChangeNotifier {
   SessionViewModel(this.repository, this.storage);
@@ -48,17 +54,28 @@ class SessionViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String email, String password) =>
+      _login(() => repository.login(email, password));
+
+  Future<void> loginGoogle(String idToken) =>
+      _login(() => repository.loginGoogle(idToken), google: true);
+
+  Future<void> _login(
+    Future<SessionTokens> Function() request, {
+    bool google = false,
+  }) async {
     if (busy || initializing) return;
     busy = true;
     issue = null;
     notifyListeners();
     try {
-      await _accept(await repository.login(email, password));
+      await _accept(await request());
       user = await authorized(repository.me);
     } on ApiFailure catch (error) {
       if (_access != null) await _clear();
-      issue = error.unverified
+      issue = google && error.status == 409
+          ? LoginIssue.googleLinkRequired
+          : error.unverified
           ? LoginIssue.unverified
           : const [400, 401, 403, 429].contains(error.status)
           ? LoginIssue.credentials
