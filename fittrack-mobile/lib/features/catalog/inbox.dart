@@ -1,3 +1,5 @@
+import 'reminders.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/fittrack_theme.dart';
@@ -22,6 +24,7 @@ class Inbox extends StatefulWidget {
 class _InboxState extends State<Inbox> {
   Json? data;
   int page = 0;
+  bool? sufficient;
   bool busy = false, error = false;
 
   @override
@@ -30,13 +33,25 @@ class _InboxState extends State<Inbox> {
     load();
   }
 
-  Future<void> load({int? target, String? mark}) async {
+  Future<void> load({int? target, String? mark, bool analyze = false}) async {
     if (busy) return;
     setState(() {
       busy = true;
       error = false;
     });
     try {
+      if (analyze) {
+        sufficient = null;
+        final result = await widget.repository.request(
+          'progreso/tendencias',
+          method: 'POST',
+        ) as List;
+        if (!mounted) return;
+        sufficient = result.cast<Json>().any(
+          (row) => row['estado'] != 'DATOS_INSUFICIENTES',
+        );
+        widget.onChanged();
+      }
       if (mark != null) {
         await widget.repository.request(mark, method: 'PUT');
         if (mounted) widget.onChanged();
@@ -49,6 +64,7 @@ class _InboxState extends State<Inbox> {
       if (!mounted) return;
       data = result;
       page = next;
+      if (mark == null && !analyze) widget.onChanged();
     } catch (_) {
       error = true;
     } finally {
@@ -83,6 +99,26 @@ class _InboxState extends State<Inbox> {
             ),
           ],
         ),
+        Wrap(
+          spacing: 8,
+          children: [
+            FilledButton(
+              onPressed: busy ? null : () => load(target: 0, analyze: true),
+              child: Text(s.refreshAnalysis),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const ReminderScreen()),
+              ),
+              child: Text(s.reminders),
+            ),
+          ],
+        ),
+        if (sufficient case final value?)
+          Semantics(
+            liveRegion: true,
+            child: Text(value ? s.analysisDone : s.analysisEmpty),
+          ),
         if (busy) const LinearProgressIndicator(),
         if (error) Text(s.trainflow_loadError),
         if (data != null && rows.isEmpty) Text(s.catalogfinal_noNotifications),

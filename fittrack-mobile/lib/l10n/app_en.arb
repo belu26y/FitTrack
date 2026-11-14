@@ -276,5 +276,13 @@
   "catalogSaved": "Exercise saved",
   "catalogForbidden": "Your account cannot save this exercise.",
   "catalogDuplicate": "An exercise with that name already exists in your catalog.",
-  "catalogUnconfirmed": "Saving could not be confirmed. Return to the catalog and search for the name before creating the exercise again."
+  "catalogUnconfirmed": "Saving could not be confirmed. Return to the catalog and search for the name before creating the exercise again.",
+  "refreshAnalysis": "Refresh analysis",
+  "analysisEmpty": "No trends have been analyzed yet.",
+  "analysisDone": "Analysis updated.",
+  "reminders": "Workout reminders",
+  "reminderText": "Time to train! Open FITTRACK to check your workout.",
+  "reminderDenied": "Allow FITTRACK notifications in Android Settings to enable reminders.",
+  "reminderDays": "Select at least one day.",
+  "reminderSave": "Save reminders"
 }

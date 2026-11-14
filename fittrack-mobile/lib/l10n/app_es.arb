@@ -276,5 +276,13 @@
   "catalogSaved": "Ejercicio guardado",
   "catalogForbidden": "Tu cuenta no tiene permiso para guardar este ejercicio.",
   "catalogDuplicate": "Ya existe un ejercicio con ese nombre en tu catálogo.",
-  "catalogUnconfirmed": "No se pudo confirmar el guardado. Vuelve al catálogo y busca el nombre antes de volver a crear el ejercicio."
+  "catalogUnconfirmed": "No se pudo confirmar el guardado. Vuelve al catálogo y busca el nombre antes de volver a crear el ejercicio.",
+  "refreshAnalysis": "Actualizar análisis",
+  "analysisEmpty": "Aún no hay análisis de tendencias.",
+  "analysisDone": "Análisis actualizado.",
+  "reminders": "Recordatorios de entrenamiento",
+  "reminderText": "¡Hoy toca entrenar! Abre FITTRACK para consultar tu rutina.",
+  "reminderDenied": "Permite las notificaciones de FITTRACK en Ajustes de Android para activar recordatorios.",
+  "reminderDays": "Selecciona al menos un día.",
+  "reminderSave": "Guardar recordatorios"
 }
