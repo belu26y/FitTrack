@@ -284,5 +284,7 @@
   "reminderText": "¡Hoy toca entrenar! Abre FITTRACK para consultar tu rutina.",
   "reminderDenied": "Permite las notificaciones de FITTRACK en Ajustes de Android para activar recordatorios.",
   "reminderDays": "Selecciona al menos un día.",
-  "reminderSave": "Guardar recordatorios"
+  "reminderSave": "Guardar recordatorios",
+  "accountLinkOrCode": "Pega el enlace del correo o su código",
+  "accountInvalidToken": "El enlace o los datos no son válidos. Revisa los campos y solicita un enlace nuevo si expiró."
 }

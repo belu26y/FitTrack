@@ -7,8 +7,9 @@ import '../../l10n/generated/app_localizations.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_view_model.dart';
 import 'session_view_model.dart';
+import 'auth_repository.dart';
 
-enum AccountPage { register, recover, verify, reset }
+enum AccountPage { register, recover, verify, reset, resend }
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen(this.settings, this.session, {super.key});
@@ -66,6 +67,7 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   bool failed = false;
+  bool invalidToken = false;
   bool done = false;
   String? unverifiedEmail;
 
@@ -84,7 +86,7 @@ class _AuthScreenState extends State<AuthScreen> {
     password.clear();
     confirmation.clear();
     token.clear();
-    visible = invalid = failed = done = false;
+    visible = invalid = failed = done = invalidToken = false;
   });
 
   bool get hasPassword =>
@@ -92,14 +94,15 @@ class _AuthScreenState extends State<AuthScreen> {
   bool get hasEmail =>
       page == null ||
       page == AccountPage.register ||
-      page == AccountPage.recover;
+      page == AccountPage.recover ||
+      page == AccountPage.resend;
   bool get hasToken => page == AccountPage.verify || page == AccountPage.reset;
 
   Future<void> submit() async {
     if (working || widget.session.busy) return;
     final address = email.text.trim();
     final secret = password.text;
-    final code = token.text.trim();
+    final code = verificationCode(token.text, reset: page == AccountPage.reset);
     final strong =
         secret.runes.length >= 15 &&
         secret.runes.length <= 128 &&
@@ -108,7 +111,7 @@ class _AuthScreenState extends State<AuthScreen> {
         RegExp(r'\p{Nd}', unicode: true).hasMatch(secret) &&
         RegExp(r'[\p{P}\p{S}]', unicode: true).hasMatch(secret);
     setState(() {
-      failed = false;
+      failed = invalidToken = false;
       invalid =
           (hasEmail &&
               !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(address)) ||
@@ -116,7 +119,7 @@ class _AuthScreenState extends State<AuthScreen> {
               (secret.isEmpty ||
                   (page != null &&
                       (!strong || confirmation.text != secret)))) ||
-          (hasToken && !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(code));
+          (hasToken && code == null);
     });
     if (invalid) return;
     if (page == null) {
@@ -138,14 +141,15 @@ class _AuthScreenState extends State<AuthScreen> {
         'registro',
         {'correo': address, 'contrasena': secret},
       ),
+      AccountPage.resend => ('reenviar-verificacion', {'correo': address}),
       AccountPage.recover => (
         'contrasena/recuperacion/solicitar',
         {'correo': address},
       ),
-      AccountPage.verify => ('verificar-correo', {'token': code}),
+      AccountPage.verify => ('verificar-correo', {'token': code!}),
       AccountPage.reset => (
         'contrasena/recuperacion/restablecer',
-        {'token': code, 'nuevaContrasena': secret},
+        {'token': code!, 'nuevaContrasena': secret},
       ),
     };
     await accountRequest(path, body);
@@ -154,11 +158,18 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> accountRequest(String path, Map<String, String> body) async {
     setState(() {
       working = true;
-      failed = false;
+      failed = invalidToken = false;
     });
     try {
       await widget.session.repository.api.request(path, body: body);
       if (mounted) setState(() => done = true);
+    } on ApiFailure catch (error) {
+      if (mounted) {
+        setState(() {
+          invalidToken = hasToken && error.status == 400;
+          failed = !invalidToken;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => failed = true);
     } finally {
@@ -183,6 +194,7 @@ class _AuthScreenState extends State<AuthScreen> {
       AccountPage.recover => s.recover,
       AccountPage.verify => s.verify,
       AccountPage.reset => s.reset,
+      AccountPage.resend => s.resend,
     };
     final issue = switch (session.issue) {
       LoginIssue.credentials => s.credentials,
@@ -196,6 +208,8 @@ class _AuthScreenState extends State<AuthScreen> {
         ? s.apiMissing
         : invalid
         ? s.validation
+        : invalidToken
+        ? s.accountInvalidToken
         : failed
         ? s.connection
         : page == null
@@ -304,10 +318,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                 controller: token,
                                 autocorrect: false,
                                 inputFormatters: [
-                                  LengthLimitingTextInputFormatter(43),
+                                  LengthLimitingTextInputFormatter(2048),
                                 ],
                                 decoration: InputDecoration(
-                                  labelText: s.tokenLabel,
+                                  labelText: s.accountLinkOrCode,
                                 ),
                               ),
                               const SizedBox(height: 14),
@@ -434,6 +448,22 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                               ],
                             ),
+                            Wrap(
+                              children: [
+                                TextButton(
+                                  onPressed: busy
+                                      ? null
+                                      : () => go(AccountPage.verify),
+                                  child: Text(s.verify),
+                                ),
+                                TextButton(
+                                  onPressed: busy
+                                      ? null
+                                      : () => go(AccountPage.resend),
+                                  child: Text(s.resend),
+                                ),
+                              ],
+                            ),
                             Text(
                               s.sessionNote,
                               style: theme.textTheme.bodySmall,
@@ -471,4 +501,20 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+String? verificationCode(String input, {required bool reset}) {
+  final value = input.trim();
+  final pattern = RegExp(r'^[A-Za-z0-9_-]{43}$');
+  if (pattern.hasMatch(value)) return value;
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      !uri.hasAuthority ||
+      !const ['https', 'http'].contains(uri.scheme)) {
+    return null;
+  }
+  final path = reset ? '/restablecer-contrasena' : '/verificar-correo';
+  if (uri.path != path && uri.path != '$path.html') return null;
+  final code = RegExp(r'^token=([A-Za-z0-9_-]{43})$').firstMatch(uri.fragment);
+  return code?.group(1);
 }

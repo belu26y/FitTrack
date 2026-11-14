@@ -284,5 +284,7 @@
   "reminderText": "Time to train! Open FITTRACK to check your workout.",
   "reminderDenied": "Allow FITTRACK notifications in Android Settings to enable reminders.",
   "reminderDays": "Select at least one day.",
-  "reminderSave": "Save reminders"
+  "reminderSave": "Save reminders",
+  "accountLinkOrCode": "Paste the email link or its code",
+  "accountInvalidToken": "The link or submitted details are invalid. Check the fields and request a new link if it expired."
 }
