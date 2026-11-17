@@ -1,0 +1,120 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawn } = require('node:child_process');
+const root = path.resolve('fittrack-frontend/dist');
+const output = path.resolve('fittrack-backend/target/personalizacion-browser');
+const runtime = JSON.parse(fs.readFileSync(path.join(output, 'runtime.json'), 'utf8'));
+// Authentication bootstrap uses a real test JWT. Every domain request reaches the real HTTP backend.
+const inject = `<script>
+const credentials=${JSON.stringify(runtime)};
+const params=new URL(location.href).searchParams;
+localStorage.setItem('fittrack.theme',params.get('theme')||'light');localStorage.setItem('fittrack.locale',params.get('locale')||'es');sessionStorage.setItem('fittrack.refresh','BROWSER-QA-ONLY');
+const identity=params.has('other')?credentials.other:credentials.primary;
+const originalFetch=window.fetch.bind(window);
+window.fetch=async(url,options={})=>{const u=new URL(url,location.href);if(u.pathname.endsWith('/token/refresh'))return new Response(JSON.stringify(identity),{headers:{'Content-Type':'application/json'}});if(u.pathname.startsWith('/api/')){const result=await originalFetch('http://127.0.0.1:18080'+u.pathname+u.search,options);if(u.pathname==='/api/v1/sesiones'&&options.method==='POST'&&result.ok)window.__qaSession=(await result.clone().json()).id;return result;}return originalFetch(url,options);};
+</script>`;
+const server = http.createServer((req, res) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  const file = pathname.startsWith('/assets/') ? path.resolve(root, '.' + pathname) : path.join(root, 'index.html');
+  if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
+  try {
+    let body = fs.readFileSync(file);
+    const ext = path.extname(file);
+    res.setHeader('Content-Type', ({ '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png' })[ext] || 'application/octet-stream');
+    if (ext === '.html') body = body.toString().replace('<head>', '<head>' + inject);
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function run() {
+    const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'fittrack-flow-'));
+    const chrome = spawn(process.env.FITTRACK_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
+    let socket;
+    try {
+      const portFile = path.join(profile, 'DevToolsActivePort');
+      for (let i = 0; i < 100 && !fs.existsSync(portFile); i++) await pause(50);
+      const port = fs.readFileSync(portFile, 'utf8').split('\n')[0];
+      const tabs = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      socket = new WebSocket(tabs.find(t => t.type === 'page').webSocketDebuggerUrl);
+      await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+      let counter = 0; const calls = new Map();
+      socket.onmessage = event => { const m = JSON.parse(event.data); const c = calls.get(m.id); if (c) { calls.delete(m.id); clearTimeout(c.timer); if (m.error) c.reject(Error(m.error.message)); else c.resolve(m.result); } };
+      const send = (method, params = {}) => new Promise((resolve, reject) => { const id = ++counter; const timer = setTimeout(() => { calls.delete(id); reject(Error('CDP timeout: ' + method)); }, 10000); calls.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params })); });
+      const evaluate = async expression => { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw Error(r.exceptionDetails.text); return r.result.value; };
+      const wait = async expression => { for (let i = 0; i < 120; i++) { if (await evaluate(expression)) return; await pause(50); } throw Error('Timeout: ' + expression + ' DOM: ' + (await evaluate('document.body.innerText')).slice(-1800)); };
+      const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+      const textButton = pattern => evaluate(`[...document.querySelectorAll('button')].find(b=>new RegExp(${JSON.stringify(pattern)}).test(b.textContent.trim())).click()`);
+
+      const assert = require('node:assert/strict');
+      const select=async(id,value)=>evaluate(`{const e=document.querySelector(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));}`);
+      let other=false;
+      const go=async(route)=>send('Page.navigate',{url:'http://127.0.0.1:18081'+route+(other?'?other=1':'')});
+      const screenshot=async(name)=>{
+        assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,'horizontal overflow');
+        const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
+        fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(result.data,'base64'));
+      };
+      const preferences=async(gradual,equipment)=>{
+        await go('/app/perfil');
+        await wait("!!document.querySelector('details summary')");
+        await click('details summary');
+        await wait("!!document.querySelector('details form')");
+        for(const [index,value] of [[0,gradual],[1,equipment]]) {
+          await evaluate(`{const el=document.querySelectorAll('details form input[type=checkbox]')[${index}];if(el.checked!==${value})el.click();}`);
+        }
+        await click('details form button[type=submit]');
+        await wait("document.querySelector('details [role=status]')?.textContent.includes('guard')");
+        await screenshot('perfil-'+gradual+'-'+equipment);
+      };
+      const generate=async()=>{
+        await go('/app/rutinas/generar-ia');
+        await wait("!!document.querySelector('#ia-objective option[value]:not([disabled])')");
+        assert.equal(await evaluate("document.querySelectorAll('.ia-grid select').length"),3);
+        const goal=await evaluate("document.querySelector('#ia-objective option:not([disabled])').value");
+        await select('#ia-objective',goal);await select('#ia-duration','90');await select('#ia-level','AVANZADO');
+        await wait("!document.querySelector('.ia-actions button.primary').disabled");
+        await screenshot('tres-entradas');
+        await click('.ia-actions button.primary');
+        await wait("!!document.querySelector('.ia-result')");
+        return evaluate("({names:[...document.querySelectorAll('.ia-exercise h3')].map(e=>e.textContent),sets:[...document.querySelectorAll('.ia-exercise dl div:first-child dd')].map(e=>Number(e.textContent)),explanations:document.querySelector('.ia-result ul')?.textContent})");
+      };
+      const discard=async()=>{
+        await textButton('^Descartar propuesta$');
+        if(await evaluate("document.body.innerText.includes('¿Quieres descartar')"))
+          await evaluate("[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Descartar propuesta').at(-1).click()");
+        await wait("!!document.querySelector('#ia-objective')");
+      };
+      await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+      await preferences(false,false);
+      const base=await generate();assert.ok(base.names.length>0);assert.ok(base.sets.some(n=>n>2));
+      assert.ok(await evaluate("document.body.innerText.includes('Propuesta completa')"));
+      await screenshot('rutina-base');await discard();
+      await preferences(false,true);
+      const equipment=await generate();assert.notDeepEqual(equipment.names,base.names);await discard();
+      await preferences(true,true);
+      const gradual=await generate();assert.deepEqual(gradual.names,equipment.names);assert.ok(gradual.sets.every(n=>n===2));
+      assert.ok(gradual.explanations.includes('dos series'));
+      await screenshot('rutina-gradual');
+      await evaluate("{const e=document.querySelector('#ia-name');e.value='Rutina QA física';e.dispatchEvent(new Event('input',{bubbles:true}));}");
+      await textButton('^Guardar rutina$');
+      await wait("location.pathname==='/app/rutinas'");
+      await wait("document.body.innerText.includes('Rutina QA física')");
+      await screenshot('rutina-guardada');
+      await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+      await preferences(true,true);await generate();await screenshot('rutina-movil');await discard();
+      other=true;
+      const history=await generate();
+      assert.notDeepEqual(history.names,base.names);
+      assert.ok(history.explanations.includes('trabajo muscular reciente'));
+      assert.ok(await evaluate("document.body.innerText.includes('25 kg')"),'historical reference');
+      await screenshot('historial-cargas');await discard();
+      other=false;
+      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px']},null,2));
+      console.log('PASS: real Chrome + Spring + PostgreSQL + FastAPI; authentication uses test JWT bootstrap.');
+
+    } finally { socket?.close(); chrome.kill(); }
+}
+server.listen(18081,'127.0.0.1',()=>run().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>server.close()));

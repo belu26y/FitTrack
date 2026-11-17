@@ -1,5 +1,30 @@
 {
   "routineIa": {
+    "loadEvidence": "Referencia del {date}, con al menos {reps} repeticiones por serie comparable.",
+    "contextLimits": "La capacidad y el ajuste de equipos no se estiman a partir del género, peso corporal o estatura.",
+    "estimateBasis": "La duración estima series, repeticiones, descansos, transiciones y preparación.",
+    "customDuration": "Minutos personalizados (20–180)",
+    "uncovered": "Grupos sin cobertura en la propuesta inicial: {groups}.",
+    "loadReference": "Referencia orientativa: {kg} kg, a partir de {days} días comparables del mismo ejercicio. Ajusta según tu esfuerzo actual.",
+    "loadUnknown": "Sin referencia de carga comparable. Empieza con un esfuerzo conservador y ajusta gradualmente.",
+    "referenceNote": "Carga orientativa: {kg} kg. Ajustar según el esfuerzo actual.",
+    "loadNotes": "Notas de carga",
+    "useReference": "Copiar referencia a notas",
+    "overBudget": "Los cambios superan el tiempo disponible.",
+    "reasons": {
+      "EQUIPO_DISPONIBLE": "Se filtraron los ejercicios según el equipo que declaraste.",
+      "INICIO_GRADUAL": "Tu preferencia de inicio gradual limita la propuesta a dos series por ejercicio.",
+      "PROGRESION_MAYORES": "En el inicio gradual, aumenta la actividad a medida que toleres las sesiones y usa variantes estables que puedas realizar con control.",
+      "DESCANSO_PLANIFICADO": "Hoy figura como descanso en tu plan. Si decides entrenar, considera esta alternativa de un solo grupo.",
+      "PLAN_HOY": "Se priorizó la asignación pendiente de hoy.",
+      "PLAN_PROXIMO": "Se tuvieron en cuenta las próximas asignaciones del plan.",
+      "TRABAJO_RECIENTE": "El orden de los grupos tuvo en cuenta el trabajo muscular reciente.",
+      "PUNTO_DE_PARTIDA": "Se usó una distribución inicial con los ejercicios disponibles.",
+      "FOCO_SEMANAL": "La disponibilidad semanal favoreció una sesión más focalizada.",
+      "DISTRIBUCION_SEMANAL": "La disponibilidad semanal favoreció distribuir el trabajo en esta sesión.",
+      "SOLAPAMIENTO": "Las opciones disponibles presentan solapamiento con el historial o el plan. Ajusta la propuesta según tu recuperación.",
+      "NIVEL_TIEMPO": "Se aplicaron el nivel confirmado y el tiempo disponible."
+    },
     "preparing": "Preparando el generador inteligente de rutinas…",
     "starting": "El servicio se está iniciando. Puedes seguir completando el formulario.",
     "prepareTimeout": "El generador no respondió dentro del tiempo de espera. Puedes volver a prepararlo.",
@@ -216,6 +241,12 @@
     "retry": "Reintentar Google"
   },
   "profile": {
+    "trainingPreferences": "Preferencias de entrenamiento (opcional)",
+    "trainingPreferencesHelp": "Se guardan por separado y se aplican a las propuestas web.",
+    "gradualTraining": "Prefiero empezar o retomar de forma gradual",
+    "limitEquipment": "Limitar a mi equipo disponible",
+    "availableEquipment": "Equipo disponible",
+    "equipmentHelp": "Marca solo equipos a los que tienes acceso y cuyo ajuste has comprobado. Sin equipo marcado se usan opciones con peso corporal.",
     "nav": "Mi perfil",
     "eyebrow": "TU PUNTO DE PARTIDA",
     "title": "Tu perfil",

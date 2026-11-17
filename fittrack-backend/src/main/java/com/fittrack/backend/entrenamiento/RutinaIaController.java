@@ -42,6 +42,22 @@ public class RutinaIaController {
         var perfil = training.contextoIa(user);
         if (perfil.experiencia() == null)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Completa el nivel de tu perfil.");
+        return construirJornada(user, solicitud, perfil.experiencia(), null);
+    }
+
+    public record JornadaAutomatica(@Positive long objetivo, @Min(20) @Max(180) int minutos,
+            @NotBlank @Pattern(regexp="PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivel) {}
+
+    @PostMapping("/jornada-automatica")
+    public Map<String,Object> jornadaAutomatica(@AuthenticationPrincipal UsuarioResumen user,
+            @Valid @RequestBody JornadaAutomatica solicitud, @RequestParam String zona) {
+        var contexto = training.contextoAutomatico(user, zona);
+        return construirJornada(user, new Jornada(List.of(solicitud.objetivo()), List.of(), solicitud.minutos()),
+                solicitud.nivel(), contexto);
+    }
+
+    private Map<String,Object> construirJornada(UsuarioResumen user, Jornada solicitud, String nivel,
+            PersonalizacionJornada.Contexto contexto) {
         var objetivos = new LinkedHashSet<String>();
         for (Long id : solicitud.objetivos()) {
             var filas = db.queryForList("select nombre from objetivos where activo and id_objetivo=?",String.class,id);
@@ -52,15 +68,7 @@ public class RutinaIaController {
                 throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Objetivo sin estrategia de rutina.");
             objetivos.add(directo.isEmpty() ? codigo : directo);
         }
-        var idsGrupos = solicitud.grupos().stream().distinct().toList();
-        var grupos = new ArrayList<String>();
-        for (Long id : idsGrupos) {
-            var filas = db.queryForList("select codigo from grupos_musculares where id_grupo_muscular=?",String.class,id);
-            if (filas.isEmpty() || filas.getFirst() == null)
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Grupo muscular no disponible.");
-            grupos.add("CORE".equals(filas.getFirst()) ? "ABDOMINALES" : filas.getFirst());
-        }
-        var catalogo = db.query("""
+        List<Map<String,Object>> catalogo = db.query("""
                 select e.id_ejercicio,e.codigo_dataset,e.nombre,e.nivel_dificultad,
                 coalesce(array_agg(case when g.codigo='CORE' then 'ABDOMINALES' else g.codigo end)
                     filter(where m.tipo_participacion='PRINCIPAL' and g.codigo is not null),array[]::varchar[]) principales,
@@ -69,6 +77,15 @@ public class RutinaIaController {
                 from ejercicios e join ejercicios_musculos m using(id_ejercicio)
                 join grupos_musculares g using(id_grupo_muscular)
                 where e.activo and e.es_catalogo_sistema and e.nivel_dificultad is not null
+                AND (NOT ? OR (
+                    EXISTS (SELECT 1 FROM ejercicios_equipamientos q WHERE q.id_ejercicio=e.id_ejercicio)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
+                        WHERE q.id_ejercicio=e.id_ejercicio AND eq.codigo IS DISTINCT FROM 'CORPORAL'
+                        AND NOT EXISTS (SELECT 1 FROM preferencias_entrenamiento_web pref
+                            WHERE pref.id_usuario=? AND q.id_equipamiento=ANY(pref.equipos))
+                    )
+                ))
                 group by e.id_ejercicio order by e.id_ejercicio
                 """, (r,i) -> {
             var fila = new LinkedHashMap<String,Object>();
@@ -76,17 +93,33 @@ public class RutinaIaController {
             fila.put("nombre",r.getString("nombre")); fila.put("dificultad",r.getString("nivel_dificultad"));
             fila.put("principales",r.getArray("principales").getArray()); fila.put("secundarios",r.getArray("secundarios").getArray());
             return fila;
-        });
+        }, contexto != null && contexto.limitarEquipo(), user.idUsuario());
+        var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos());
+        if (seleccion != null && seleccion.grupos().isEmpty())
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "No hay candidatos compatibles.");
+        if (seleccion != null) catalogo = seleccion.candidatos();
+        var idsGrupos = seleccion == null ? solicitud.grupos().stream().distinct().toList() : seleccion.grupos();
+        var grupos = new ArrayList<String>();
+        for (Long id : idsGrupos) {
+            var filas = db.queryForList("select codigo from grupos_musculares where id_grupo_muscular=?",String.class,id);
+            if (filas.isEmpty() || filas.getFirst() == null)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Grupo muscular no disponible.");
+            grupos.add("CORE".equals(filas.getFirst()) ? "ABDOMINALES" : filas.getFirst());
+        }
         var porId = new HashMap<Long,Map<String,Object>>();
         catalogo.forEach(e -> porId.put((Long)e.get("id"),e));
-        var preferencias = Map.of("objetivos",objetivos,"grupos",grupos,"nivel",perfil.experiencia(),"minutos",solicitud.minutos());
+        var preferencias = Map.of("objetivos",objetivos,"grupos",grupos,"nivel",nivel,"minutos",solicitud.minutos());
         var input = new LinkedHashMap<String,Object>(preferencias);
         input.put("candidatos",catalogo);
+        var traza = new LinkedHashMap<String,Object>(Map.of("solicitud",preferencias,
+                "idsObjetivos",solicitud.objetivos(),"idsGrupos",idsGrupos));
+        if (seleccion != null) traza.put("personalizacion", Map.of("version",PersonalizacionJornada.VERSION,
+                "motivos",seleccion.motivos()));
         Long id = db.queryForObject("""
                 insert into solicitudes_rutina_ia(id_usuario,id_grupo_muscular_solicitado,datos_entrada,estado)
                 values (?,?,cast(? as jsonb),'PROCESANDO') returning id_solicitud
-                """,Long.class,user.idUsuario(),idsGrupos.getFirst(),
-                json.writeValueAsString(Map.of("solicitud",preferencias,"idsObjetivos",solicitud.objetivos(),"idsGrupos",idsGrupos)));
+                """,Long.class,user.idUsuario(),seleccion == null ? idsGrupos.getFirst() : null,
+                json.writeValueAsString(traza));
         try {
             var salida = ml.generarJornada(input);
             if (salida == null || !salida.path("version").asString("").matches("[a-f0-9]{64}")
@@ -95,9 +128,15 @@ public class RutinaIaController {
                     || !salida.path("modeloAplicado").isBoolean()
                     || !"jornada-v1".equals(salida.path("reglas").asString()))
                 throw new RestClientException("Contrato de jornada inválido");
+            if (seleccion != null && (!salida.path("gruposSinCobertura").isArray()
+                    || !salida.path("minutosEstimados").isIntegralNumber()
+                    || !salida.path("cantidadSolicitada").isIntegralNumber()
+                    || !salida.path("cantidadGenerada").isIntegralNumber()))
+                throw new RestClientException("Metadatos de jornada inválidos");
             var ejercicios = new ArrayList<Map<String,Object>>();
             var usados = new HashSet<Long>();
             int segundos = 300;
+            int segundosAdaptados = 300;
             for (var e : salida.path("ejercicios")) {
                 var seleccionado = porId.get(e.path("idEjercicio").asLong());
                 long ejercicio = e.path("idEjercicio").asLong();
@@ -108,7 +147,9 @@ public class RutinaIaController {
                                 Arrays.stream((Object[])seleccionado.get("secundarios"))).noneMatch(grupos::contains))
                     throw new RestClientException("Ejercicio de jornada inválido");
                 segundos += series * max * 4 + (series - 1) * descanso + 90;
-                ejercicios.add(Map.of("idEjercicio",ejercicio,"nombre",seleccionado.get("nombre"),"series",series,
+                int adaptadas = contexto == null ? series : PersonalizacionJornada.seriesOrientativas(contexto,series);
+                segundosAdaptados += adaptadas * max * 4 + (adaptadas - 1) * descanso + 90;
+                ejercicios.add(Map.of("idEjercicio",ejercicio,"nombre",seleccionado.get("nombre"),"series",adaptadas,
                         "repsMin",min,"repsMax",max,"descanso",descanso,"unidad","KG","notas",""));
             }
             int estimados = salida.path("minutosEstimados").asInt();
@@ -118,15 +159,29 @@ public class RutinaIaController {
                     || estimados>solicitud.minutos() || (!ejercicios.isEmpty() && estimados!=(segundos+59)/60))
                 throw new RestClientException("Duración de jornada inválida");
             if (ejercicios.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay ejercicios compatibles con el nivel y grupos.");
+            var cargas = new LinkedHashMap<Long,PersonalizacionJornada.Carga>();
+            if (seleccion != null) for (var ejercicio : ejercicios) {
+                long ejercicioId = (Long) ejercicio.get("idEjercicio");
+                var referencia = PersonalizacionJornada.referencia(contexto, ejercicioId,
+                        (Integer) ejercicio.get("repsMax"), nivel);
+                if (referencia != null) cargas.put(ejercicioId, referencia);
+            }
             var rutina = Map.of("nombre","Rutina orientativa · "+String.join(" / ",grupos.stream().limit(4).toList()),"descripcion","",
                     "grupos",idsGrupos,"ejercicios",ejercicios);
             db.update("""
                     update solicitudes_rutina_ia set estado='GENERADA',modelo_ia=?,resultado_generado=cast(? as jsonb),
                     fecha_finalizacion=current_timestamp where id_solicitud=?
-                    """,salida.path("modelo").asString(),json.writeValueAsString(Map.of("ml",salida,"rutina",rutina)),id);
-            return Map.of("id",id,"dias",List.of(rutina),"version",salida.path("version").asString(),
-                    "cantidadSolicitada",solicitados,"cantidadGenerada",ejercicios.size(),"minutosEstimados",estimados,
-                    "modeloAplicado",salida.path("modeloAplicado").asBoolean(),"gruposSinCobertura",salida.path("gruposSinCobertura"));
+                    """,salida.path("modelo").asString(),json.writeValueAsString(seleccion == null ? Map.of("ml",salida,"rutina",rutina)
+                            : Map.of("ml",salida,"rutina",rutina,"cargasOrientativas",cargas)),id);
+            var respuesta = new LinkedHashMap<String,Object>(Map.of("id",id,"dias",List.of(rutina),"version",salida.path("version").asString(),
+                    "cantidadSolicitada",solicitados,"cantidadGenerada",ejercicios.size(),"minutosEstimados",(segundosAdaptados+59)/60,
+                    "modeloAplicado",salida.path("modeloAplicado").asBoolean(),"gruposSinCobertura",salida.path("gruposSinCobertura")));
+            if (seleccion != null) {
+                respuesta.put("motivos", seleccion.motivos());
+                respuesta.put("reglasPersonalizacion", PersonalizacionJornada.VERSION);
+                respuesta.put("cargasOrientativas", cargas);
+            }
+            return respuesta;
         } catch (RuntimeException error) {
             db.update("update solicitudes_rutina_ia set estado='ERROR',fecha_finalizacion=current_timestamp where id_solicitud=?",id);
             if (error instanceof ResourceAccessException)

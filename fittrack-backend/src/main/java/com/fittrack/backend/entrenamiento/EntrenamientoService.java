@@ -37,5 +37,12 @@ public class EntrenamientoService {
         if(p.objetivos().isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Completa tus objetivos en tu perfil para generar una rutina asistida por IA.");
         return new ContextoIa(p.objetivos(),p.nivelExperiencia(),p.disponibilidadSemanal(),false,true);
     }
+    public PersonalizacionJornada.Contexto contextoAutomatico(
+            com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen usuario, String zona) {
+        ZoneId zone;
+        try { zone = ZoneId.of(zona); }
+        catch (DateTimeException e) { throw EntrenamientoRepository.invalid(); }
+        return repository.contextoAutomatico(usuario.idUsuario(), perfiles.consultar(usuario), ZonedDateTime.now(zone));
+    }
     public Map<String,Object> progress(long u,String zone) { return repository.progress(u,date(zone)); }
 }

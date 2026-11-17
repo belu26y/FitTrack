@@ -1,5 +1,30 @@
 {
   "routineIa": {
+    "loadEvidence": "Reference from {date}, with at least {reps} repetitions per comparable set.",
+    "contextLimits": "Gender, body weight and height are not used to estimate capacity or equipment fit.",
+    "estimateBasis": "The time estimate includes sets, repetitions, rests, transitions and preparation.",
+    "customDuration": "Custom minutes (20–180)",
+    "uncovered": "Groups not covered by the initial proposal: {groups}.",
+    "loadReference": "Suggested reference: {kg} kg, based on {days} comparable days for this exercise. Adjust to your current effort.",
+    "loadUnknown": "No comparable load reference. Start with conservative effort and adjust gradually.",
+    "referenceNote": "Suggested load: {kg} kg. Adjust to current effort.",
+    "loadNotes": "Load notes",
+    "useReference": "Copy reference to notes",
+    "overBudget": "Your edits exceed the available time.",
+    "reasons": {
+      "EQUIPO_DISPONIBLE": "Exercises were filtered using the equipment you declared.",
+      "INICIO_GRADUAL": "Your gradual start preference caps the proposal at two sets per exercise.",
+      "PROGRESION_MAYORES": "When starting gradually, build up as you tolerate sessions and choose stable variations you can perform with control.",
+      "DESCANSO_PLANIFICADO": "Today is a rest day in your plan. If you choose to train, consider this single-group alternative.",
+      "PLAN_HOY": "Today’s pending assignment was prioritized.",
+      "PLAN_PROXIMO": "Upcoming plan assignments were considered.",
+      "TRABAJO_RECIENTE": "Recent muscle work informed how muscle groups were ranked.",
+      "PUNTO_DE_PARTIDA": "A starting distribution was selected from available exercises.",
+      "FOCO_SEMANAL": "Weekly availability favored a more focused session.",
+      "DISTRIBUCION_SEMANAL": "Weekly availability favored spreading the work across this session.",
+      "SOLAPAMIENTO": "Available options overlap with your history or plan. Adjust the proposal to your recovery.",
+      "NIVEL_TIEMPO": "The confirmed level and available time were applied."
+    },
     "preparing": "Preparing the smart routine generator…",
     "starting": "The service is starting. You can keep filling in the form.",
     "prepareTimeout": "The generator did not respond in time. You can try preparing it again.",
@@ -216,6 +241,12 @@
     "retry": "Retry Google"
   },
   "profile": {
+    "trainingPreferences": "Training preferences (optional)",
+    "trainingPreferencesHelp": "These settings are saved separately and apply to web proposals.",
+    "gradualTraining": "I prefer a gradual start or return",
+    "limitEquipment": "Limit to my available equipment",
+    "availableEquipment": "Available equipment",
+    "equipmentHelp": "Select equipment you have access to and have verified fits. Leaving the list blank allows bodyweight options.",
     "nav": "My profile",
     "eyebrow": "YOUR STARTING POINT",
     "title": "Your profile",

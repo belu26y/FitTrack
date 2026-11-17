@@ -251,3 +251,28 @@ it('clears success notifications when logging out', async () => {
   auth.clearSession(); await flushPromises()
   expect(view.find('.app-toast').exists()).toBe(false)
 })
+
+
+it('loads and saves voluntary training preferences without submitting the main profile', async () => {
+  const standard = network(complete)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/metadata')) return reply({ grupos: [], equipamientos: [{ id: 3, codigo: 'BARRA', nombre: 'Barra' }] })
+    if (url.endsWith('/perfil/web/entrenamiento')) return reply(init?.method === 'PUT'
+      ? JSON.parse(init.body as string) : { inicioGradual: false, limitarEquipo: false, equipos: [] })
+    return standard(url, init)
+  })
+  const { view } = await page('/app/perfil', fetch)
+  const details = view.get('details')
+  details.element.setAttribute('open', '')
+  await details.trigger('toggle'); await flushPromises()
+  const selections = details.findAll('input[type="checkbox"]')
+  await selections[0]!.setValue(true)
+  await selections[1]!.setValue(true)
+  await details.findAll('input[type="checkbox"]')[2]!.setValue(true)
+  await details.get('form').trigger('submit'); await flushPromises()
+  const writes = fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')
+  expect(writes).toHaveLength(1)
+  expect(writes[0]![0]).toContain('/perfil/web/entrenamiento')
+  expect(JSON.parse(writes[0]![1]!.body as string)).toEqual({ inicioGradual: true, limitarEquipo: true, equipos: [3] })
+  expect(details.get('[role="status"]').text()).toBe('Cambios guardados correctamente')
+})

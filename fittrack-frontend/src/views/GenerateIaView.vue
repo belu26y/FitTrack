@@ -8,43 +8,65 @@ import ExerciseVisual from '../components/ExerciseVisual.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { ApiError } from '../api/client'
 import { useMlReadiness } from '../api/mlReadiness'
-import { discardIa, generateIa, getIaContext, routineValid, saveIa, type IaContext, type IaProposal } from '../api/training'
+import { discardIa, generateIa, routineValid, saveIa, type AutomaticIaProposal, type RoutineExercise } from '../api/training'
 import { getExercise, metadata, type Exercise, type Metadata } from '../api/exercises'
-import { getGoals } from '../api/profile'
+import { getGoals, getProfile } from '../api/profile'
 import { useToastStore } from '../stores/toast'
 
 const { t, te, locale } = useI18n()
 const router = useRouter(), toast = useToastStore()
 const { state: mlState, start: prepareMl } = useMlReadiness()
-const data = ref<IaContext>(), options = ref<Metadata>(), proposal = ref<IaProposal>()
-const loading = ref(true), blocked = ref(false), error = ref(false)
+const options = ref<Metadata>(), proposal = ref<AutomaticIaProposal>()
+const loading = ref(true), error = ref(false)
 const busy = ref(false), actionError = ref(''), canRetry = ref(false)
-const objectives = ref<number[]>([]), groups = ref<number[]>([]), minutes = ref(45)
+const objective = ref(0), duration = ref<number | string>(45), customMinutes = ref<number | string>(45)
+const levels = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO']
+const experience = ref('')
+const minutes = computed(() => duration.value === 'custom' ? Number(customMinutes.value) : Number(duration.value))
 const editing = ref<number>(), replacing = ref<number>(), confirmDiscard = ref(false)
 const title = ref<HTMLElement>(), generateButton = ref<HTMLButtonElement>(), nameInput = ref<HTMLInputElement>()
 const visuals = ref<Record<number, Exercise>>({})
 const goals = ref<Awaited<ReturnType<typeof getGoals>>>([])
-const chosenGoals = computed(() => goals.value.filter(g => objectives.value.includes(g.idObjetivo)))
-const chosenGroups = computed(() => options.value?.grupos.filter(g => groups.value.includes(g.id)) ?? [])
-const validPreferences = computed(() => !!(objectives.value.length && groups.value.length && data.value?.experiencia))
-const replacementGroup = ref(0)
+const chosenGoal = computed(() => goals.value.find(g => g.idObjetivo === objective.value))
 const routine = computed(() => proposal.value?.dias[0])
+const groups = computed(() => routine.value?.grupos ?? [])
+const chosenGroups = computed(() => options.value?.grupos.filter(g => groups.value.includes(g.id)) ?? [])
+const validPreferences = computed(() => !!chosenGoal.value && levels.includes(experience.value)
+  && Number.isInteger(minutes.value) && minutes.value >= 20 && minutes.value <= 180)
+const replacementGroup = ref(0)
 const partial = computed(() => !!proposal.value && proposal.value.cantidadGenerada < proposal.value.cantidadSolicitada)
-const level = computed(() => data.value?.experiencia ? t(`ex.levels.${data.value.experiencia}`) : t('ex.none'))
+const level = computed(() => t(`ex.levels.${experience.value}`))
+const estimated = computed(() => Math.ceil((300 + (routine.value?.ejercicios ?? []).reduce(
+  (seconds, e) => seconds + e.series * (e.repsMax ?? 0) * 4 + (e.series - 1) * e.descanso + 90, 0)) / 60))
+const canSave = computed(() => !!routine.value && routineValid(routine.value) && estimated.value <= minutes.value)
+const originalReps = ref<Record<number, number | null>>({})
+const loadReference = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
+  ? proposal.value?.cargasOrientativas?.[e.idEjercicio] : undefined
+function useReference(e: RoutineExercise) {
+  const reference = loadReference(e)
+  if (reference) { e.notas = t('routineIa.referenceNote', { kg: reference.kg }); editing.value = e.idEjercicio }
+}
 const nameOf = (code: string) => te(`profile.goals.${code}`) ? t(`profile.goals.${code}`) : code
 const catalogName = (item?: { codigo: string | null; nombre: string }) => item?.codigo && te(`ex.options.${item.codigo}`) ? t(`ex.options.${item.codigo}`) : item?.nombre ?? '—'
+function coverageName(code: string) {
+  const group = options.value?.grupos.find(g => g.codigo === (code === 'ABDOMINALES' ? 'CORE' : code))
+  return group ? catalogName(group) : code
+}
 const snapshot = ref('')
 const edited = computed(() => JSON.stringify(routine.value) !== snapshot.value)
 let alive = true
 async function load() {
-  loading.value = true; error.value = false; blocked.value = false
+  loading.value = true; error.value = false
   try {
-    const value = await getIaContext()
-    if (alive) data.value = value
-    const [catalog, activeGoals] = await Promise.all([metadata(), getGoals()])
-    if (alive) { options.value = catalog; goals.value = activeGoals; objectives.value = value.objetivos.filter(g => activeGoals.some(a => a.idObjetivo === g.idObjetivo)).map(g => g.idObjetivo) }
-  } catch (e) {
-    if (alive) { blocked.value = e instanceof ApiError && e.status === 409; error.value = !blocked.value }
+    const [catalog, activeGoals, profile] = await Promise.all([metadata(), getGoals(), getProfile()])
+    if (alive) {
+      options.value = catalog
+      goals.value = activeGoals
+      objective.value = profile.objetivos.find(g => activeGoals.some(a => a.idObjetivo === g.idObjetivo))?.idObjetivo ?? 0
+      experience.value = profile.nivelExperiencia ?? ''
+    }
+  } catch {
+    if (alive) error.value = true
   } finally { if (alive) loading.value = false }
 }
 async function perform(action: () => Promise<void>, generation = false) {
@@ -60,8 +82,9 @@ async function perform(action: () => Promise<void>, generation = false) {
 }
 const generate = () => perform(async () => {
   if (!validPreferences.value || routine.value || mlState.value !== 'ready') return
-  const generated = await generateIa({ objetivos: objectives.value, grupos: groups.value, minutos: minutes.value })
+  const generated = await generateIa({ objetivo: objective.value, minutos: minutes.value, nivel: experience.value })
   if (!alive) return
+  originalReps.value = Object.fromEntries((generated.dias[0]?.ejercicios ?? []).map(e => [e.idEjercicio, e.repsMax]))
   proposal.value = generated
   snapshot.value = JSON.stringify(generated.dias[0])
   await nextTick()
@@ -74,7 +97,7 @@ const generate = () => perform(async () => {
   }))
 }, true)
 const save = () => perform(async () => {
-  if (!proposal.value || !routine.value || !routineValid(routine.value)) return
+  if (!proposal.value || !routine.value || !canSave.value) return
   await saveIa(proposal.value.id, routine.value)
   toast.show('routineIa.saved')
   await router.push('/app/rutinas')
@@ -90,7 +113,7 @@ function replace(exercise: Exercise) {
   const current = routine.value?.ejercicios.find(item => item.idEjercicio === replacing.value)
   if (!current || routine.value?.ejercicios.some(item => item.idEjercicio === exercise.id)) return
   if (!exercise.principales.some(item => groups.value.includes(item.id)) && !exercise.secundarios.some(item => groups.value.includes(item.id))) return
-  current.idEjercicio = exercise.id; current.nombre = exercise.nombre; current.nombreEn = null
+  current.idEjercicio = exercise.id; current.nombre = exercise.nombre; current.nombreEn = null; current.notas = ''
   visuals.value[exercise.id] = exercise; replacing.value = undefined; editing.value = undefined
 }
 onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false })
@@ -109,18 +132,16 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
         <p>{{ t('routineIa.preparing') }} {{ t('routineIa.starting') }}</p>
       </div>
       <div v-else-if="mlState === 'timeout' || mlState === 'error'" class="ia-panel ia-notice">
-        <p role="alert">{{ t(mlState === 'timeout' ? 'routineIa.prepareTimeout' : 'routineIa.prepareError') }}</p>
-        <button type="button" class="secondary" @click="prepareMl">{{ t('ex.retry') }}</button>
+        <p role="alert">
+          {{ t(mlState === 'timeout' ? 'routineIa.prepareTimeout' : 'routineIa.prepareError') }}
+        </p>
+        <button type="button" class="secondary" @click="prepareMl">
+          {{ t('ex.retry') }}
+        </button>
       </div>
       <p v-if="loading" role="status">
         {{ t('round.checkingGoals') }}
       </p>
-      <section v-else-if="blocked" class="ia-panel ia-notice">
-        <p role="alert">
-          {{ t('round.goalsRequired') }}
-        </p>
-        <RouterLink class="primary exercise-action" to="/app/perfil">{{ t('round.goProfile') }}</RouterLink>
-      </section>
       <section v-else-if="error" class="ia-panel ia-notice">
         <p role="alert">
           {{ t('flow.loadError') }}
@@ -129,22 +150,7 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
           {{ t('ex.retry') }}
         </button>
       </section>
-      <template v-else-if="data">
-        <section v-if="!routine" class="ia-panel" aria-labelledby="ia-profile">
-          <h2 id="ia-profile">
-            {{ t('routineIa.profile') }}
-          </h2>
-          <dl class="ia-facts">
-            <div>
-              <dt>{{ t('profile.fields.idsObjetivos') }}</dt><dd class="ia-chips">
-                <span v-for="goal in data.objetivos" :key="goal.idObjetivo" class="ia-chip">{{ nameOf(goal.nombre) }}</span>
-              </dd>
-            </div>
-            <div><dt>{{ t('routineIa.level') }}</dt><dd>{{ level }}</dd></div>
-            <div><dt>{{ t('round.availability') }}</dt><dd>{{ data.disponibilidad ? t('routineIa.days', { count: data.disponibilidad }) : '—' }}</dd></div>
-          </dl>
-        </section>
-
+      <template v-else>
         <section v-if="actionError && (!canRetry || mlState === 'ready')" class="ia-panel ia-notice ia-error">
           <p role="alert">
             {{ t(`routineIa.${actionError}`) }}
@@ -162,19 +168,28 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               {{ t('routineIa.preferences') }}
             </legend>
             <div class="ia-grid">
-              <fieldset class="ia-choice">
-                <legend>{{ t('profile.fields.idsObjetivos') }}</legend>
-                <div class="ia-chips">
-                  <label v-for="g in goals" :key="g.idObjetivo" class="ia-chip"><input v-model="objectives" type="checkbox" :value="g.idObjetivo">{{ nameOf(g.nombre) }}</label>
-                </div>
-              </fieldset>
-              <fieldset class="ia-choice">
-                <legend>{{ t('routineIa.groups') }}</legend>
-                <div class="ia-chips">
-                  <label v-for="g in options.grupos" :key="g.id" class="ia-chip"><input v-model="groups" type="checkbox" :value="g.id">{{ catalogName(g) }}</label>
-                </div>
-              </fieldset>
-              <label>{{ t('routineIa.duration') }}<select v-model.number="minutes"><option v-for="n in [30,45,60,75,90,120]" :key="n" :value="n">{{ n }} min</option></select></label>
+              <label>{{ t('routineIa.goal') }}
+                <select id="ia-objective" v-model.number="objective" required>
+                  <option :value="0" disabled>{{ t('profile.choose') }}</option>
+                  <option v-for="g in goals" :key="g.idObjetivo" :value="g.idObjetivo">{{ nameOf(g.nombre) }}</option>
+                </select>
+              </label>
+              <label>{{ t('routineIa.duration') }}
+                <select id="ia-duration" v-model="duration">
+                  <option v-for="n in [30,45,60,90]" :key="n" :value="n">{{ n }} min</option>
+                  <option value="custom">{{ t('routineIa.customDuration') }}</option>
+                </select>
+                <input
+                  v-if="duration === 'custom'" id="ia-minutes" v-model.number="customMinutes" type="number"
+                  min="20" max="180" step="1" required :aria-label="t('routineIa.customDuration')"
+                >
+              </label>
+              <label>{{ t('routineIa.level') }}
+                <select id="ia-level" v-model="experience" required>
+                  <option value="" disabled>{{ t('profile.choose') }}</option>
+                  <option v-for="item in levels" :key="item" :value="item">{{ t(`ex.levels.${item}`) }}</option>
+                </select>
+              </label>
             </div>
             <div class="ia-actions">
               <button ref="generateButton" class="primary" :disabled="busy || !validPreferences || mlState !== 'ready'">
@@ -196,11 +211,21 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               </div>
               <span class="ia-chip">{{ t(partial ? 'routineIa.partial' : 'routineIa.complete') }}</span>
             </header>
+            <ul v-if="proposal.motivos?.length">
+              <li v-for="reason in proposal.motivos" :key="reason">
+                {{ t(`routineIa.reasons.${reason}`) }}
+              </li>
+            </ul>
+            <p v-if="proposal.gruposSinCobertura.length" role="status">
+              {{ t('routineIa.uncovered', { groups: proposal.gruposSinCobertura.map(coverageName).join(', ') }) }}
+            </p>
+            <p>{{ t('routineIa.contextLimits') }}</p>
+            <p>{{ t('routineIa.estimateBasis') }}</p>
             <dl class="ia-facts ia-result-facts">
-              <div><dt>{{ t('routineIa.goal') }}</dt><dd>{{ chosenGoals.map(g => nameOf(g.nombre)).join(', ') }}</dd></div>
+              <div><dt>{{ t('routineIa.goal') }}</dt><dd>{{ chosenGoal ? nameOf(chosenGoal.nombre) : '—' }}</dd></div>
               <div><dt>{{ t('ex.group') }}</dt><dd>{{ chosenGroups.map(catalogName).join(", ") }}</dd></div>
               <div><dt>{{ t('routineIa.level') }}</dt><dd>{{ level }}</dd></div>
-              <div><dt>{{ t('routineIa.duration') }}</dt><dd>{{ t('routineIa.estimated', { estimated: proposal.minutosEstimados, available: minutes }) }}</dd></div>
+              <div><dt>{{ t('routineIa.duration') }}</dt><dd>{{ t('routineIa.estimated', { estimated, available: minutes }) }}</dd></div>
               <div><dt>{{ t('flow.exercises') }}</dt><dd>{{ routine.ejercicios.length }}</dd></div>
             </dl>
           </section>
@@ -244,13 +269,26 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <div><dt>{{ t('routineIa.reps') }}</dt><dd>{{ e.repsMin }}–{{ e.repsMax }}</dd></div>
                   <div><dt>{{ t('routineIa.rest') }}</dt><dd>{{ e.descanso }} s</dd></div>
                 </dl>
+                <p v-if="loadReference(e)">
+                  {{ t('routineIa.loadReference', { kg: loadReference(e)?.kg, days: loadReference(e)?.diasComparables }) }}
+                  <span v-if="loadReference(e)?.fechaReferencia">
+                    {{ t('routineIa.loadEvidence', { date: loadReference(e)?.fechaReferencia, reps: loadReference(e)?.repeticionesMinimas }) }}
+                  </span>
+                </p>
+                <p v-else>
+                  {{ t('routineIa.loadUnknown') }}
+                </p>
                 <div v-if="editing === e.idEjercicio" class="ia-grid ia-edit">
                   <label>{{ t('routineIa.sets') }}<input v-model.number="e.series" type="number" min="1" max="50" required></label>
                   <label>{{ t('routineIa.minReps') }}<input v-model.number="e.repsMin" type="number" min="1" max="1000" required></label>
                   <label>{{ t('routineIa.maxReps') }}<input v-model.number="e.repsMax" type="number" min="1" max="1000" required></label>
                   <label>{{ t('routineIa.restSeconds') }}<input v-model.number="e.descanso" type="number" min="0" max="3600" required></label>
+                  <label>{{ t('routineIa.loadNotes') }}<textarea v-model="e.notas" maxlength="1000" /></label>
                 </div>
                 <div class="ia-actions">
+                  <button v-if="loadReference(e) && !e.notas" type="button" class="secondary" @click="useReference(e)">
+                    {{ t('routineIa.useReference') }}
+                  </button>
                   <button type="button" class="secondary" :aria-expanded="editing === e.idEjercicio" @click="editing = editing === e.idEjercicio ? undefined : e.idEjercicio">
                     {{ t(editing === e.idEjercicio ? 'routineIa.done' : 'routineIa.edit') }}
                   </button>
@@ -267,8 +305,11 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 </div>
               </article>
             </div>
+            <p v-if="estimated > minutes" role="status">
+              {{ t('routineIa.overBudget') }}
+            </p>
             <div class="ia-panel ia-actions">
-              <button class="primary" :disabled="busy || !routineValid(routine)">
+              <button class="primary" :disabled="busy || !canSave">
                 {{ t('routineIa.save') }}
               </button>
               <button type="button" class="secondary" @click="edited ? confirmDiscard = true : discard()">

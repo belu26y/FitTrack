@@ -217,6 +217,63 @@ public class EntrenamientoRepository {
         db.update("UPDATE sesiones_entrenamiento SET estado=?,hora_fin=COALESCE(hora_fin,CURRENT_TIMESTAMP),duracion_segundos=COALESCE(duracion_segundos,GREATEST(0,EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-hora_inicio))::int)),fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_sesion=?",state.name(),id);
         return session(user,id);
     }
+    PersonalizacionJornada.Contexto contextoAutomatico(long usuario,
+            com.fittrack.backend.perfiles.PerfilResponse perfil, java.time.ZonedDateTime ahora) {
+        var hoy = ahora.toLocalDate();
+        var exposiciones = db.query("""
+            SELECT m.id_grupo_muscular,m.tipo_participacion,s.fecha_entrenamiento,s.hora_fin,count(*) AS series
+            FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
+            JOIN series_entrenamiento st USING(id_sesion_ejercicio)
+            JOIN ejercicios_musculos m ON m.id_ejercicio=e.id_ejercicio_realizado
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
+            GROUP BY m.id_grupo_muscular,m.tipo_participacion,s.fecha_entrenamiento,s.hora_fin
+            """, (r,i) -> new PersonalizacionJornada.Exposicion(r.getLong(1), "PRINCIPAL".equals(r.getString(2)),
+                r.getObject(3,LocalDate.class),r.getObject(4,OffsetDateTime.class),r.getInt(5)),
+                usuario,hoy.minusDays(6),hoy);
+        var plan = new ArrayList<PersonalizacionJornada.Planificado>();
+        for (int dia = 0; dia < 3; dia++) {
+            var fecha = hoy.plusDays(dia);
+            var grupos = db.queryForList("""
+                SELECT DISTINCT m.id_grupo_muscular
+                FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)
+                JOIN rutinas r USING(id_rutina) JOIN rutina_ejercicios e USING(id_rutina)
+                JOIN ejercicios_musculos m USING(id_ejercicio)
+                WHERE p.id_usuario=? AND p.estado='ACTIVO' AND p.fecha_inicio<=?
+                AND r.id_usuario=p.id_usuario AND r.activa
+                AND (p.fecha_fin IS NULL OR p.fecha_fin>=?) AND d.dia_semana=? AND NOT d.es_descanso
+                AND m.tipo_participacion='PRINCIPAL' AND NOT EXISTS (
+                  SELECT 1 FROM sesiones_entrenamiento s WHERE s.id_usuario=p.id_usuario
+                  AND s.estado='COMPLETADO' AND s.fecha_entrenamiento=? AND s.id_plan_dia_origen=d.id_plan_dia)
+                """,Long.class,usuario,fecha,fecha,Dia.values()[fecha.getDayOfWeek().getValue()-1].name(),fecha);
+            plan.add(new PersonalizacionJornada.Planificado(dia,Set.copyOf(grupos)));
+        }
+        var cargas = db.query("""
+            SELECT e.id_ejercicio_realizado,s.fecha_entrenamiento,t.carga_kg_normalizada,t.repeticiones
+            FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
+            JOIN serie_tramos t USING(id_sesion_ejercicio)
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
+            AND t.repeticiones>0 AND t.carga_kg_normalizada>0 AND t.orden=1
+            AND NOT EXISTS (SELECT 1 FROM serie_tramos extra WHERE extra.id_serie=t.id_serie AND extra.orden>1)
+            """, (r,i) -> new PersonalizacionJornada.SeriePrevia(r.getLong(1),r.getObject(2,LocalDate.class),
+                r.getBigDecimal(3),r.getInt(4)),usuario,hoy.minusDays(41),hoy);
+        boolean descansoHoy = Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)
+                WHERE p.id_usuario=? AND p.estado='ACTIVO' AND p.fecha_inicio<=?
+                AND (p.fecha_fin IS NULL OR p.fecha_fin>=?) AND d.dia_semana=? AND d.es_descanso)
+            """,Boolean.class,usuario,hoy,hoy,Dia.values()[hoy.getDayOfWeek().getValue()-1].name()));
+        var codigos = new HashMap<String,Long>();
+        db.query("SELECT codigo,id_grupo_muscular FROM grupos_musculares WHERE codigo IS NOT NULL", r -> {
+            String codigo = r.getString(1);
+            codigos.put("CORE".equals(codigo) ? "ABDOMINALES" : codigo,r.getLong(2));
+        });
+        var preferencias = db.query("""
+                SELECT inicio_gradual,limitar_equipo FROM preferencias_entrenamiento_web WHERE id_usuario=?
+                """,(r,i) -> List.of(r.getBoolean(1),r.getBoolean(2)),usuario)
+                .stream().findFirst().orElse(List.of(false,false));
+        return new PersonalizacionJornada.Contexto(ahora,perfil,exposiciones,plan,cargas,codigos,descansoHoy,
+                preferencias.get(0),preferencias.get(1));
+    }
+
     public Map<String,Object> progress(long user,LocalDate date) {
         var totals=one("SELECT count(*) AS completados,COALESCE(sum(duracion_segundos),0) AS segundos,count(*) FILTER(WHERE fecha_entrenamiento>=? AND fecha_entrenamiento<=?) AS semana,count(*) FILTER(WHERE fecha_entrenamiento>=? AND fecha_entrenamiento<=?) AS mes FROM sesiones_entrenamiento WHERE id_usuario=? AND estado='COMPLETADO'",date.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)),date,date.withDayOfMonth(1),date,user);
         totals.put("volumen",db.queryForObject("SELECT COALESCE(sum(st.carga_kg_normalizada*st.repeticiones),0) FROM serie_tramos st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) JOIN sesiones_entrenamiento s USING(id_sesion) WHERE s.id_usuario=? AND s.estado='COMPLETADO'",BigDecimal.class,user));

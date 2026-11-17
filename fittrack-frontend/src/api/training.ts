@@ -55,11 +55,15 @@ export function setValid(s: SetInput) { return segmentValid(s) && (s.segmentos?.
 export const blankSegment = (): SegmentInput => ({ repeticiones: null, carga: null, unidad: 'KG', duracion: null })
 export const addSet = (id: number, exercise: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/series`, 'POST')
 export const loadHistory = (exercise: number) => api<{ fecha: string; carga: number }[]>(`progreso/ejercicios/${exercise}/carga`)
-export interface IaContext { objetivos: { idObjetivo: number; nombre: string }[]; experiencia: string | null; disponibilidad: number | null; disponible: false; orientativa: true }
-export const getIaContext = () => api<IaContext>('rutinas/contexto-ia')
 export interface IaProposal { id: number; modeloAplicado: boolean; minutosEstimados: number; gruposSinCobertura: string[]; dias: Routine[]; version: string; cantidadSolicitada: number; cantidadGenerada: number }
-export const generateIa = (input: { objetivos: number[]; grupos: number[]; minutos: number }) =>
-  api<IaProposal>('rutinas/propuestas-ia/jornada', 'POST', input)
+export interface IaLoadReference { kg: number; diasComparables: number; fechaReferencia?: string; repeticionesMinimas?: number; tendencia: 'MENOR' | 'IGUAL' | 'MAYOR' }
+export interface AutomaticIaProposal extends IaProposal {
+  motivos: string[]
+  reglasPersonalizacion: string
+  cargasOrientativas: Record<number, IaLoadReference>
+}
+export const generateIa = (input: { objetivo: number; minutos: number; nivel: string }) =>
+  api<AutomaticIaProposal>(`rutinas/propuestas-ia/jornada-automatica?${zone()}`, 'POST', input)
 export const saveIa = (id: number, routine: Routine) => api<Routine>(`rutinas/propuestas-ia/${id}/guardar`, 'POST', routine)
 export const discardIa = (id: number) => api<void>(`rutinas/propuestas-ia/${id}/descartar`, 'POST')
 

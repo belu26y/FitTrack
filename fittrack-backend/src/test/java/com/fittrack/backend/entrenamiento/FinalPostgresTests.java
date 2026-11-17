@@ -116,6 +116,182 @@ class FinalPostgresTests {
         return mvc.perform(multipart("/api/v1/ejercicios/"+id+"/imagen").file(new org.springframework.mock.web.MockMultipartFile("archivo",name,type,bytes)).header("Authorization",bearer));
     }
 
+    @Test void jornadaAutomaticaPersisteSoloReferenciasComparablesYManejaFallos() throws Exception {
+        long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
+        long ejercicio = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        for (int dias : List.of(8, 10)) {
+            long sesion = start();
+            for (int i : List.of(1,2)) write("PUT",seriesPath(sesion,exercise(sesion),i),
+                    "{\"repeticiones\":8,\"carga\":"+(dias==8?25:30)+",\"unidad\":\"KG\"}").andExpect(status().isOk());
+            write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento = fecha_entrenamiento - ? WHERE id_sesion=?", dias,sesion);
+        }
+        var proveedor = org.mockito.Mockito.mock(com.fittrack.backend.ml.MlClient.class);
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var controller = new RutinaIaController(context.getBean(EntrenamientoService.class),proveedor,jdbc,mapper);
+        var usuario = new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
+        var solicitud = new RutinaIaController.JornadaAutomatica(goal,90,"AVANZADO");
+        org.mockito.Mockito.when(proveedor.generarJornada(org.mockito.ArgumentMatchers.anyMap())).thenAnswer(invocacion -> {
+            Map<String,Object> payload = invocacion.getArgument(0);
+            assertEquals(Set.of("objetivos","grupos","nivel","minutos","candidatos"),payload.keySet());
+            return mapper.readTree("""
+              {"modelo":"random_forest_prioridad","version":"%s","reglas":"jornada-v1","modeloAplicado":true,
+               "cantidadSolicitada":1,"cantidadGenerada":1,"minutosEstimados":14,"gruposSinCobertura":[],
+               "ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":5,"repsMax":8,"descanso":150}]}
+              """.formatted("a".repeat(64),ejercicio));
+        });
+        var respuesta = mapper.valueToTree(controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz"));
+        var carga = respuesta.path("cargasOrientativas").path(Long.toString(ejercicio));
+        assertEquals(25,carga.path("kg").asInt());
+        assertEquals(2,carga.path("diasComparables").asInt());
+        assertEquals("MENOR",carga.path("tendencia").asString());
+        assertEquals(LocalDate.now(ZoneId.of("America/La_Paz")).minusDays(8).toString(),
+                carga.path("fechaReferencia").asString());
+        assertEquals(8,carga.path("repeticionesMinimas").asInt());
+        assertTrue(jdbc.queryForObject("""
+            SELECT resultado_generado->'cargasOrientativas'->?->>'tendencia'='MENOR'
+            FROM solicitudes_rutina_ia WHERE id_solicitud=?
+            """,Boolean.class,Long.toString(ejercicio),respuesta.path("id").asLong()));
+
+        var fallos = List.of(new org.springframework.web.client.ResourceAccessException("Conexión local"),
+                new org.springframework.web.client.ResourceAccessException("Timeout",new java.net.SocketTimeoutException()),
+                new org.springframework.web.client.RestClientException("JSON inválido"));
+        for (var fallo : fallos) {
+            org.mockito.Mockito.doThrow(fallo).when(proveedor).generarJornada(org.mockito.ArgumentMatchers.anyMap());
+            var error = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                    () -> controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz"));
+            assertEquals(fallo instanceof org.springframework.web.client.ResourceAccessException ? 503 : 502,
+                    error.getStatusCode().value());
+        }
+        org.mockito.Mockito.doReturn(mapper.readTree("""
+            {"modelo":"random_forest_prioridad","version":"%s","reglas":"jornada-v1","modeloAplicado":false,
+            "cantidadSolicitada":1,"cantidadGenerada":0,"minutosEstimados":0,"gruposSinCobertura":["PECHO"],"ejercicios":[]}
+            """.formatted("a".repeat(64)))).when(proveedor).generarJornada(org.mockito.ArgumentMatchers.anyMap());
+        assertEquals(422,assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz")).getStatusCode().value());
+        org.mockito.Mockito.doReturn(mapper.readTree("""
+            {"modelo":"random_forest_prioridad","version":"%s","reglas":"jornada-v1","modeloAplicado":false,
+            "cantidadSolicitada":1,"cantidadGenerada":0,"minutosEstimados":0,"ejercicios":[]}
+            """.formatted("a".repeat(64)))).when(proveedor).generarJornada(org.mockito.ArgumentMatchers.anyMap());
+        assertEquals(502,assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz")).getStatusCode().value());
+        assertEquals(5,jdbc.queryForObject("""
+            SELECT count(*) FROM solicitudes_rutina_ia WHERE id_usuario=? AND estado='ERROR' AND resultado_generado IS NULL
+            """,Integer.class,user));
+    }
+
+    @Test @EnabledIfEnvironmentVariable(named = "FITTRACK_JORNADA_QA", matches = "true")
+    void preferenciasDePerfilCambianEquipoYVolumenSinCambiarElContratoAnterior() throws Exception {
+        String ruta = "/api/v1/perfil/web/entrenamiento";
+        mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.limitarEquipo").value(false));
+        write("PUT",ruta,"{\"inicioGradual\":true,\"limitarEquipo\":true,\"equipos\":[999999]}")
+                .andExpect(status().isBadRequest());
+        String prefs = "{\"inicioGradual\":true,\"limitarEquipo\":true,\"equipos\":[]}";
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
+        String generar = "/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz";
+        String entrada = "{\"objetivo\":"+goal+",\"minutos\":90,\"nivel\":\"AVANZADO\"}";
+        var base = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        write("PUT",ruta,prefs.replace("\"inicioGradual\":true","\"inicioGradual\":false"))
+                .andExpect(status().isOk());
+        var soloEquipo = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertNotEquals(base.path("dias"),soloEquipo.path("dias"));
+        assertTrue(soloEquipo.path("dias").get(0).path("ejercicios").get(0).path("series").asInt() > 2);
+
+        write("PUT",ruta,prefs).andExpect(status().isOk()).andExpect(jsonPath("$.inicioGradual").value(true));
+        var adaptada = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        var original = base.path("dias").get(0).path("ejercicios");
+        var ejercicios = adaptada.path("dias").get(0).path("ejercicios");
+        assertNotEquals(original,ejercicios);
+        for (var ejercicio : ejercicios) {
+            assertEquals(2,ejercicio.path("series").asInt());
+            assertEquals(0,jdbc.queryForObject("""
+                SELECT count(*) FROM ejercicios_equipamientos q JOIN equipamientos e USING(id_equipamiento)
+                WHERE q.id_ejercicio=? AND e.codigo IS DISTINCT FROM 'CORPORAL'
+                """,Integer.class,ejercicio.path("idEjercicio").asLong()));
+        }
+        assertTrue(adaptada.path("motivos").toString().contains("EQUIPO_DISPONIBLE"));
+        assertTrue(adaptada.path("minutosEstimados").asInt() < soloEquipo.path("minutosEstimados").asInt());
+
+        long barra = jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
+        write("PUT",ruta,prefs.replace("[]","["+barra+"]")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.equipos[0]").value(barra));
+        String perfil = "{\"nombre\":\"Prueba\",\"fechaNacimiento\":\"1981-01-01\",\"estaturaCm\":%d,"
+                + "\"pesoKg\":70,\"disponibilidadSemanal\":3,\"genero\":\"MUJER\"}";
+        write("PUT","/api/v1/perfil/web",perfil.formatted(155)).andExpect(status().isOk());
+        var personaBaja = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        write("PUT","/api/v1/perfil/web",perfil.formatted(181)).andExpect(status().isOk());
+        var personaAlta = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertEquals(personaBaja.path("dias"),personaAlta.path("dias"));
+        assertEquals(personaBaja.path("cargasOrientativas"),personaAlta.path("cargasOrientativas"));
+        var credencial = bearer;
+        bearer = bearer(createUser());
+        mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.inicioGradual").value(false));
+        bearer = credencial;
+    }
+
+    @Test @EnabledIfEnvironmentVariable(named = "FITTRACK_JORNADA_QA", matches = "true")
+    void jornadaAutomaticaConModeloRealRespetaHistorialTiempoYAislamiento() throws Exception {
+        long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
+        String auto = "/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz";
+        String solicitud = "{\"objetivo\":" + goal + ",\"minutos\":30,\"nivel\":\"PRINCIPIANTE\"}";
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var corta = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
+                .andExpect(jsonPath("$.minutosEstimados").value(org.hamcrest.Matchers.lessThanOrEqualTo(30)))
+                .andExpect(jsonPath("$.cargasOrientativas").isEmpty())
+                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v2"))
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(corta.get("modeloAplicado").asBoolean());
+        assertTrue(corta.get("version").asString().matches("[a-f0-9]{64}"));
+        String ownerBearer = bearer;
+        bearer = bearer(createUser());
+        long externo = start();
+        write("PUT",seriesPath(externo,exercise(externo),1),set()).andExpect(status().isOk());
+        write("PUT","/api/v1/sesiones/"+externo+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        bearer = ownerBearer;
+        var aislada = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertEquals(corta.get("dias"),aislada.get("dias"));
+        assertEquals(corta.get("motivos"),aislada.get("motivos"));
+
+        var larga = mapper.readTree(write("POST",auto,solicitud.replace("30","90")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.minutosEstimados").value(org.hamcrest.Matchers.lessThanOrEqualTo(90)))
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(larga.get("cantidadGenerada").asInt() > corta.get("cantidadGenerada").asInt());
+        assertEquals("GENERADA",jdbc.queryForObject("SELECT estado FROM solicitudes_rutina_ia WHERE id_solicitud=?",String.class,larga.get("id").asLong()));
+        assertNull(jdbc.queryForObject("SELECT id_grupo_muscular_solicitado FROM solicitudes_rutina_ia WHERE id_solicitud=?",Long.class,larga.get("id").asLong()));
+        write("POST","/api/v1/rutinas/propuestas-ia/"+larga.get("id").asLong()+"/guardar",
+                larga.get("dias").get(0).toString()).andExpect(status().isOk());
+
+        long rutinaReciente = id(write("POST","/api/v1/rutinas",routineBody().replace("\"series\":3","\"series\":6"))
+                .andExpect(status().isCreated()));
+        write("PUT","/api/v1/plan-actual",plan(rutinaReciente,false)).andExpect(status().isOk());
+        long sesion = id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk()));
+        for (int i=1;i<=6;i++) write("PUT",seriesPath(sesion,exercise(sesion),i),set()).andExpect(status().isOk());
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        var personal = mapper.readTree(write("POST",auto,solicitud.replace("30","90")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertTrue(personal.get("motivos").toString().contains("TRABAJO_RECIENTE"));
+        assertNotEquals(larga.get("dias").get(0).get("grupos"),personal.get("dias").get(0).get("grupos"));
+
+        String perfil = "{\"nombre\":\"Prueba\",\"fechaNacimiento\":\"1981-01-01\",\"estaturaCm\":175,"
+                + "\"pesoKg\":70,\"nivelExperiencia\":\"PRINCIPIANTE\",\"disponibilidadSemanal\":3,"
+                + "\"genero\":\"MUJER\",\"idsObjetivos\":["+goal+"]}";
+        write("PUT","/api/v1/perfil",perfil).andExpect(status().isOk()).andExpect(jsonPath("$.genero").value("MUJER"));
+        String anterior = "{\"objetivos\":["+goal+"],\"grupos\":["+group+"],\"minutos\":30}";
+        long idAnterior = id(write("POST","/api/v1/rutinas/propuestas-ia/jornada",anterior).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reglasPersonalizacion").doesNotExist()));
+        write("POST","/api/v1/rutinas/propuestas-ia/"+idAnterior+"/descartar","{}").andExpect(status().isNoContent());
+        write("POST",auto.replace("America/La_Paz","NoExiste"),solicitud).andExpect(status().isBadRequest());
+    }
+
     @Test void sesionesNuevasSinPerfilActualizanTendenciaYNotificacion() throws Exception {
         String trends = "/api/v1/progreso/tendencias";
         write("POST", trends, "{}").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
