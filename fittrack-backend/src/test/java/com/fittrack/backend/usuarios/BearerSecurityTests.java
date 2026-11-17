@@ -3,6 +3,7 @@ package com.fittrack.backend.usuarios;
 import java.time.*;
 import java.util.*;
 import jakarta.servlet.Filter;
+import com.fittrack.backend.perfiles.*;
 import org.junit.jupiter.api.*;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -26,7 +27,7 @@ class BearerSecurityTests {
     static final String KEY = "TEST-ONLY-FICTITIOUS-KEY-0123456789-ABCDEF";
     @Configuration @EnableWebMvc @EnableWebSecurity
     @Import({SecurityConfig.class, MeController.class, Probe.class, LoginController.class,
-            UsuarioController.class, SesionController.class, GoogleLoginController.class})
+            UsuarioController.class, SesionController.class, GoogleLoginController.class, PerfilController.class})
     static class Config {
         @Bean TokenService tokens() { return new TokenService(KEY); }
         @Bean UsuarioRepository usuarios() { return mock(UsuarioRepository.class); }
@@ -35,6 +36,7 @@ class BearerSecurityTests {
         @Bean GoogleLoginService google() { return mock(GoogleLoginService.class); }
         @Bean UsuarioService registro() { return mock(UsuarioService.class); }
         @Bean VerificacionCorreoService correo() { return mock(VerificacionCorreoService.class); }
+        @Bean PerfilService perfiles() { return mock(PerfilService.class); }
         @Bean SesionService sesiones() { return mock(SesionService.class); }
     }
     @RestController
@@ -80,6 +82,35 @@ class BearerSecurityTests {
                 .andExpect(status().isNoContent());
         verify(google).vincular(new LoginResponse.UsuarioResumen(7L, usuario.getCorreo(), "USUARIO"),
                 "test-password", "test-token");
+    }
+
+    @Test void elPerfilWebExigeGeneroSinCambiarElContratoMovil() throws Exception {
+        var ruta = "/api/v1/perfil";
+        var web = ruta + "/web";
+        var json = """
+                {"nombre":"Ana","fechaNacimiento":"1995-06-15"}
+                """.strip();
+        var perfiles = context.getBean(PerfilService.class);
+        clearInvocations(perfiles);
+        mvc.perform(put(web).contentType("application/json").content(json))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put(web).header("Authorization", bearer()).contentType("application/json").content(json))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").value("Selecciona Hombre o Mujer."));
+        for (String genero : List.of("NO_ESPECIFICADO", "NO_BINARIO", "OTRO", "INVALIDO")) {
+            var cuerpo = json.substring(0, json.length() - 1) + ",\"genero\":\"" + genero + "\"}";
+            mvc.perform(put(web).header("Authorization", bearer()).contentType("application/json").content(cuerpo))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(perfiles);
+
+        var identidad = new LoginResponse.UsuarioResumen(7L, usuario.getCorreo(), "USUARIO");
+        for (String genero : Arrays.asList(null, "NO_BINARIO", "HOMBRE", "MUJER")) {
+            var cuerpo = genero == null ? json : json.substring(0, json.length() - 1) + ",\"genero\":\"" + genero + "\"}";
+            mvc.perform(put("HOMBRE".equals(genero) || "MUJER".equals(genero) ? web : ruta)
+                    .header("Authorization", bearer()).contentType("application/json").content(cuerpo))
+                    .andExpect(status().isOk());
+            verify(perfiles).guardar(eq(identidad), argThat(r -> Objects.equals(r.genero(), genero)));
+        }
     }
 
     @Test void despachoInternoConservaElErrorSinAbrirRutas() throws Exception {

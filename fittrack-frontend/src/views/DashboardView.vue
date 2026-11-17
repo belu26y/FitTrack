@@ -37,7 +37,7 @@ onMounted(() => { void profile.load(); void loadToday() })
         {{ t('profile.retry') }}
       </button>
     </p>
-    <section v-else-if="profile.profile && !profile.profile.perfilCompleto && !profile.deferred" class="profile-invitation" aria-labelledby="onboarding-title">
+    <section v-else-if="profile.profile && !profile.completeForWeb && !profile.deferred" class="profile-invitation" aria-labelledby="onboarding-title">
       <h2 id="onboarding-title">
         {{ t('profile.inviteTitle') }}
       </h2>

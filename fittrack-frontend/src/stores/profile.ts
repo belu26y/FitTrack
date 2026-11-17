@@ -1,11 +1,12 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useAuthStore } from './auth'
-import { getProfile, putProfile } from '../api/profile'
+import { getProfile, profileGenders, putProfile } from '../api/profile'
 import type { Profile, ProfileInput } from '../types/profile'
 export const useProfileStore = defineStore('profile', () => {
   const auth = useAuthStore()
   const profile = ref<Profile | null>(null)
+  const completeForWeb = computed(() => !!profile.value?.perfilCompleto && profileGenders.includes(profile.value.genero ?? ''))
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(false)
@@ -37,5 +38,5 @@ export const useProfileStore = defineStore('profile', () => {
       return current === generation ? result : null
     } finally { if (current === generation) saving.value = false }
   }
-  return { profile, loading, saving, error, deferred, load, save }
+  return { profile, completeForWeb, loading, saving, error, deferred, load, save }
 })

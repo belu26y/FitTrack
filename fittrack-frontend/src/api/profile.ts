@@ -2,7 +2,8 @@ import { useAuthStore } from '../stores/auth'
 import type { Goal, Profile, ProfileInput } from '../types/profile'
 export const getProfile = () => useAuthStore().authorized<Profile>('/api/v1/perfil')
 export const getGoals = () => useAuthStore().authorized<Goal[]>('/api/v1/objetivos')
-export const putProfile = (input: ProfileInput) => useAuthStore().authorized<Profile>('/api/v1/perfil', { method: 'PUT', body: JSON.stringify(input) })
+export const putProfile = (input: ProfileInput) => useAuthStore().authorized<Profile>('/api/v1/perfil/web', { method: 'PUT', body: JSON.stringify(input) })
+export const profileGenders = ['HOMBRE', 'MUJER']
 export function localDate(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
@@ -22,6 +23,6 @@ export function profileErrors(input: ProfileInput, today = new Date()): Partial<
   if (!['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO'].includes(input.nivelExperiencia ?? '')) errors.nivelExperiencia = 'profile.required'
   if (!Number.isInteger(input.disponibilidadSemanal) || input.disponibilidadSemanal! < 1 || input.disponibilidadSemanal! > 7) errors.disponibilidadSemanal = 'profile.required'
   if (!input.idsObjetivos.length || input.idsObjetivos.some(id => !Number.isInteger(id) || id <= 0)) errors.idsObjetivos = 'profile.goalsRequired'
-  if (input.genero && !['NO_ESPECIFICADO', 'MUJER', 'HOMBRE', 'NO_BINARIO', 'OTRO'].includes(input.genero)) errors.genero = 'profile.required'
+  if (!profileGenders.includes(input.genero ?? '')) errors.genero = 'profile.genderRequired'
   return errors
 }

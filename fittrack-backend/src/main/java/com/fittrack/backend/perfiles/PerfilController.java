@@ -24,6 +24,13 @@ public class PerfilController {
             @Valid @RequestBody PerfilRequest solicitud) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(servicio.guardar(usuario, solicitud));
     }
+    @PutMapping("/api/v1/perfil/web")
+    public ResponseEntity<PerfilResponse> guardarWeb(@AuthenticationPrincipal UsuarioResumen usuario,
+            @Valid @RequestBody PerfilRequest solicitud) {
+        if (!"HOMBRE".equals(solicitud.genero()) && !"MUJER".equals(solicitud.genero()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecciona Hombre o Mujer.");
+        return guardar(usuario, solicitud);
+    }
     @GetMapping("/api/v1/objetivos")
     public List<ObjetivoResponse> objetivos() { return servicio.objetivosActivos(); }
 

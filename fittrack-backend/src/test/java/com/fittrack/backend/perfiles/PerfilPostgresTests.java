@@ -114,6 +114,21 @@ class PerfilPostgresTests {
         save(body()).andExpect(status().isOk()).andExpect(jsonPath("$.perfilCompleto").value(true));
         assertNull(jdbc.queryForObject("SELECT contrasena_hash FROM usuarios WHERE id_usuario=?", String.class, user));
     }
+    @Test void seleccionWebValidaYPersisteSobreUnPerfilHistorico() throws Exception {
+        save(body().replace("\"genero\":null", "\"genero\":\"NO_BINARIO\"")).andExpect(status().isOk());
+        var ruta = "/api/v1/perfil/web";
+        mvc.perform(put(ruta).header("Authorization", bearer).contentType("application/json").content(body()))
+                .andExpect(status().isBadRequest());
+        assertEquals("NO_BINARIO", jdbc.queryForObject("SELECT genero FROM perfiles WHERE id_usuario=?", String.class, user));
+        for (String genero : List.of("HOMBRE", "MUJER")) {
+            mvc.perform(put(ruta).header("Authorization", bearer).contentType("application/json")
+                            .content(body().replace("\"genero\":null", "\"genero\":\"" + genero + "\"")))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.genero").value(genero));
+            assertEquals(genero, jdbc.queryForObject("SELECT genero FROM perfiles WHERE id_usuario=?", String.class, user));
+        }
+        assertEquals(1, count("perfiles"));
+    }
+
     @Test void putIdempotenteNoDuplicaMedicionesNiObjetivos() throws Exception {
         save(body()).andExpect(status().isOk());
         save(body().replace("62.5", "62.50")).andExpect(status().isOk());

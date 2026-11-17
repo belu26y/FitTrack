@@ -5,7 +5,7 @@ import { useRouter } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
 import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import { ApiError } from '../api/client'
-import { getGoals, localDate, profileErrors } from '../api/profile'
+import { getGoals, localDate, profileErrors, profileGenders } from '../api/profile'
 import { useProfileStore } from '../stores/profile'
 import { useToastStore } from '../stores/toast'
 import type { Goal, ProfileInput } from '../types/profile'
@@ -24,7 +24,6 @@ let alive = true
 const form = reactive<ProfileInput>({ nombre: '', apellidos: '', nombreUsuario: '', fechaNacimiento: '', estaturaCm: null, pesoKg: null, nivelExperiencia: null, disponibilidadSemanal: null, idsObjetivos: [], genero: null })
 const personalFields = ['nombre', 'apellidos', 'nombreUsuario', 'fechaNacimiento'] as const
 const levels = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO']
-const genders = ['NO_ESPECIFICADO', 'MUJER', 'HOMBRE', 'NO_BINARIO', 'OTRO']
 const minimumDate = new Date(); minimumDate.setFullYear(minimumDate.getFullYear() - 120)
 const errors = computed(() => submitted.value ? profileErrors(form) : {})
 function goalName(goal: Goal) { const key = `profile.goals.${goal.nombre}`; return te(key) ? t(key) : goal.nombre }
@@ -35,7 +34,7 @@ async function load() {
     if (!alive) return
     if (store.error || !store.profile) { loadError.value = true; return }
     const p = store.profile
-    Object.assign(form, { nombre: p.nombre ?? '', apellidos: p.apellidos ?? '', nombreUsuario: p.nombreUsuario ?? '', fechaNacimiento: p.fechaNacimiento ?? '', estaturaCm: p.estaturaCm, pesoKg: p.pesoKg, nivelExperiencia: p.nivelExperiencia, disponibilidadSemanal: p.disponibilidadSemanal, idsObjetivos: p.objetivos.map(goal => goal.idObjetivo), genero: p.genero })
+    Object.assign(form, { nombre: p.nombre ?? '', apellidos: p.apellidos ?? '', nombreUsuario: p.nombreUsuario ?? '', fechaNacimiento: p.fechaNacimiento ?? '', estaturaCm: p.estaturaCm, pesoKg: p.pesoKg, nivelExperiencia: p.nivelExperiencia, disponibilidadSemanal: p.disponibilidadSemanal, idsObjetivos: p.objetivos.map(goal => goal.idObjetivo), genero: profileGenders.includes(p.genero ?? '') ? p.genero : null })
     goals.value = catalog; ready.value = true
   } catch { if (alive) loadError.value = true }
 }
@@ -91,15 +90,16 @@ onUnmounted(() => { alive = false })
           </div>
           <div class="profile-field">
             <label for="profile-genero">{{ t('profile.fields.genero') }}</label>
-            <select id="profile-genero" v-model="form.genero" :aria-invalid="!!errors.genero" aria-describedby="gender-help">
-              <option :value="null">
-                {{ t('profile.optional') }}
+            <select id="profile-genero" v-model="form.genero" required :aria-invalid="!!errors.genero" :aria-describedby="errors.genero ? 'gender-help error-genero' : 'gender-help'">
+              <option :value="null" disabled>
+                {{ t('profile.genderPlaceholder') }}
               </option>
-              <option v-for="gender in genders" :key="gender" :value="gender">
+              <option v-for="gender in profileGenders" :key="gender" :value="gender">
                 {{ t(`profile.genders.${gender}`) }}
               </option>
             </select>
             <small id="gender-help">{{ t('profile.genderHelp') }}</small>
+            <small v-if="errors.genero" id="error-genero" class="error">{{ t(errors.genero) }}</small>
           </div>
           <div class="profile-field">
             <label for="profile-email">{{ t('profile.email') }}</label>
@@ -168,7 +168,7 @@ onUnmounted(() => { alive = false })
           {{ t(store.saving ? 'profile.saving' : 'profile.save') }}
         </button>
         <button class="text-button" type="button" :disabled="store.saving" @click="later">
-          {{ t(store.profile?.perfilCompleto ? 'profile.back' : 'profile.later') }}
+          {{ t(store.completeForWeb ? 'profile.back' : 'profile.later') }}
         </button>
       </div>
     </form>

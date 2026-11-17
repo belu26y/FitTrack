@@ -14,7 +14,7 @@ import type { Profile, ProfileInput } from '../types/profile'
 
 const user = { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }
 const empty: Profile = { identidad: user, nombre: null, apellidos: null, nombreUsuario: null, fechaNacimiento: null, edad: null, estaturaCm: null, pesoKg: null, nivelExperiencia: null, disponibilidadSemanal: null, objetivos: [], genero: null, perfilCompleto: false }
-const input: ProfileInput = { nombre: 'Ana', apellidos: 'Pérez', nombreUsuario: 'ana_fit', fechaNacimiento: '1995-06-15', estaturaCm: 165.5, pesoKg: 62.5, nivelExperiencia: 'PRINCIPIANTE', disponibilidadSemanal: 3, idsObjetivos: [1], genero: null }
+const input: ProfileInput = { nombre: 'Ana', apellidos: 'Pérez', nombreUsuario: 'ana_fit', fechaNacimiento: '1995-06-15', estaturaCm: 165.5, pesoKg: 62.5, nivelExperiencia: 'PRINCIPIANTE', disponibilidadSemanal: 3, idsObjetivos: [1], genero: 'MUJER' }
 const complete: Profile = { ...empty, ...input, objetivos: [{ idObjetivo: 1, nombre: 'GANAR_MASA_MUSCULAR' }], perfilCompleto: true }
 const reply = (body: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(body), { status })
 let wrapper: VueWrapper | undefined
@@ -26,8 +26,9 @@ function network(initial = empty) {
     if (url.endsWith('/no-leidas')) return reply({ noLeidas: 0 })
     if (url.includes('/entrenamiento-hoy')) return reply({ estado: 'SIN_PLAN', fecha: '2026-11-10', dia: 'MARTES' })
     if (url.endsWith('/api/v1/objetivos')) return reply([{ idObjetivo: 1, nombre: 'GANAR_MASA_MUSCULAR' }, { idObjetivo: 2, nombre: 'AUMENTAR_FUERZA' }])
-    if (url.endsWith('/api/v1/perfil')) {
-      if (init?.method === 'PUT') current = { ...complete, ...JSON.parse(init.body as string) }
+    if (url.endsWith('/api/v1/perfil') && !init?.method) return reply(current)
+    if (url.endsWith('/api/v1/perfil/web') && init?.method === 'PUT') {
+      current = { ...complete, ...JSON.parse(init.body as string) }
       return reply(current)
     }
     if (url.endsWith('/logout')) return reply(null, 204)
@@ -54,6 +55,7 @@ async function fill(view: VueWrapper) {
   for (const field of ['nombre', 'apellidos', 'nombreUsuario', 'fechaNacimiento', 'estaturaCm', 'pesoKg', 'nivelExperiencia', 'disponibilidadSemanal'] as const)
     await view.get(`#profile-${field}`).setValue(String(input[field]))
   await view.get('.goal-choice input').setValue(true)
+  await view.get('#profile-genero').setValue(input.genero!)
 }
 
 it('loads own profile, active goals and read-only identity using Bearer', async () => {
@@ -136,6 +138,7 @@ it('restores multiple saved goals and redirects after editing an existing profil
   const { view, router } = await page('/app/perfil', network(existing))
   expect(view.findAll('.goal-choice.selected')).toHaveLength(2)
   await view.get('#profile-nombre').setValue('Ana María')
+  await view.get('#profile-genero').setValue('HOMBRE')
   await view.get('form').trigger('submit'); await flushPromises()
   expect(router.currentRoute.value.path).toBe('/app')
   expect(view.get('.app-toast').text()).toBe('Cambios guardados correctamente')
@@ -182,8 +185,20 @@ it('switches labels, goals and gender options to English', async () => {
   expect(view.get('h1').text()).toBe('Your profile')
   expect(view.get('label[for="profile-nombre"]').text()).toBe('First names')
   expect(view.get('#profile-idsObjetivos').text()).toContain('Gain muscle mass')
-  expect(view.get('#profile-genero').text()).toContain('Prefer not to specify')
+  expect(view.findAll('#profile-genero option').map(option => option.text())).toEqual(['Select an option', 'Man', 'Woman'])
 })
+it.each([null, 'NO_ESPECIFICADO', 'NO_BINARIO', 'OTRO'])('invites an existing profile with gender %s to choose without blocking access', async genero => {
+  const { view, router, store, fetch } = await page('/app', network({ ...complete, genero }))
+  expect(view.find('.today-panel').exists()).toBe(true)
+  expect(view.find('.profile-invitation').exists()).toBe(true)
+  await router.push('/app/perfil'); await flushPromises()
+  expect(store.profile?.genero).toBe(genero)
+  expect((view.get('#profile-genero').element as HTMLSelectElement).selectedIndex).toBe(0)
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('#error-genero').text()).toBe('Selecciona Hombre o Mujer.')
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+})
+
 it('validates dates, physical limits, aliases, experience and weekly availability', () => {
   const today = new Date(2026, 10, 9)
   expect(profileErrors(input, today)).toEqual({})
