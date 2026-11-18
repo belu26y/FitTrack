@@ -754,7 +754,7 @@
     "title": "Dosificación orientativa",
     "duration": "Estimación por ejercicio: {seconds} s, incluida la transición.",
     "history": "Historial: {state}. Días comparables: {days}.",
-    "effort": "No se registra esfuerzo percibido: no se infiere intensidad ni se aumentan kilogramos.",
+    "effort": "No hay RIR histórico elegible para este ejercicio. No se infiere esfuerzo ni se aumentan kilogramos.",
     "edited": "Has ajustado la dosificación. La explicación inicial ya no describe estos valores.",
     "states": {
       "SIN_HISTORIAL": "sin registros",
@@ -784,5 +784,14 @@
     },
     "timeLimit": "Los {available} minutos son un límite máximo. Se seleccionaron {selected} ejercicios y su dosificación individual puede dar una sesión más corta. No se añaden series para llenar tiempo.",
     "extraCandidates": "Hay otros candidatos compatibles, pero no se incluyen todos por disponer de más tiempo. Se conserva la selección acotada del motor y tus restricciones."
+  },
+  "rir": {
+    "label": "Repeticiones en reserva (RIR), opcional",
+    "unknown": "No sé / sin registrar",
+    "help": "¿Cuántas repeticiones más crees que habrías podido hacer al terminar esta serie? 0 significa ninguna más; vacío significa desconocido. Registra un entero entre 0 y 10. Es una percepción, no una medición de fuerza. Si hubo descensos, responde sobre la serie completa; no se mezclará con series simples para comparar.",
+    "recorded": "RIR declarado: {value}",
+    "notRecorded": "RIR no registrado",
+    "reference": "Referencia subjetiva repetida: declaraste RIR {min}–{max} en {days} días comparables. Sirve para revisar tu esfuerzo; RIR no cambia automáticamente series, repeticiones ni kilogramos.",
+    "insufficient": "Hay RIR registrados, pero faltan respuestas repetidas suficientes o condiciones comparables. No se realiza un ajuste por RIR."
   }
 }

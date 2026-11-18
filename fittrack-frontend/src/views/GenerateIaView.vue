@@ -299,7 +299,15 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 <section v-if="dosage(e)" class="ia-dosage" :aria-label="t('dosage.title')">
                   <p>{{ t('dosage.duration', { seconds: dosage(e)?.segundos }) }}</p>
                   <p>{{ t('dosage.history', { state: t('dosage.states.' + dosage(e)?.historial.estado), days: dosage(e)?.historial.dias }) }}</p>
-                  <p>{{ t('dosage.effort') }}</p>
+                  <p v-if="dosage(e)?.rir?.estado === 'REFERENCIA_REPETIDA'" class="rir-reference">
+                    {{ t('rir.reference', { min: dosage(e)?.rir?.minimo, max: dosage(e)?.rir?.maximo, days: dosage(e)?.rir?.dias }) }}
+                  </p>
+                  <p v-else-if="dosage(e)?.rir && dosage(e)?.rir?.estado !== 'SIN_RIR'" class="rir-abstention">
+                    {{ t('rir.insufficient') }}
+                  </p>
+                  <p v-else>
+                    {{ t('dosage.effort') }}
+                  </p>
                   <ul>
                     <li v-for="reason in dosage(e)?.seleccion" :key="reason">
                       {{ t('dosage.reasons.' + reason) }}

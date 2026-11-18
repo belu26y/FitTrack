@@ -27,6 +27,19 @@ public final class EntrenamientoDto {
         @Size(max=63) public List<@NotNull @Valid Segmento> segmentos;
         @Valid private ConfiguracionCarga contextoCarga;
         private boolean contextoEnviado;
+        @Min(0) @Max(10) private Integer rir;
+        private boolean rirEnviado;
+        @com.fasterxml.jackson.annotation.JsonSetter("rir")
+        public void setRir(tools.jackson.databind.JsonNode valor) {
+            rirEnviado=true;
+            if(valor==null || valor.isNull()) { rir=null;return; }
+            if(!valor.isIntegralNumber() || !valor.canConvertToInt())
+                throw new IllegalArgumentException("RIR debe ser un entero entre 0 y 10 o null.");
+            rir=valor.intValue();
+        }
+        Integer rir() { return rir; }
+        boolean rirEnviado() { return rirEnviado; }
+
 
         @com.fasterxml.jackson.annotation.JsonSetter("contextoCarga")
         public void setContextoCarga(ConfiguracionCarga valor) {

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
-const root = path.resolve('fittrack-frontend/dist');
+const root = path.resolve(process.env.FITTRACK_BROWSER_DIST || 'fittrack-frontend/dist');
 const output = path.resolve('fittrack-backend/target/personalizacion-browser');
 const runtime = JSON.parse(fs.readFileSync(path.join(output, 'runtime.json'), 'utf8'));
 // Authentication bootstrap uses a real test JWT. Every domain request reaches the real HTTP backend.
@@ -108,7 +108,7 @@ async function run() {
       await preferences(false,false);
       const base=await generate();assert.ok(base.names.length>0);assert.ok(base.sets.every(n=>n<=2));
       assert.ok(await evaluate("document.querySelectorAll('.ia-dosage').length>0"));
-      assert.ok(await evaluate("document.body.innerText.includes('No se registra esfuerzo')"));
+      assert.ok(await evaluate("document.body.innerText.includes('No hay RIR histórico elegible')"));
       assert.ok(await evaluate("document.body.innerText.includes('Propuesta completa')"));
       await screenshot('rutina-base');await discard();
       await preferences(false,true);
@@ -183,7 +183,7 @@ async function run() {
       assert.equal(await evaluate("document.documentElement.dataset.theme"),'dark');
       await screenshot('evaluacion-dark-en-mobile');
       await generate();
-      assert.ok(await evaluate("document.body.innerText.includes('Perceived effort is not recorded')"));
+      assert.ok(await evaluate("document.body.innerText.includes('No eligible RIR history')"));
       await screenshot('dosificacion-dark-en-mobile');
 
       assert.equal(await evaluate("[...document.querySelectorAll('.training-assessment input,.training-assessment select')].filter(e=>!e.labels?.length).length"),0);
@@ -199,6 +199,7 @@ async function run() {
       await select('.set-form:first-of-type .load-context label:nth-child(2) select','TOTAL');
       await changeInput('.set-form:first-of-type .load-context label:nth-child(4) input','20 kg bar and plates');
       assert.equal(await evaluate("[...document.querySelectorAll('.load-context input,.load-context select')].filter(e=>!e.labels?.length).length"),0);
+      await changeInput('.set-form:first-of-type .rir-input',0);
       await screenshot('registro-carga-dark-en-mobile');
       await click('.set-form:first-of-type button[type=submit]');
       await wait("!!document.querySelector('.set-form.completed')");
@@ -206,6 +207,16 @@ async function run() {
       await wait("!!document.querySelector('.set-form.completed .load-context summary')");
       await click('.set-form.completed .load-context summary');
       assert.equal(await evaluate("document.querySelector('.set-form.completed .load-context label:nth-child(4) input').value"),'20 kg bar and plates');
+
+      assert.equal(await evaluate("document.querySelector('.set-form.completed .rir-input').value"),'0');
+      await screenshot('rir-cero-persistido-en');
+      await click('.set-form.completed .edit-set');
+      await changeInput('.set-form:first-of-type .rir-input','');
+      await click('.set-form:first-of-type button[type=submit]');
+      await wait("!!document.querySelector('.set-form.completed')");
+      await go('/app/entrenar');await wait("!!document.querySelector('.set-form.completed .rir-input')");
+      assert.equal(await evaluate("document.querySelector('.set-form.completed .rir-input').value"),'');
+      await screenshot('rir-desconocido-persistido-en');
 
       other='recovery'; language='es'; theme='light';
       await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});

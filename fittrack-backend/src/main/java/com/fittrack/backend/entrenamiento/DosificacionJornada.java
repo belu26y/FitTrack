@@ -11,7 +11,7 @@ final class DosificacionJornada {
     static final String VERSION = "dosificacion-v1";
     record Historial(String estado, int dias, int series, int reps, List<Long> registros) {}
     record Dosis(int orden, int series, int repsMin, int repsMax, int descanso, int segundos,
-                 List<String> motivos, List<String> seleccion, Historial historial, String esfuerzo) {}
+                 List<String> motivos, List<String> seleccion, Historial historial, String esfuerzo, EvidenciaRir.Referencia rir) {}
     record Resultado(List<Map<String,Object>> ejercicios, Map<Long,Dosis> detalle, int segundos, List<Long> omitidos) {}
     private static final List<String> NIVELES=List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO");
 
@@ -71,8 +71,9 @@ final class DosificacionJornada {
             var seleccion=new ArrayList<String>(List.of("ORDEN_RANKING_HIBRIDO","NIVEL_GRUPOS_COMPATIBLES"));
             if(c.limitarEquipo()) seleccion.add("EQUIPO_DISPONIBLE");
             if(item.containsKey("preferencia")) seleccion.add("DECLARACION_O_VARIANTE");
+            var referenciaRir=EvidenciaRir.evaluar(c,id,h,nivel);
             var dosis=new Dosis(finales.size()+1,series,min,max,descanso,coste(series,max,descanso),
-                List.copyOf(motivos),List.copyOf(seleccion),h,"ESFUERZO_NO_REGISTRADO");
+                List.copyOf(motivos),List.copyOf(seleccion),h,referenciaRir.estado().equals("REFERENCIA_REPETIDA")?"RIR_AUTODECLARADO_REPETIDO":"SIN_AJUSTE_POR_RIR",referenciaRir);
             detalle.put(id,dosis);finales.add(new LinkedHashMap<>(e));
         }
         // Keep ranking order; reduce volume from the end, never shorten rest to fill a budget.
@@ -97,7 +98,7 @@ final class DosificacionJornada {
     private static Dosis recortar(Dosis d) {
         var razones=new ArrayList<>(d.motivos());if(!razones.contains("PRESUPUESTO_TIEMPO"))razones.add("PRESUPUESTO_TIEMPO");
         return new Dosis(d.orden(),d.series()-1,d.repsMin(),d.repsMax(),d.descanso(),coste(d.series()-1,d.repsMax(),d.descanso()),
-            List.copyOf(razones),d.seleccion(),d.historial(),d.esfuerzo());
+            List.copyOf(razones),d.seleccion(),d.historial(),d.esfuerzo(),d.rir());
     }
     static int coste(int series,int reps,int descanso) { return series*reps*4+(series-1)*descanso+90; }
     private static int total(Map<Long,Dosis> dosis) { return 300+dosis.values().stream().mapToInt(Dosis::segundos).sum(); }

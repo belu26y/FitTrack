@@ -145,7 +145,7 @@ public class EntrenamientoRepository {
             FROM sesion_ejercicios se JOIN ejercicios ex ON ex.id_ejercicio=se.id_ejercicio_realizado WHERE se.id_sesion=? ORDER BY orden_ejercicio
             """,id);
         var sets=db.queryForList("""
-            SELECT st.id_serie AS id,st.id_sesion_ejercicio AS ejercicio,st.numero_serie AS numero,st.repeticiones,st.carga,st.unidad_carga AS unidad,st.duracion_segundos AS duracion,st.notas,
+            SELECT st.id_serie AS id,st.id_sesion_ejercicio AS ejercicio,st.numero_serie AS numero,st.repeticiones,st.carga,st.unidad_carga AS unidad,st.duracion_segundos AS duracion,st.notas,st.rir,
                    q.codigo AS "contextoEquipo",c.identificacion AS "contextoIdentificacion",
                    c.configuracion AS "contextoConfiguracion",c.convencion AS "contextoConvencion",
                    c.asistencia_kg AS "contextoAsistencia",c.peso_corporal_kg AS "contextoPeso"
@@ -219,6 +219,8 @@ public class EntrenamientoRepository {
             INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada,duracion_segundos,notas)
             VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id_sesion_ejercicio,numero_serie) DO UPDATE SET repeticiones=EXCLUDED.repeticiones,carga=EXCLUDED.carga,unidad_carga=EXCLUDED.unidad_carga,carga_kg_normalizada=EXCLUDED.carga_kg_normalizada,duracion_segundos=EXCLUDED.duracion_segundos,notas=EXCLUDED.notas,fecha_registro=CURRENT_TIMESTAMP RETURNING id_serie
             """,Long.class,exercise,number,r.repeticiones(),r.carga(),unidad,kg(r.carga(),r.unidad()),r.duracion(),r.notas());
+        // Omitted by old clients preserves the recorded value; explicit null clears it.
+        if(r.rirEnviado())db.update("UPDATE series_entrenamiento SET rir=? WHERE id_serie=?",r.rir(),serie);
         if(contexto==null) {
             if(r.contextoEnviado() || cargaCambiada)
                 db.update("DELETE FROM configuraciones_carga_serie WHERE id_serie=?",serie);
@@ -302,10 +304,11 @@ public class EntrenamientoRepository {
         var cargas = db.query("""
             SELECT e.id_ejercicio_realizado,s.fecha_entrenamiento,t.carga_kg_normalizada,t.repeticiones,
                    s.id_sesion,t.id_serie,t.carga,t.unidad_carga,s.hora_fin,
-                   q.codigo,c.identificacion,c.configuracion,c.convencion,c.asistencia_kg,c.peso_corporal_kg
+                   q.codigo,c.identificacion,c.configuracion,c.convencion,c.asistencia_kg,c.peso_corporal_kg,base.rir
             FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
             JOIN serie_tramos t USING(id_sesion_ejercicio)
-            LEFT JOIN configuraciones_carga_serie c USING(id_serie)
+            JOIN series_entrenamiento base ON base.id_serie=t.id_serie
+            LEFT JOIN configuraciones_carga_serie c ON c.id_serie=t.id_serie
             LEFT JOIN equipamientos q USING(id_equipamiento)
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
             AND t.repeticiones>0 AND t.orden=1
@@ -313,7 +316,7 @@ public class EntrenamientoRepository {
             """, (r,i) -> new PersonalizacionJornada.SeriePrevia(r.getLong(1),r.getObject(2,LocalDate.class),
                 r.getBigDecimal(3),r.getInt(4),r.getLong(5),r.getLong(6),r.getBigDecimal(7),r.getString(8),
                 r.getObject(9,OffsetDateTime.class),r.getString(10),r.getString(11),r.getString(12),r.getString(13),
-                r.getBigDecimal(14),r.getBigDecimal(15)),
+                r.getBigDecimal(14),r.getBigDecimal(15),r.getObject(16,Integer.class)),
                 usuario,hoy.minusDays(41),hoy);
         boolean descansoHoy = Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)

@@ -52,6 +52,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
           {{ t('final.noRecordedSets') }}
         </p><ol v-else class="summary-sets">
           <li v-for="s in e.registros" :key="s.numero">
+            <span class="rir-summary">{{ s.rir !== null && s.rir !== undefined ? t('rir.recorded', { value: s.rir }) : t('rir.notRecorded') }}</span>
             <strong>{{ t('flow.setNumber', { number: s.numero }) }} <span v-if="s.numero > (e.seriesProgramadas ?? e.series)">{{ t('final.extraSet') }}</span></strong><p>{{ t('flow.weight') }}: {{ s.carga ?? '—' }} {{ s.unidad || '' }} · {{ t('flow.reps') }}: {{ s.repeticiones ?? '—' }} · {{ t('flow.durationSeconds') }}: {{ s.duracion ?? '—' }}</p><ol v-if="s.segmentos?.length">
               <li v-for="(drop, i) in s.segmentos" :key="i">
                 {{ t('round.dropNumber', { number: i + 1 }) }}: {{ drop.carga ?? '—' }} {{ drop.unidad || '' }} × {{ drop.repeticiones ?? '—' }} <span v-if="drop.duracion">· {{ drop.duracion }} s</span>

@@ -53,7 +53,7 @@ async function record(number: number) {
     const carga = nullable(d.carga)
     return { repeticiones: nullable(d.repeticiones), carga, unidad: carga === null ? null : d.unidad || 'KG', duracion: nullable(d.duracion), notas: d.notas }
   }
-  const input: SetInput = { ...normalize(draft), segmentos: (draft.segmentos ?? []).map(normalize) }
+  const input: SetInput = { ...normalize(draft), rir: nullable(draft.rir), segmentos: (draft.segmentos ?? []).map(normalize) }
   if (draft.contextoCarga === null) input.contextoCarga = null
   const context = draft.contextoCarga
   if (context) {
@@ -137,6 +137,11 @@ onUnmounted(() => { alive = false; clearInterval(timer) })
             <fieldset :disabled="readonly || saving || hasRecord(number) && !editing[`${exercise.id}-${number}`]">
               <legend>{{ hasRecord(number) ? '✓ ' : '' }}{{ t('flow.setNumber', { number }) }} — {{ t(hasRecord(number) ? 'flow.done' : 'flow.pending') }}</legend>
               <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!" />
+              <label :for="`rir-${exercise.id}-${number}`">{{ t('rir.label') }}</label>
+              <input :id="`rir-${exercise.id}-${number}`" v-model.number="drafts[`${exercise.id}-${number}`]!.rir" class="rir-input" type="number" min="0" max="10" step="1" :aria-describedby="`rir-help-${exercise.id}-${number}`" :placeholder="t('rir.unknown')">
+              <p :id="`rir-help-${exercise.id}-${number}`">
+                {{ t('rir.help') }}
+              </p>
               <LoadContextFields
                 v-if="exercise.codigoEquipo && (drafts[`${exercise.id}-${number}`]!.contextoCarga
                   || exercise.codigoEquipo.split(',').includes('CORPORAL') || Number(drafts[`${exercise.id}-${number}`]!.carga) > 0)"

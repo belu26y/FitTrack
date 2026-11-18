@@ -18,7 +18,12 @@ final class PersonalizacionJornada {
     record SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps,
                        long sesion, long serie, BigDecimal cargaOriginal, String unidad, OffsetDateTime fin,
                        String equipo, String identificacion, String configuracion, String convencion,
-                       BigDecimal asistenciaKg, BigDecimal pesoCorporalKg) {
+                       BigDecimal asistenciaKg, BigDecimal pesoCorporalKg, Integer rir) {
+        SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps, long sesion, long serie,
+                BigDecimal cargaOriginal, String unidad, OffsetDateTime fin, String equipo, String identificacion,
+                String configuracion, String convencion, BigDecimal asistenciaKg, BigDecimal pesoCorporalKg) {
+            this(ejercicio,fecha,kg,reps,sesion,serie,cargaOriginal,unidad,fin,equipo,identificacion,configuracion,convencion,asistenciaKg,pesoCorporalKg,null);
+        }
         SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps, long sesion, long serie,
                    BigDecimal cargaOriginal, String unidad, OffsetDateTime fin,
                    String equipo, String identificacion, String configuracion, String convencion) {

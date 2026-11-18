@@ -19,7 +19,7 @@ export interface LoadContext {
   asistenciaKg: number | null
   pesoCorporalKg: number | null
 }
-export interface SetInput extends SegmentInput { segmentos?: SegmentInput[]; contextoCarga?: LoadContext | null }
+export interface SetInput extends SegmentInput { rir?: number | null; segmentos?: SegmentInput[]; contextoCarga?: LoadContext | null }
 export interface SetRecord extends SetInput { numero: number }
 export interface SessionExercise { codigoEquipo?: string | null; icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[] }
 export interface SessionSummary { ejercicios: number; series: number; seriesObjetivo: number; seriesFaltantes: number; seriesAdicionales: number; volumen: number; grupos: { codigo: string | null; nombre: string }[] }
@@ -60,7 +60,7 @@ function segmentValid(s: SegmentInput) {
 
 export function exerciseName(e: RoutineExercise) { return i18n.global.locale.value === 'en' ? e.nombreEn || e.nombre : e.nombre }
 
-export function setValid(s: SetInput) { return segmentValid(s) && (s.segmentos?.length ?? 0) <= 63 && (s.segmentos ?? []).every(segmentValid) }
+export function setValid(s: SetInput) { return segmentValid(s) && (s.rir === undefined || s.rir === null || Number.isInteger(s.rir) && s.rir >= 0 && s.rir <= 10) && (s.segmentos?.length ?? 0) <= 63 && (s.segmentos ?? []).every(segmentValid) }
 export const blankSegment = (): SegmentInput => ({ repeticiones: null, carga: null, unidad: 'KG', duracion: null })
 export const addSet = (id: number, exercise: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/series`, 'POST')
 export const loadHistory = (exercise: number) => api<{ fecha: string; carga: number }[]>(`progreso/ejercicios/${exercise}/carga`)
@@ -69,6 +69,7 @@ export interface IaLoadReference { kg: number; diasComparables: number; fechaRef
 export interface IaDosage {
   orden: number; series: number; repsMin: number; repsMax: number; descanso: number; segundos: number
   motivos: string[]; seleccion: string[]; esfuerzo: string
+  rir?: { estado: string; minimo: number | null; maximo: number | null; dias: number; respuestas: number; series: number[]; uso: string }
   historial: { estado: string; dias: number; registros: number[]; series: number; reps: number }
 }
 export interface AutomaticIaProposal extends IaProposal {

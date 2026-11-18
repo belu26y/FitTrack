@@ -78,6 +78,47 @@ class FinalPostgresTests {
         group=jdbc.queryForObject("SELECT id_grupo_muscular FROM grupos_musculares WHERE codigo='PECHO'",Long.class);
         equipment=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
     }
+    @Test void rirOpcionalPreservaCeroDesconocidoYContratoAntiguo() throws Exception {
+        long sesion=start(),e=exercise(sesion);String path=seriesPath(sesion,e,1);
+        String normal=set();String cero=normal.substring(0,normal.length()-1)+",\"rir\":0}";
+        write("PUT",path,cero).andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registros[0].rir").value(0));
+        write("PUT",path,normal).andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registros[0].rir").value(0));
+        for(String invalido:List.of("-1","11","1.5","1.0","\"3\"","true"))
+            write("PUT",path,normal.substring(0,normal.length()-1)+",\"rir\":"+invalido+"}").andExpect(status().isBadRequest());
+        assertEquals(0,jdbc.queryForObject("SELECT rir FROM series_entrenamiento WHERE id_sesion_ejercicio=? AND numero_serie=1",Integer.class,e));
+        write("PUT",path,normal.substring(0,normal.length()-1)+",\"rir\":null}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.ejercicios[0].registros[0].rir").value(org.hamcrest.Matchers.nullValue()));
+        assertNull(jdbc.queryForObject("SELECT rir FROM series_entrenamiento WHERE id_sesion_ejercicio=? AND numero_serie=1",Integer.class,e));
+        write("PUT",seriesPath(sesion,e,2),"{\"rir\":0}").andExpect(status().isBadRequest());
+        String owner=bearer;bearer=bearer(createUser());
+        write("PUT",path,cero).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/sesiones/"+sesion).header("Authorization",bearer)).andExpect(status().isNotFound());
+        bearer=owner;
+        write("PUT",path,normal.substring(0,normal.length()-1)+",\"rir\":10}").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/sesiones/"+sesion).header("Authorization",bearer)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.ejercicios[0].registros[0].rir").value(10));
+    }
+    @Test void v24EsAditivaYConservaTodasLasSeriesHistoricasSinInferirRir() throws Exception {
+        assertEquals("jdbc:postgresql://127.0.0.1:55438/postgres",URL);
+        String schema="rir_upgrade_"+UUID.randomUUID().toString().replace("-","");
+        try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var st=c.createStatement()) {
+            try {
+                Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).target("23").load().migrate();
+                c.setSchema(schema);
+                st.execute("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,'rir-migration@example.test','FICTITIOUS',true FROM roles WHERE nombre='USUARIO'");
+                st.execute("INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,estado,nombre_rutina_snapshot) SELECT id_usuario,CURRENT_DATE,CURRENT_TIMESTAMP,'EN_PROGRESO','Historia sin RIR' FROM usuarios");
+                st.execute("INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas) SELECT s.id_sesion,e.id_ejercicio,1,e.nombre,2 FROM sesiones_entrenamiento s CROSS JOIN ejercicios e WHERE e.codigo='FT001'");
+                st.execute("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones) SELECT id_sesion_ejercicio,1,10 FROM sesion_ejercicios");
+                String antes;try(var q=st.executeQuery("SELECT to_jsonb(s)::text FROM series_entrenamiento s")){q.next();antes=q.getString(1);}
+                var f=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).target("24").load();
+                assertEquals(1,f.migrate().migrationsExecuted);assertEquals(0,f.migrate().migrationsExecuted);f.validate();
+                try(var q=st.executeQuery("SELECT (to_jsonb(s)-'rir')::text,rir FROM series_entrenamiento s")){assertTrue(q.next());assertEquals(antes,q.getString(1));assertNull(q.getObject(2));}
+                assertThrows(java.sql.SQLException.class,()->st.execute("UPDATE series_entrenamiento SET rir=-1"));
+                st.execute("UPDATE series_entrenamiento SET rir=0");
+                try(var q=st.executeQuery("SELECT rir FROM series_entrenamiento")){q.next();assertEquals(0,q.getInt(1));assertFalse(q.wasNull());}
+            } finally {c.setSchema("public");if(!schema.matches("rir_upgrade_[a-f0-9]{32}"))throw new IllegalArgumentException();st.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");}
+        }
+    }
     long createUser() {
         return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
     }

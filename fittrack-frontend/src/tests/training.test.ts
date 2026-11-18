@@ -665,15 +665,59 @@ it('shows server dosage in both languages and withdraws its explanation after a 
   })
   const { view } = await page('/app/rutinas/generar-ia', fetch)
   await view.get('form').trigger('submit'); await flushPromises()
-  expect(view.get('.ia-dosage').text()).toContain('No se registra esfuerzo percibido')
+  expect(view.get('.ia-dosage').text()).toContain('No hay RIR histórico elegible')
   expect(view.get('.ia-dosage').text()).toContain('Días comparables: 0')
   expect(view.get('.ia-time-explanation').text()).toContain('límite máximo')
   expect(view.get('.ia-time-explanation').text()).toContain('otros candidatos compatibles')
   i18n.global.locale.value = 'en'; await flushPromises()
-  expect(view.get('.ia-dosage').text()).toContain('Perceived effort is not recorded')
+  expect(view.get('.ia-dosage').text()).toContain('No eligible RIR history')
   i18n.global.locale.value = 'es'; await flushPromises()
   await button(view, 'Editar').trigger('click')
   await view.get('.ia-edit input[min="1"][max="50"]').setValue(3)
   expect(view.find('.ia-dosage').exists()).toBe(false)
   expect(view.text()).toContain('Has ajustado la dosificación')
+})
+
+it('records optional RIR zero, restores it and explicitly clears it without treating blank as zero', async () => {
+  const fetch = network('RUTINA', true)
+  const { view } = await page('/app/entrenar', fetch)
+  await view.get('.set-form .segment-fields input').setValue(20)
+  await view.get('.set-form .rir-input').setValue(0)
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  expect(JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/series/1'))![1]!.body as string).rir).toBe(0)
+  view.unmount()
+  const restored = await page('/app/entrenar', fetch)
+  expect((restored.view.get('.rir-input').element as HTMLInputElement).value).toBe('0')
+  await restored.view.get('.edit-set').trigger('click')
+  await restored.view.get('.rir-input').setValue('')
+  await restored.view.get('.set-form').trigger('submit'); await flushPromises()
+  expect(JSON.parse(fetch.mock.calls.filter(([url]) => url.endsWith('/series/1')).at(-1)![1]!.body as string).rir).toBeNull()
+  i18n.global.locale.value = 'en'; await flushPromises()
+  expect(restored.view.text()).toContain('0 means none; blank means unknown')
+})
+it('validates optional RIR as an integer and never accepts effort alone as a completed set', () => {
+  const s = { repeticiones: 10, carga: null, unidad: null, duracion: null }
+  for (const rir of [undefined, null, 0, 4, 10]) expect(setValid({ ...s, rir })).toBe(true)
+  for (const rir of [-1, 11, 0.5]) expect(setValid({ ...s, rir })).toBe(false)
+  expect(setValid({ ...s, repeticiones: null, rir: 0 })).toBe(false)
+})
+
+it.each(['REFERENCIA_REPETIDA', 'INSUFICIENTE'])('shows server RIR context %s without inventing a numeric adjustment', async state => {
+  const base = network('RUTINA', false, false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const result = await base(url, init)
+    if (!url.includes('/jornada-automatica') || !result.ok) return result
+    const p = await result.json()
+    p.dosificacion = { 2: { orden: 1, series: 2, repsMin: 8, repsMax: 12, descanso: 60, segundos: 246, motivos: [], seleccion: [], esfuerzo: 'RIR_AUTODECLARADO_REPETIDO',
+      historial: { estado: 'CONSISTENTE', dias: 3, registros: [], series: 2, reps: 12 },
+      rir: { estado: state, minimo: state === 'REFERENCIA_REPETIDA' ? 0 : null, maximo: state === 'REFERENCIA_REPETIDA' ? 0 : null, dias: 3, respuestas: 6, series: [], uso: 'CONTEXTO_SIN_PROGRESION_AUTOMATICA' } } }
+    return response(p)
+  })
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  await view.get('form').trigger('submit'); await flushPromises()
+  if (state === 'REFERENCIA_REPETIDA') {
+    expect(view.get('.rir-reference').text()).toContain('RIR 0–0')
+    expect(view.get('.rir-reference').text()).toContain('no cambia automáticamente')
+  } else expect(view.get('.rir-abstention').text()).toContain('No se realiza un ajuste')
+  expect(view.get('.ia-exercise .ia-facts').text()).toContain('8–12')
 })

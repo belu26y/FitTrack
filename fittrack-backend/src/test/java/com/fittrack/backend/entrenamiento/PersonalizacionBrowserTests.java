@@ -181,6 +181,26 @@ class PersonalizacionBrowserTests {
     Object traza(tools.jackson.databind.JsonNode r) throws Exception {
         return new tools.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("SELECT datos_entrada::text FROM solicitudes_rutina_ia WHERE id_solicitud=?",String.class,r.path("id").asLong()));
     }
+    @Test void compararRirSinProgresionesYConTrazaPropia() throws Exception {
+        var ejemplos=new LinkedHashMap<String,Object>();String decisionBase=null;
+        for(String caso:List.of("sin_rir","rir_cero","rir_cuatro","respuesta_unica")) {
+            long id=persona("historial");
+            if(!caso.equals("sin_rir"))jdbc.update("UPDATE series_entrenamiento st SET rir=? FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND s.id_usuario=?"+(caso.equals("respuesta_unica")?" AND st.id_serie=(SELECT min(st2.id_serie) FROM series_entrenamiento st2 JOIN sesion_ejercicios e2 USING(id_sesion_ejercicio) JOIN sesiones_entrenamiento s2 USING(id_sesion) WHERE s2.id_usuario=?)":""),caso.equals("rir_cuatro")?new Object[]{4,id}:caso.equals("respuesta_unica")?new Object[]{0,id,id}:new Object[]{0,id});
+            var r=generarPersona(id);
+            if(decisionBase==null)decisionBase=decision(r);else assertEquals(decisionBase,decision(r),"RIR does not change dosage or kg");
+            var dosis=r.path("dosificacion");
+            for(var d:dosis) {
+                var rir=d.path("rir");
+                if(caso.equals("sin_rir"))assertEquals("SIN_RIR",rir.path("estado").asString());
+                if(caso.equals("rir_cero") || caso.equals("rir_cuatro")){assertEquals("REFERENCIA_REPETIDA",rir.path("estado").asString());assertEquals(caso.equals("rir_cero")?0:4,rir.path("minimo").asInt());}
+                for(var serie:rir.path("series"))assertEquals(id,jdbc.queryForObject("SELECT s.id_usuario FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_serie=?",Long.class,serie.asLong()));
+            }
+            if(caso.equals("respuesta_unica"))assertTrue(dosis.toString().contains("INSUFICIENTE"));
+            var traza=new tools.jackson.databind.ObjectMapper().valueToTree(traza(r));assertEquals(dosis,traza.path("dosificacion"));
+            ejemplos.put(caso,Map.of("respuesta",r,"traza",traza));
+        }
+        Files.writeString(Path.of("target/rir-comparaciones.json"),new tools.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(ejemplos));
+    }
     @Test @EnabledIfEnvironmentVariable(named="FITTRACK_PREPARAR_DEMO",matches="true")
     void prepararDemostracionLocal() throws Exception {
         Path config=Path.of("target/demo-generador/entorno.json");
