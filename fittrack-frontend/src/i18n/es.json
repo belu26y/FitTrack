@@ -616,6 +616,14 @@
       "full": "Entrenamiento general o de cuerpo completo"
     }
   },
+  "recovery": {
+    "title": "¡Recuerda recuperarte! 💜",
+    "message": "¡Llevas 3 días consecutivos entrenando! Recuerda incluir momentos de descanso y recuperación durante tu semana. Escucha a tu cuerpo y organiza tus próximas sesiones según tu disponibilidad.",
+    "preference": "Recordatorios de recuperación",
+    "enabled": "Activados",
+    "disabled": "Desactivados",
+    "preferenceError": "No se pudo completar el cambio o consultar la preferencia de recuperación."
+  },
   "final": {
     "back": "Volver",
     "notifications": "Notificaciones",

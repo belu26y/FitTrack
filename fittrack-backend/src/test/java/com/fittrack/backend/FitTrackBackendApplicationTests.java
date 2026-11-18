@@ -14,6 +14,8 @@ class FitTrackBackendApplicationTests {
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.notificaciones.NotificacionRepository notificaciones;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.fittrack.backend.notificaciones.RecordatorioRecuperacion recuperacionEntrenamiento;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.ejercicios.ImagenService imagenes;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.fittrack.backend.entrenamiento.EntrenamientoRepository entrenamiento;

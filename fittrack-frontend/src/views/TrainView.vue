@@ -5,11 +5,13 @@ import { useRoute, useRouter } from 'vue-router'
 import ExerciseVisual from '../components/ExerciseVisual.vue'
 import BackLink from '../components/common/BackLink.vue'
 import AppLayout from '../layouts/AppLayout.vue'
+import { useNotificationsStore } from '../stores/notifications'
 import SegmentFields from '../components/SegmentFields.vue'
 import LoadContextFields from '../components/LoadContextFields.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import { addSet, blankSegment, closeSession, currentSession, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
 const { t } = useI18n(), route = useRoute(), router = useRouter()
+const notifications = useNotificationsStore()
 const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<'COMPLETADO' | 'CANCELADO' | 'PENDIENTE_COMPLETAR'>()
 const now = ref(Date.now()), restUntil = ref(0)
 const drafts = reactive<Record<string, SetInput>>({})
@@ -76,7 +78,7 @@ async function replace(id: number) {
 async function close() {
   if (!session.value?.id || !confirmation.value) return
   saving.value = true; error.value = ''
-  try { const s = await closeSession(session.value.id, confirmation.value); if (alive) { accept(s, undefined, true); confirmation.value = undefined; restUntil.value = 0; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
+  try { const s = await closeSession(session.value.id, confirmation.value); if (s.estado === 'COMPLETADO') void notifications.refresh(); if (alive) { accept(s, undefined, true); confirmation.value = undefined; restUntil.value = 0; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
 async function extra() {
   if (!session.value?.id || !exercise.value || saving.value) return

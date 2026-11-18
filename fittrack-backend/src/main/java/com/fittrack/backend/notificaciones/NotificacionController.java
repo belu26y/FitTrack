@@ -18,6 +18,15 @@ public class NotificacionController {
     @GetMapping("/no-leidas") public ResponseEntity<?> unread(@AuthenticationPrincipal UsuarioResumen u) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("noLeidas",service.unread(u.idUsuario())));
     }
+    public record PreferenciaRecuperacion(@jakarta.validation.constraints.NotNull Boolean activa) {}
+    @GetMapping("/preferencias/recuperacion") public ResponseEntity<?> recuperacion(@AuthenticationPrincipal UsuarioResumen u) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new PreferenciaRecuperacion(service.recuperacionActiva(u.idUsuario())));
+    }
+    @PutMapping("/preferencias/recuperacion") public ResponseEntity<?> guardarRecuperacion(
+            @AuthenticationPrincipal UsuarioResumen u,@jakarta.validation.Valid @RequestBody PreferenciaRecuperacion preferencia) {
+        service.guardarRecuperacion(u.idUsuario(),preferencia.activa());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(preferencia);
+    }
     @PutMapping("/{id}/lectura") public ResponseEntity<?> read(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) {
         service.read(u.idUsuario(),id);return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }

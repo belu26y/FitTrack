@@ -11,7 +11,7 @@ const inject = `<script>
 const credentials=${JSON.stringify(runtime)};
 const params=new URL(location.href).searchParams;
 localStorage.setItem('fittrack.theme',params.get('theme')||'light');localStorage.setItem('fittrack.locale',params.get('locale')||'es');sessionStorage.setItem('fittrack.refresh','BROWSER-QA-ONLY');
-const identity=params.get('other')==='configured'?credentials.configured:params.has('other')?credentials.other:credentials.primary;
+const identity=params.get('other')==='recovery'?credentials.recovery:params.get('other')==='configured'?credentials.configured:params.has('other')?credentials.other:credentials.primary;
 const originalFetch=window.fetch.bind(window);
 window.fetch=async(url,options={})=>{const u=new URL(url,location.href);if(u.pathname.endsWith('/token/refresh'))return new Response(JSON.stringify(identity),{headers:{'Content-Type':'application/json'}});if(u.pathname.startsWith('/api/')){const result=await originalFetch('http://127.0.0.1:18080'+u.pathname+u.search,options);if(u.pathname==='/api/v1/sesiones'&&options.method==='POST'&&result.ok)window.__qaSession=(await result.clone().json()).id;return result;}return originalFetch(url,options);};
 </script>`;
@@ -184,7 +184,32 @@ async function run() {
       await click('.set-form.completed .load-context summary');
       assert.equal(await evaluate("document.querySelector('.set-form.completed .load-context label:nth-child(4) input').value"),'20 kg bar and plates');
 
-      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,avoided,familiar,incompatible,variation,restored,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px','referencia con procedencia','captura y recarga de configuración']},null,2));
+      other='recovery'; language='es'; theme='light';
+      await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+      await go('/app/entrenar');
+      await wait("!!document.querySelector('.set-form.completed')");
+      await textButton('^Finalizar entrenamiento$');
+      await wait("!!document.querySelector('[role=group] button.primary')");
+      await click('[role=group] button.primary');
+      await wait("!!document.querySelector('.notification-badge') && document.querySelector('.notification-badge').textContent==='1'");
+      await go('/app/notificaciones');
+      await wait("document.querySelector('.notification-item.unread')?.textContent.includes('¡Recuerda recuperarte!')");
+      await screenshot('recordatorio-recuperacion-es');
+      language='en'; theme='dark';
+      await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+      await go('/app/notificaciones');
+      await wait("document.querySelector('.notification-item.unread')?.textContent.includes('Remember to recover!')");
+      await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='true'");
+      await screenshot('recordatorio-recuperacion-en-dark');
+      await click('.recovery-preference');
+      await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='false'");
+      await click('.notification-item.unread .text-button');
+      await wait("!document.querySelector('.notification-item.unread') && !document.querySelector('.notification-badge')");
+      await go('/app/notificaciones');
+      await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='false' && !!document.querySelector('.notification-item:not(.unread)')");
+      await screenshot('recordatorio-leido-preferencia-desactivada');
+
+      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,avoided,familiar,incompatible,variation,restored,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px','referencia con procedencia','captura y recarga de configuración','recuperación bilingüe, contador, lectura y preferencia']},null,2));
       console.log('PASS: real Chrome + Spring + PostgreSQL + FastAPI; authentication uses test JWT bootstrap.');
 
     } finally { socket?.close(); chrome.kill(); }

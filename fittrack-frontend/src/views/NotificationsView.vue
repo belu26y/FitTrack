@@ -2,11 +2,29 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '../layouts/AppLayout.vue'
-import { getNotifications, readNotification, readAllNotifications, type NotificationPage } from '../api/notifications'
+import { getNotifications, getRecoveryPreference, saveRecoveryPreference, readNotification, readAllNotifications, type NotificationPage } from '../api/notifications'
 import { useNotificationsStore } from '../stores/notifications'
 const { t, te, locale } = useI18n(), store = useNotificationsStore()
 const data = ref<NotificationPage>(), loading = ref(true), error = ref(false), saving = ref(false), page = ref(0)
+const recovery = ref<boolean>(), recoverySaving = ref(false), recoveryError = ref(false)
 let alive = true, sequence = 0
+async function loadRecoveryPreference() {
+  recoveryError.value = false
+  try {
+    const result = await getRecoveryPreference()
+    if (alive && typeof result.activa === 'boolean') recovery.value = result.activa
+  } catch { if (alive) recoveryError.value = true }
+}
+async function toggleRecovery() {
+  if (recovery.value === undefined || recoverySaving.value) return
+  recoverySaving.value = true
+  recoveryError.value = false
+  try {
+    const result = await saveRecoveryPreference(!recovery.value)
+    if (alive) recovery.value = result.activa
+  } catch { if (alive) recoveryError.value = true }
+  finally { if (alive) recoverySaving.value = false }
+}
 async function load() {
   const current = ++sequence; loading.value = true; error.value = false
   try { const value = await getNotifications(page.value); if (alive && sequence === current) data.value = value }
@@ -20,7 +38,7 @@ async function read(id?: number) {
   finally { saving.value = false }
 }
 function turn(delta: number) { page.value += delta; void load() }
-onMounted(() => { void load() }); onUnmounted(() => { alive = false; sequence++ })
+onMounted(() => { void load(); void loadRecoveryPreference(); void store.refresh() }); onUnmounted(() => { alive = false; sequence++ })
 </script>
 <template>
   <AppLayout>
@@ -28,6 +46,20 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false; sequence++ 
       <div><h1>{{ t('final.notifications') }}</h1><p>{{ t('final.notificationsIntro') }}</p></div><button v-if="store.count" class="secondary" :disabled="saving" @click="read()">
         {{ t('final.readAll') }}
       </button>
+    </section>
+    <section v-if="recovery !== undefined || recoveryError" class="flow-panel">
+      <button
+        v-if="recovery !== undefined" type="button" class="secondary recovery-preference" role="switch"
+        :aria-checked="recovery" :disabled="recoverySaving" @click="toggleRecovery"
+      >
+        {{ t('recovery.preference') }} · {{ t(recovery ? 'recovery.enabled' : 'recovery.disabled') }}
+      </button>
+      <p v-if="recoveryError" role="alert">
+        {{ t('recovery.preferenceError') }}
+        <button v-if="recovery === undefined" type="button" class="text-button" @click="loadRecoveryPreference">
+          {{ t('ex.retry') }}
+        </button>
+      </p>
     </section>
     <p v-if="error" role="alert" class="error">
       {{ t('flow.loadError') }} <button class="text-button" @click="load">
@@ -44,7 +76,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false; sequence++ 
           <span class="notification-symbol" aria-hidden="true">{{ ['PROGRESO', 'FRECUENCIA', 'ADHERENCIA'].includes(n.tipo) ? '↗' : n.tipo === 'RECORDATORIO' ? '◷' : 'ⓘ' }}</span><div>
             <p class="eyebrow">
               {{ te(`final.types.${n.tipo}`) ? t(`final.types.${n.tipo}`) : t('final.types.SISTEMA') }} · {{ t(n.leida ? 'final.read' : 'final.unread') }}
-            </p><h2>{{ n.titulo }}</h2><p>{{ n.mensaje }}</p><time :datetime="n.fecha">{{ new Date(n.fecha).toLocaleString(locale) }}</time><div class="profile-actions">
+            </p><h2>{{ n.inicioRachaRecuperacion ? t('recovery.title') : n.titulo }}</h2><p>{{ n.inicioRachaRecuperacion ? t('recovery.message') : n.mensaje }}</p><time :datetime="n.fecha">{{ new Date(n.fecha).toLocaleString(locale) }}</time><div class="profile-actions">
               <button v-if="!n.leida" class="text-button" :disabled="saving" @click="read(n.id)">
                 {{ t('final.markRead') }}
               </button><RouterLink v-if="n.contexto === '/app/progreso'" to="/app/progreso">{{ t('final.openContext') }}</RouterLink>

@@ -616,6 +616,14 @@
       "full": "General or full body training"
     }
   },
+  "recovery": {
+    "title": "Remember to recover! 💜",
+    "message": "You’ve trained for 3 days in a row! Remember to make time for rest and recovery during your week. Listen to your body and plan your next workouts around your availability.",
+    "preference": "Recovery reminders",
+    "enabled": "On",
+    "disabled": "Off",
+    "preferenceError": "Could not load or update your recovery preference."
+  },
   "final": {
     "back": "Back",
     "notifications": "Notifications",

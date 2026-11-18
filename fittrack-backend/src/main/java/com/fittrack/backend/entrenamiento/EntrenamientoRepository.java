@@ -112,7 +112,7 @@ public class EntrenamientoRepository {
         var ids=db.queryForList("SELECT id_sesion FROM sesiones_entrenamiento WHERE id_usuario=? AND estado IN ('EN_PROGRESO','PENDIENTE_COMPLETAR') ORDER BY (estado='EN_PROGRESO') DESC,fecha_creacion DESC LIMIT 1",Long.class,user);
         return ids.isEmpty() ? Map.of() : session(user,ids.getFirst());
     }
-    public Map<String,Object> start(long user,LocalDate date,boolean english) {
+    public Map<String,Object> start(long user,LocalDate date,String zona,boolean english) {
         lock(user); var running=current(user); if(!running.isEmpty()) return running;
         var t=today(user,date); if(!"RUTINA".equals(t.get("estado"))) throw new ResponseStatusException(HttpStatus.CONFLICT,"No hay una rutina programada para hoy.");
         @SuppressWarnings("unchecked") var r=(Map<String,Object>)t.get("rutina");
@@ -120,9 +120,9 @@ public class EntrenamientoRepository {
         if(exercises.isEmpty()) throw invalid();
         for(var e:exercises) accessible(user,number(e,"idEjercicio"));
         long id=db.queryForObject("""
-            INSERT INTO sesiones_entrenamiento(id_usuario,id_rutina_origen,id_plan_dia_origen,fecha_entrenamiento,hora_inicio,nombre_rutina_snapshot,dia_plan_snapshot)
-            VALUES (?,?,?,?,CURRENT_TIMESTAMP,?,?) RETURNING id_sesion
-            """,Long.class,user,r.get("id"),t.get("idPlanDia"),date,r.get("nombre"),t.get("dia"));
+            INSERT INTO sesiones_entrenamiento(id_usuario,id_rutina_origen,id_plan_dia_origen,fecha_entrenamiento,hora_inicio,nombre_rutina_snapshot,dia_plan_snapshot,zona_entrenamiento)
+            VALUES (?,?,?,?,CURRENT_TIMESTAMP,?,?,?) RETURNING id_sesion
+            """,Long.class,user,r.get("id"),t.get("idPlanDia"),date,r.get("nombre"),t.get("dia"),zona);
         db.update("""
             INSERT INTO sesion_ejercicios(id_sesion,id_rutina_ejercicio_origen,id_ejercicio_planificado,id_ejercicio_realizado,orden_ejercicio,nombre_planificado_snapshot,nombre_realizado_snapshot,series_programadas,repeticiones_min,repeticiones_max,descanso_segundos,unidad_programada,notas)
             SELECT ?,re.id_rutina_ejercicio,re.id_ejercicio,re.id_ejercicio,re.orden_ejercicio,CASE WHEN ? THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END,CASE WHEN ? THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END,re.series_programadas,re.repeticiones_min,re.repeticiones_max,re.descanso_segundos,re.unidad_carga_preferida,re.observaciones
@@ -260,13 +260,14 @@ public class EntrenamientoRepository {
         db.update("UPDATE sesion_ejercicios SET id_ejercicio_realizado=?,nombre_realizado_snapshot=(SELECT nombre FROM ejercicios WHERE id_ejercicio=?),es_sustitucion=? WHERE id_sesion_ejercicio=?",replacement,replacement,replacement!=number(e,"planificado"),exercise);
         return session(user,id);
     }
-    public Map<String,Object> close(long user,long id,Estado state) {
+    record CierreGuardado(Map<String,Object> sesion, boolean completadoNuevo) {}
+    CierreGuardado close(long user,long id,Estado state) {
         lock(user); var s=session(user,id);
-        if(state.name().equals(s.get("estado"))) return s;
+        if(state.name().equals(s.get("estado"))) return new CierreGuardado(s,false);
         writable(user,id);
         if(state==Estado.COMPLETADO && db.queryForObject("SELECT count(*) FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) WHERE e.id_sesion=?",Integer.class,id)==0) throw invalid();
         db.update("UPDATE sesiones_entrenamiento SET estado=?,hora_fin=COALESCE(hora_fin,CURRENT_TIMESTAMP),duracion_segundos=COALESCE(duracion_segundos,GREATEST(0,EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-hora_inicio))::int)),fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_sesion=?",state.name(),id);
-        return session(user,id);
+        return new CierreGuardado(session(user,id),state==Estado.COMPLETADO);
     }
     PersonalizacionJornada.Contexto contextoAutomatico(long usuario,
             com.fittrack.backend.perfiles.PerfilResponse perfil, java.time.ZonedDateTime ahora) {

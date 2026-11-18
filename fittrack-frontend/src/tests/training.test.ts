@@ -622,3 +622,31 @@ it.each(['es', 'en'] as const)('explains load abstention and physical attribute 
   await view.get('.ia-edit textarea').setValue('Carga real editable')
   expect((view.get('.ia-edit textarea').element as HTMLTextAreaElement).value).toBe('Carga real editable')
 })
+
+it('translates the recovery reminder and updates only the recovery preference', async () => {
+  let active = true
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname
+    if (path.endsWith('/preferencias/recuperacion')) {
+      if (init?.method === 'PUT') active = JSON.parse(init.body as string).activa
+      return response({ activa: active })
+    }
+    if (path.endsWith('/no-leidas')) return response({ noLeidas: 1 })
+    return response({ total: 1, pagina: 0, tamano: 20, contenido: [{
+      id: 7, tipo: 'RECORDATORIO', titulo: 'Texto de respaldo', mensaje: 'Mensaje de respaldo',
+      leida: false, fecha: '2026-11-18T10:00:00Z', inicioRachaRecuperacion: '2026-11-16'
+    }] })
+  })
+  const { view } = await page('/app/notificaciones', fetch)
+  const toggle = view.get('[role="switch"]')
+  expect(toggle.attributes('aria-checked')).toBe('true')
+  expect(view.get('.notification-item').text()).toContain('¡Recuerda recuperarte!')
+  i18n.global.locale.value = 'en'
+  await flushPromises()
+  expect(view.get('.notification-item').text()).toContain('Remember to recover!')
+  await toggle.trigger('click')
+  await flushPromises()
+  expect(toggle.attributes('aria-checked')).toBe('false')
+  expect(view.get('.notification-badge').text()).toBe('1')
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+})

@@ -12,7 +12,13 @@ public class EntrenamientoService {
     private final EntrenamientoRepository repository;
     private final com.fittrack.backend.perfiles.PerfilService perfiles;
     public record ContextoIa(java.util.List<com.fittrack.backend.perfiles.ObjetivoResponse> objetivos,String experiencia,Integer disponibilidad,boolean disponible,boolean orientativa) {}
-    public EntrenamientoService(EntrenamientoRepository repository,com.fittrack.backend.perfiles.PerfilService perfiles) { this.repository=repository; this.perfiles=perfiles; }
+    private final org.springframework.context.ApplicationEventPublisher eventos;
+    public EntrenamientoService(EntrenamientoRepository repository,com.fittrack.backend.perfiles.PerfilService perfiles,
+                                org.springframework.context.ApplicationEventPublisher eventos) {
+        this.repository=repository;
+        this.perfiles=perfiles;
+        this.eventos=eventos;
+    }
     private LocalDate date(String zone) {
         try { return LocalDate.now(ZoneId.of(zone)); }
         catch(DateTimeException e) { throw EntrenamientoRepository.invalid(); }
@@ -25,11 +31,16 @@ public class EntrenamientoService {
     @Transactional public Map<String,Object> savePlan(long u,Plan p) { return repository.savePlan(u,p); }
     public Map<String,Object> today(long u,String zone) { return repository.today(u,date(zone)); }
     public Map<String,Object> current(long u) { return repository.current(u); }
-    @Transactional public Map<String,Object> start(long u,String zone,String idioma) { if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid(); return repository.start(u,date(zone),"en".equals(idioma)); }
+    @Transactional public Map<String,Object> start(long u,String zone,String idioma) { if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid(); return repository.start(u,date(zone),zone,"en".equals(idioma)); }
     public Map<String,Object> session(long u,long id) { return repository.session(u,id); }
     @Transactional public Map<String,Object> set(long u,long id,long exercise,int number,Serie r) { return repository.saveSet(u,id,exercise,number,r); }
     @Transactional public Map<String,Object> substitute(long u,long id,long exercise,Sustitucion r) { return repository.substitute(u,id,exercise,r.idEjercicio()); }
-    @Transactional public Map<String,Object> close(long u,long id,Cierre r) { return repository.close(u,id,r.estado()); }
+    @Transactional public Map<String,Object> close(long u,long id,Cierre r) {
+        var cierre = repository.close(u,id,r.estado());
+        if(cierre.completadoNuevo())
+            eventos.publishEvent(new com.fittrack.backend.notificaciones.RecordatorioRecuperacion.EntrenamientoCompletado(u,id));
+        return cierre.sesion();
+    }
     @Transactional public Map<String,Object> extra(long u,long id,long exercise) { return repository.extra(u,id,exercise); }
     public List<Map<String,Object>> loadHistory(long u,long exercise) { return repository.loadHistory(u,exercise); }
     public ContextoIa contextoIa(com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen u) {

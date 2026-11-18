@@ -105,6 +105,169 @@ class FinalPostgresTests {
     String seriesPath(long s,long e,int number) { return "/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series/"+number; }
     String set() { return "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"LB\",\"duracion\":null}"; }
 
+    private static final ZoneId ZONA_RACHA=ZoneId.of("America/La_Paz");
+    private static final String PREFERENCIA_RECUPERACION="/api/v1/notificaciones/preferencias/recuperacion";
+
+    long sesionRacha(long propietario,LocalDate fecha,String estado,OffsetDateTime inicio,String zona) {
+        OffsetDateTime fin=Set.of("COMPLETADO","CANCELADO").contains(estado)?inicio.plusMinutes(1):null;
+        long sesion=jdbc.queryForObject("""
+            INSERT INTO sesiones_entrenamiento
+                (id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,nombre_rutina_snapshot,zona_entrenamiento)
+            VALUES (?,?,?,?,?,'Fixture recuperación',?) RETURNING id_sesion
+            """,Long.class,propietario,fecha,inicio,fin,estado,zona);
+        long ejercicio=jdbc.queryForObject("""
+            INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+            SELECT ?,id_ejercicio,1,nombre,2 FROM ejercicios WHERE codigo='FT001' RETURNING id_sesion_ejercicio
+            """,Long.class,sesion);
+        jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones) VALUES (?,1,10)",ejercicio);
+        return sesion;
+    }
+
+    long sesionRacha(LocalDate fecha,String estado) {
+        var ahora=ZonedDateTime.now(ZONA_RACHA);
+        return sesionRacha(user,fecha,estado,ZonedDateTime.of(fecha,ahora.toLocalTime().minusSeconds(5),ZONA_RACHA)
+                .toOffsetDateTime(),ZONA_RACHA.getId());
+    }
+
+    private void completarRacha(long sesion,LocalDate fecha) throws Exception {
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("COMPLETADO"))
+                .andExpect(jsonPath("$.fecha").value(fecha.toString()));
+    }
+
+    private List<LocalDate> recordatorios(long propietario) {
+        return jdbc.query("""
+            SELECT inicio_racha_recuperacion FROM notificaciones WHERE id_usuario=?
+            AND inicio_racha_recuperacion IS NOT NULL ORDER BY inicio_racha_recuperacion
+            """,(r,i)->r.getObject(1,LocalDate.class),propietario);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-2,-1,1","-3,-2,0","0,0,0"})
+    void cuentaDiasCompletadosDistintosYNoFechasSeparadas(int primero,int segundo,int cantidad) throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        sesionRacha(hoy.plusDays(primero),"COMPLETADO");
+        sesionRacha(hoy.plusDays(segundo),"COMPLETADO");
+        var tercera=sesionRacha(hoy,"EN_PROGRESO");
+        assertTrue(recordatorios(user).isEmpty());
+        completarRacha(tercera,hoy);
+        assertEquals(cantidad==1?List.of(hoy.minusDays(2)):List.of(),recordatorios(user));
+        completarRacha(tercera,hoy);
+        assertEquals(cantidad,recordatorios(user).size());
+    }
+
+    @Test void noCuentaPlanPendientesCanceladasNiBorradas() throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        long rutina=routine();
+        write("PUT","/api/v1/plan-actual",plan(rutina,false)).andExpect(status().isOk());
+        sesionRacha(hoy.minusDays(2),"PENDIENTE_COMPLETAR");
+        sesionRacha(hoy.minusDays(1),"CANCELADO");
+        long eliminada=sesionRacha(hoy.minusDays(1),"COMPLETADO");
+        jdbc.update("DELETE FROM sesiones_entrenamiento WHERE id_sesion=?",eliminada);
+        completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
+        assertTrue(recordatorios(user).isEmpty());
+    }
+
+    @Test void puedeAvisarTrasUnCorteYConservaAvisosLeidosSiCambiaHistorial() throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        for(int dia : List.of(-6,-5,-4,-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
+        jdbc.update("""
+            INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje,canal,inicio_racha_recuperacion,leida,fecha_lectura)
+            VALUES (?,'RECORDATORIO','Anterior','Anterior','WEB',?,true,CURRENT_TIMESTAMP)
+            """,user,hoy.minusDays(6));
+        var tercera=sesionRacha(hoy,"EN_PROGRESO");
+        completarRacha(tercera,hoy);
+        assertEquals(List.of(hoy.minusDays(6),hoy.minusDays(2)),recordatorios(user));
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer))
+                .andExpect(jsonPath("$.noLeidas").value(1));
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.contenido[0].inicioRachaRecuperacion").value(hoy.minusDays(2).toString()));
+        long aviso=jdbc.queryForObject("SELECT id_notificacion FROM notificaciones WHERE id_usuario=? AND NOT leida",Long.class,user);
+        long otro=createUser();
+        mvc.perform(put("/api/v1/notificaciones/"+aviso+"/lectura").header("Authorization",bearer(otro))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer(otro))).andExpect(jsonPath("$.noLeidas").value(0));
+        write("PUT","/api/v1/notificaciones/"+aviso+"/lectura","{}").andExpect(status().isNoContent());
+        jdbc.update("DELETE FROM sesiones_entrenamiento WHERE id_sesion=?",tercera);
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer))
+                .andExpect(jsonPath("$.noLeidas").value(0));
+        assertEquals(2,recordatorios(user).size());
+    }
+
+    @Test void cuartaFechaYConfirmacionRetroactivaNoGeneranAviso() throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        long inicioRacha=sesionRacha(hoy.minusDays(3),"COMPLETADO");
+        for(int dia : List.of(-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
+        jdbc.update("""
+            INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje,canal,inicio_racha_recuperacion)
+            VALUES (?,'RECORDATORIO','Anterior','Anterior','WEB',?)
+            """,user,hoy.minusDays(3));
+        completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
+        assertEquals(List.of(hoy.minusDays(3)),recordatorios(user));
+        jdbc.update("DELETE FROM sesiones_entrenamiento WHERE id_sesion=?",inicioRacha);
+        completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
+        assertEquals(List.of(hoy.minusDays(3)),recordatorios(user),"La corrección solapa una racha ya notificada.");
+        sesionRacha(hoy.minusDays(11),"COMPLETADO");
+        sesionRacha(hoy.minusDays(10),"COMPLETADO");
+        completarRacha(sesionRacha(hoy.minusDays(9),"PENDIENTE_COMPLETAR"),hoy.minusDays(9));
+        assertEquals(List.of(hoy.minusDays(3)),recordatorios(user));
+    }
+
+    @Test void preferenciaDesactivadaNoAfectaOtrosAvisosNiElCierre() throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        mvc.perform(get(PREFERENCIA_RECUPERACION).header("Authorization",bearer)).andExpect(jsonPath("$.activa").value(true));
+        write("PUT",PREFERENCIA_RECUPERACION,"{}").andExpect(status().isBadRequest());
+        write("PUT",PREFERENCIA_RECUPERACION,"{\"activa\":false}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.activa").value(false));
+        jdbc.update("INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje) VALUES (?,'SISTEMA','Sistema','Sistema')",user);
+        for(int dia : List.of(-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
+        completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
+        assertTrue(recordatorios(user).isEmpty());
+        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer)).andExpect(jsonPath("$.noLeidas").value(1));
+    }
+
+    @Test void finalizacionesConcurrentesTienenUnaSolaClaveDeRacha() throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        for(int dia : List.of(-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
+        var primera=sesionRacha(hoy,"EN_PROGRESO");
+        var segunda=sesionRacha(hoy,"PENDIENTE_COMPLETAR");
+        try(var ejecutor=Executors.newVirtualThreadPerTaskExecutor()) {
+            var puerta=new CountDownLatch(1);
+            var uno=ejecutor.submit(() -> { puerta.await(); completarRacha(primera,hoy); return null; });
+            var dos=ejecutor.submit(() -> { puerta.await(); completarRacha(segunda,hoy); return null; });
+            puerta.countDown();
+            uno.get(15,TimeUnit.SECONDS);
+            dos.get(15,TimeUnit.SECONDS);
+        }
+        assertEquals(List.of(hoy.minusDays(2)),recordatorios(user));
+        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE id_usuario=? AND fecha_entrenamiento=? AND estado='COMPLETADO'",Integer.class,user,hoy));
+    }
+
+    @Test void rechazoDeInsercionDelAvisoNoRevierteElEntrenamiento() throws Exception {
+        var hoy=LocalDate.now(ZONA_RACHA);
+        for(int dia : List.of(-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
+        var tercera=sesionRacha(hoy,"EN_PROGRESO");
+        jdbc.execute("ALTER TABLE notificaciones ADD CONSTRAINT qa_fallo_recordatorio CHECK (id_usuario<>"+user+")");
+        try {
+            completarRacha(tercera,hoy);
+            assertEquals("COMPLETADO",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,tercera));
+            assertTrue(recordatorios(user).isEmpty());
+        } finally {
+            jdbc.execute("ALTER TABLE notificaciones DROP CONSTRAINT qa_fallo_recordatorio");
+        }
+    }
+
+    @Test void cierreTrasMedianocheUsaFechaLocalPersistida() throws Exception {
+        var reloj=ZonedDateTime.now(ZoneId.of("Asia/Tokyo"));
+        var ayer=reloj.toLocalDate().minusDays(1);
+        for(int dia : List.of(-2,-1)) {
+            var fecha=ayer.plusDays(dia);
+            sesionRacha(user,fecha,"COMPLETADO",fecha.atTime(23,50).atZone(reloj.getZone()).toOffsetDateTime(),reloj.getZone().getId());
+        }
+        var tercera=sesionRacha(user,ayer,"EN_PROGRESO",ayer.atTime(23,59,59).atZone(reloj.getZone()).toOffsetDateTime(),reloj.getZone().getId());
+        completarRacha(tercera,ayer);
+        assertEquals(List.of(ayer.minusDays(2)),recordatorios(user));
+    }
+
     String dropSet() { return "{\"repeticiones\":10,\"carga\":8,\"unidad\":\"KG\",\"segmentos\":[{\"repeticiones\":8,\"carga\":6,\"unidad\":\"KG\"},{\"repeticiones\":5,\"carga\":3,\"unidad\":\"KG\"}]}"; }
     long custom() throws Exception {
         long eq=jdbc.queryForObject("SELECT min(id_equipamiento) FROM equipamientos",Long.class);

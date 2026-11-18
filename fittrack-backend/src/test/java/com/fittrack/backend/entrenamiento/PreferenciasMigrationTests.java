@@ -60,6 +60,27 @@ class PreferenciasMigrationTests {
                 v22.validate();
                 assertEquals(0,v22.migrate().migrationsExecuted);
                 assertEquals(posteriorV21,snapshot(connection,schema));
+                statement.execute("""
+                    INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje,leida,fecha_lectura)
+                    SELECT id_usuario,'SISTEMA','Aviso legado','Aviso legado',true,CURRENT_TIMESTAMP
+                    FROM usuarios WHERE correo='demo-preservada@example.test'
+                    """);
+                var previoV23=snapshot(connection,schema);
+                var v23=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("23").load();
+                assertEquals(1,v23.migrate().migrationsExecuted);
+                v23.validate();
+                assertEquals(0,v23.migrate().migrationsExecuted);
+                var posteriorV23=snapshot(connection,schema);
+                for(var entry:previoV23.entrySet()) assertEquals(entry.getValue(),posteriorV23.get(entry.getKey()),entry.getKey());
+                assertEquals("[]",posteriorV23.get("preferencias_notificaciones_web"));
+                try(var rows=statement.executeQuery("""
+                    SELECT (SELECT bool_and(zona_entrenamiento IS NULL) FROM sesiones_entrenamiento),
+                        (SELECT bool_and(inicio_racha_recuperacion IS NULL) FROM notificaciones)
+                    """)) {
+                    assertTrue(rows.next());
+                    assertTrue(rows.getBoolean(1));
+                    assertTrue(rows.getBoolean(2));
+                }
                 assertThrows(SQLException.class,()->statement.execute("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT u.id_usuario,e.id_ejercicio,q.id_equipamiento,NULL,'INCOMPATIBLE' FROM usuarios u CROSS JOIN ejercicios e CROSS JOIN equipamientos q LIMIT 1"));
 
 
@@ -78,7 +99,12 @@ class PreferenciasMigrationTests {
         var result=new TreeMap<String,String>();
         for(String name:names) {
             if(!name.matches("[a-z_]+"))throw new IllegalStateException("Unexpected table");
-            try(var query=connection.createStatement();var rows=query.executeQuery("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb)::text FROM "+schema+"."+name+" t")) {
+            String valores=switch(name) {
+                case "sesiones_entrenamiento" -> "(to_jsonb(t)-'zona_entrenamiento')";
+                case "notificaciones" -> "(to_jsonb(t)-'inicio_racha_recuperacion')";
+                default -> "to_jsonb(t)";
+            };
+            try(var query=connection.createStatement();var rows=query.executeQuery("SELECT coalesce(jsonb_agg("+valores+" ORDER BY "+valores+"::text),'[]'::jsonb)::text FROM "+schema+"."+name+" t")) {
                 rows.next();result.put(name,rows.getString(1));
             }
         }

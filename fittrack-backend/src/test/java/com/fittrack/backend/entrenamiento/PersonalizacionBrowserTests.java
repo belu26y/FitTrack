@@ -47,7 +47,7 @@ class PersonalizacionBrowserTests {
         });
     }
     @Test void preferenciasYGeneracionEnNavegadorReal() throws Exception {
-        long id=user(),other=user(),configurado=user();
+        long id=user(),other=user(),configurado=user(),recuperacion=user();
         historial(other);
         historial(configurado);
         jdbc.update("""
@@ -83,9 +83,24 @@ class PersonalizacionBrowserTests {
             SELECT ?,id_ejercicio,1,nombre,2 FROM ejercicios WHERE codigo='FT001'
             """,activa);
         jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero) VALUES (?,'QA Física','1995-06-15','MUJER')",id);
+        var hoy=java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
+        for(int dias : List.of(2,1,0)) {
+            long sesion=jdbc.queryForObject("""
+                INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,
+                    nombre_rutina_snapshot,zona_entrenamiento)
+                VALUES (?,?,CURRENT_TIMESTAMP-make_interval(days=>?),
+                    CASE WHEN ?=0 THEN NULL ELSE CURRENT_TIMESTAMP-make_interval(days=>?) END,
+                    ?,'QA recuperación','America/La_Paz') RETURNING id_sesion
+                """,Long.class,recuperacion,hoy.minusDays(dias),dias,dias,dias,dias==0?"EN_PROGRESO":"COMPLETADO");
+            long ejercicio=jdbc.queryForObject("""
+                INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+                SELECT ?,id_ejercicio,1,nombre,1 FROM ejercicios WHERE codigo='FT001' RETURNING id_sesion_ejercicio
+                """,Long.class,sesion);
+            jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones) VALUES (?,1,10)",ejercicio);
+        }
         Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
         Path output=root.resolve("fittrack-backend/target/personalizacion-browser");Files.createDirectories(output);
-        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado))));
+        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion))));
         var process=new ProcessBuilder("node","fittrack-frontend/scripts/personalizacion-browser.cjs").directory(root.toFile())
             .redirectErrorStream(true).redirectOutput(output.resolve("browser.log").toFile()).start();
         try { assertTrue(process.waitFor(180,TimeUnit.SECONDS),"Browser timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
