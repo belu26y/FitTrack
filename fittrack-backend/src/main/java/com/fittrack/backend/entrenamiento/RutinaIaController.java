@@ -198,8 +198,7 @@ public class RutinaIaController {
                     || estimados>solicitud.minutos() || (!ejercicios.isEmpty() && estimados!=(segundos+59)/60))
                 throw new RestClientException("Duración de jornada inválida");
             if (ejercicios.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay ejercicios compatibles con el nivel y grupos.");
-            // No historical session currently certifies equipment configuration; never invent it.
-            var cargas = Map.<Long,Object>of();
+            var cargas = new LinkedHashMap<Long,TrazabilidadJornada.Referencia>();
             var revisionCargas = new LinkedHashMap<Long,TrazabilidadJornada.RevisionCarga>();
             if (seleccion != null) for (var ejercicio : ejercicios) {
                 long ejercicioId = (Long) ejercicio.get("idEjercicio");
@@ -207,8 +206,9 @@ public class RutinaIaController {
                     SELECT EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
                         WHERE q.id_ejercicio=? AND eq.codigo='CORPORAL')
                     """,Boolean.class,ejercicioId));
-                revisionCargas.put(ejercicioId,TrazabilidadJornada.carga(contexto,ejercicioId,
-                        (Integer)ejercicio.get("repsMax"),nivel,corporal));
+                var revision = TrazabilidadJornada.carga(contexto,ejercicioId,(Integer)ejercicio.get("repsMax"),nivel,corporal);
+                revisionCargas.put(ejercicioId,revision);
+                if(revision.referencia()!=null) cargas.put(ejercicioId,revision.referencia());
             }
             if(contexto!=null) {
                 traza.put("revisionCargas",revisionCargas);

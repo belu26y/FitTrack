@@ -145,6 +145,45 @@ class PersonalizacionJornadaTests {
         assertEquals(1L,TrazabilidadJornada.contexto(ctx).get("exposicionesDescartadas"));
     }
 
+    @Test void distingueConvencionEquipoIdentidadYAsistencia() {
+        var anteriores=sesionCarga(1,8,"20","MANCUERNAS",null,"par fijo","POR_MANCUERNA",12);
+        var recientes=sesionCarga(1,4,"18","MANCUERNAS",null,"par fijo","POR_MANCUERNA",12);
+        var validas=new ArrayList<>(anteriores);
+        validas.addAll(recientes);
+        var perfil=perfil(40,"MUJER","60","160",3);
+        var ctx=contexto(perfil,List.of(),List.of(),validas);
+        var ref=TrazabilidadJornada.carga(ctx,1,12,"INTERMEDIO",false).referencia();
+        assertEquals(new BigDecimal("18"),ref.kg());
+        assertEquals("POR_MANCUERNA",ref.convencion());
+        assertEquals(List.of(40L,41L,80L,81L),ref.series());
+        assertNull(TrazabilidadJornada.carga(ctx,1,12,"PRINCIPIANTE",false).referencia());
+        assertNull(TrazabilidadJornada.carga(ctx,1,12,"INTERMEDIO",true).referencia());
+        assertNull(TrazabilidadJornada.carga(ctx,2,12,"INTERMEDIO",false).referencia());
+        for(var cambio : List.of(
+                sesionCarga(1,4,"36","MANCUERNAS",null,"par fijo","TOTAL",12),
+                sesionCarga(1,4,"18","MANCUERNAS",null,"par ajustable","POR_MANCUERNA",12),
+                sesionCarga(1,4,"18","MANCUERNAS",null,"par fijo","POR_MANCUERNA",8))) {
+            var mezcladas=new ArrayList<>(anteriores);
+            mezcladas.addAll(cambio);
+            assertNull(TrazabilidadJornada.carga(contexto(perfil,List.of(),List.of(),mezcladas),
+                1,12,"INTERMEDIO",false).referencia());
+        }
+        var maquinas=new ArrayList<>(sesionCarga(1,8,"25","MAQUINA","prensa 01","asiento 4","TOTAL",12));
+        maquinas.addAll(sesionCarga(1,4,"20","MAQUINA","prensa 02","asiento 4","TOTAL",12));
+        assertNull(TrazabilidadJornada.carga(contexto(perfil,List.of(),List.of(),maquinas),1,12,"INTERMEDIO",false).referencia());
+        maquinas.subList(2,4).clear();
+        maquinas.addAll(sesionCarga(1,4,"20","MAQUINA","prensa 01","asiento 4","TOTAL",12));
+        assertEquals(new BigDecimal("20"),TrazabilidadJornada.carga(
+            contexto(perfil,List.of(),List.of(),maquinas),1,12,"INTERMEDIO",false).referencia().kg());
+    }
+
+    private List<PersonalizacionJornada.SeriePrevia> sesionCarga(long ejercicio,int dias,String kg,
+            String equipo,String identificacion,String ajuste,String convencion,int reps) {
+        return java.util.stream.LongStream.range(0,2).mapToObj(i->new PersonalizacionJornada.SeriePrevia(
+            ejercicio,AHORA.toLocalDate().minusDays(dias),new BigDecimal(kg),reps,dias,dias*10L+i,
+            new BigDecimal(kg),"KG",AHORA.minusDays(dias).toOffsetDateTime(),equipo,identificacion,ajuste,convencion)).toList();
+    }
+
     private PersonalizacionJornada.SeriePrevia serie(long ejercicio, int dias, String kg, int reps) {
         return new PersonalizacionJornada.SeriePrevia(ejercicio,AHORA.toLocalDate().minusDays(dias),
             new BigDecimal(kg),reps,dias,dias*100L+reps,new BigDecimal(kg),"KG",AHORA.minusDays(dias).toOffsetDateTime());

@@ -7,7 +7,7 @@ import java.time.*;
 import java.util.*;
 
 final class PersonalizacionJornada {
-    static final String VERSION = "personalizacion-v4";
+    static final String VERSION = "personalizacion-v5";
     private static final List<String> NIVELES = List.of("PRINCIPIANTE", "INTERMEDIO", "AVANZADO");
     private static final Set<String> TREN_INFERIOR = Set.of("CUADRICEPS", "ISQUIOTIBIALES", "GLUTEOS",
             "PANTORRILLAS", "ABDUCTORES", "ADUCTORES");
@@ -16,7 +16,12 @@ final class PersonalizacionJornada {
     record Exposicion(long grupo, boolean principal, LocalDate fecha, OffsetDateTime fin, int series) {}
     record Planificado(int dias, Set<Long> grupos) {}
     record SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps,
-                       long sesion, long serie, BigDecimal cargaOriginal, String unidad, OffsetDateTime fin) {
+                       long sesion, long serie, BigDecimal cargaOriginal, String unidad, OffsetDateTime fin,
+                       String equipo, String identificacion, String configuracion, String convencion) {
+        SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps, long sesion, long serie,
+                   BigDecimal cargaOriginal, String unidad, OffsetDateTime fin) {
+            this(ejercicio,fecha,kg,reps,sesion,serie,cargaOriginal,unidad,fin,null,null,null,null);
+        }
     }
     record Contexto(ZonedDateTime ahora, PerfilResponse perfil, List<Exposicion> exposiciones,
                     List<Planificado> plan, List<SeriePrevia> cargas, Map<String,Long> grupos, boolean descansoHoy,

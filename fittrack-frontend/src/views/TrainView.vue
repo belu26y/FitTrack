@@ -6,6 +6,7 @@ import ExerciseVisual from '../components/ExerciseVisual.vue'
 import BackLink from '../components/common/BackLink.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import SegmentFields from '../components/SegmentFields.vue'
+import LoadContextFields from '../components/LoadContextFields.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import { addSet, blankSegment, closeSession, currentSession, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
 const { t } = useI18n(), route = useRoute(), router = useRouter()
@@ -25,7 +26,7 @@ function accept(s: Session, changed?: string, reset = false) {
   for (const e of s.ejercicios ?? []) for (let n = 1; n <= (e.series || e.registros.length); n++) {
     const saved = e.registros.find(r => r.numero === n)
     if (!reset && drafts[`${e.id}-${n}`] && changed !== `${e.id}-${n}`) continue
-    drafts[`${e.id}-${n}`] = saved ? { ...saved, segmentos: (saved.segmentos ?? []).map(d => ({ ...d })) } : { ...blankSegment(), unidad: e.unidad || 'KG', segmentos: [] }
+    drafts[`${e.id}-${n}`] = saved ? { ...saved, contextoCarga: saved.contextoCarga ? { ...saved.contextoCarga } : null, segmentos: (saved.segmentos ?? []).map(d => ({ ...d })) } : { ...blankSegment(), unidad: e.unidad || 'KG', segmentos: [] }
     if (changed === `${e.id}-${n}` || reset) editing[`${e.id}-${n}`] = false
   }
 }
@@ -51,6 +52,17 @@ async function record(number: number) {
     return { repeticiones: nullable(d.repeticiones), carga, unidad: carga === null ? null : d.unidad || 'KG', duracion: nullable(d.duracion), notas: d.notas }
   }
   const input: SetInput = { ...normalize(draft), segmentos: (draft.segmentos ?? []).map(normalize) }
+  if (draft.contextoCarga === null) input.contextoCarga = null
+  const context = draft.contextoCarga
+  if (context) {
+    const corporal = context.equipo === 'CORPORAL'
+    if (!context.equipo || !context.convencion || !context.configuracion.trim() || (!corporal && !(Number(input.carga) > 0))
+      || (corporal && Number(context.asistenciaKg) > 0 && Number(input.carga) > 0)) {
+      error.value = 'loadContext.invalid'; return
+    }
+    input.contextoCarga = { ...context, configuracion: context.configuracion.trim(), identificacion: context.identificacion?.trim() || null,
+      asistenciaKg: corporal ? nullable(context.asistenciaKg) : null, pesoCorporalKg: corporal ? nullable(context.pesoCorporalKg) : null }
+  }
   if (!setValid(input)) { error.value = 'round.emptySet'; return }
   saving.value = true; error.value = ''
   try { const result = await saveSet(s.id, e.id, number, input); if (alive) { accept(result, `${e.id}-${number}`); now.value = Date.now(); restUntil.value = now.value + e.descanso * 1000 } }
@@ -123,6 +135,11 @@ onUnmounted(() => { alive = false; clearInterval(timer) })
             <fieldset :disabled="readonly || saving || hasRecord(number) && !editing[`${exercise.id}-${number}`]">
               <legend>{{ hasRecord(number) ? '✓ ' : '' }}{{ t('flow.setNumber', { number }) }} — {{ t(hasRecord(number) ? 'flow.done' : 'flow.pending') }}</legend>
               <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!" />
+              <LoadContextFields
+                v-if="exercise.codigoEquipo && (drafts[`${exercise.id}-${number}`]!.contextoCarga
+                  || exercise.codigoEquipo.split(',').includes('CORPORAL') || Number(drafts[`${exercise.id}-${number}`]!.carga) > 0)"
+                v-model="drafts[`${exercise.id}-${number}`]!.contextoCarga" :equipment="exercise.codigoEquipo"
+              />
               <div v-for="(segment, d) in drafts[`${exercise.id}-${number}`]!.segmentos" :key="d" class="drop-segment">
                 <h3>{{ t('round.dropNumber', { number: d + 1 }) }}</h3><SegmentFields v-model="drafts[`${exercise.id}-${number}`]!.segmentos![d]!" />
                 <button v-if="!readonly" class="text-button" type="button" @click="drafts[`${exercise.id}-${number}`]!.segmentos!.splice(d, 1)">

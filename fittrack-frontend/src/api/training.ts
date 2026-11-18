@@ -10,9 +10,18 @@ export interface PlanDay { dia: Day; idRutina: number | null; descanso: boolean 
 export interface Plan { id?: number; nombre?: string; dias: PlanDay[] }
 export interface Today { estado: 'SIN_PLAN' | 'DESCANSO' | 'RUTINA'; fecha: string; dia: Day; rutina?: Routine; minutosEstimados?: number }
 export interface SegmentInput { repeticiones: number | null; carga: number | null; unidad: 'KG' | 'LB' | null; duracion: number | null; notas?: string }
-export interface SetInput extends SegmentInput { segmentos?: SegmentInput[] }
+export type LoadConvention = 'TOTAL' | 'POR_MANCUERNA' | 'POR_LADO' | 'CORPORAL'
+export interface LoadContext {
+  equipo: string
+  identificacion: string | null
+  configuracion: string
+  convencion: LoadConvention | ''
+  asistenciaKg: number | null
+  pesoCorporalKg: number | null
+}
+export interface SetInput extends SegmentInput { segmentos?: SegmentInput[]; contextoCarga?: LoadContext | null }
 export interface SetRecord extends SetInput { numero: number }
-export interface SessionExercise { icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[] }
+export interface SessionExercise { codigoEquipo?: string | null; icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[] }
 export interface SessionSummary { ejercicios: number; series: number; seriesObjetivo: number; seriesFaltantes: number; seriesAdicionales: number; volumen: number; grupos: { codigo: string | null; nombre: string }[] }
 export interface Session { fecha?: string; resumen?: SessionSummary; id?: number; nombre: string; estado: 'EN_PROGRESO' | 'PENDIENTE_COMPLETAR' | 'COMPLETADO' | 'CANCELADO'; inicio: string; fin: string | null; duracion: number | null; ejercicios: SessionExercise[] }
 export interface History { id: number; fecha: string; nombre: string; estado: Session['estado']; duracion: number; volumen: number; ejercicios: number }
@@ -56,7 +65,7 @@ export const blankSegment = (): SegmentInput => ({ repeticiones: null, carga: nu
 export const addSet = (id: number, exercise: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/series`, 'POST')
 export const loadHistory = (exercise: number) => api<{ fecha: string; carga: number }[]>(`progreso/ejercicios/${exercise}/carga`)
 export interface IaProposal { id: number; modeloAplicado: boolean; minutosEstimados: number; gruposSinCobertura: string[]; dias: Routine[]; version: string; cantidadSolicitada: number; cantidadGenerada: number }
-export interface IaLoadReference { kg: number; diasComparables: number; fechaReferencia?: string; repeticionesMinimas?: number; tendencia: 'MENOR' | 'IGUAL' | 'MAYOR' }
+export interface IaLoadReference { kg: number; diasComparables: number; fechaReferencia?: string; repeticionesMinimas?: number; convencion?: LoadConvention; equipo?: string; idEjercicio?: number; series?: number[] }
 export interface AutomaticIaProposal extends IaProposal {
   motivos: string[]
   reglasPersonalizacion: string

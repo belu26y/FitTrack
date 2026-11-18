@@ -18,10 +18,37 @@ public final class EntrenamientoDto {
     public record DiaPlan(@NotNull Dia dia, @Positive Long idRutina, boolean descanso) {}
     public record Plan(@NotBlank @Size(max=150) String nombre,
             @NotNull @Size(min=7,max=7) List<@NotNull @Valid DiaPlan> dias) {}
-    public record Serie(@Min(1) @Max(1000) Integer repeticiones,
-            @DecimalMin("0") @DecimalMax("999999.99") @Digits(integer=6,fraction=2) BigDecimal carga,
-            Unidad unidad, @Min(1) @Max(86400) Integer duracion, @Size(max=300) String notas,
-            @Size(max=63) List<@NotNull @Valid Segmento> segmentos) {}
+    public static final class Serie {
+        @Min(1) @Max(1000) public Integer repeticiones;
+        @DecimalMin("0") @DecimalMax("999999.99") @Digits(integer=6,fraction=2) public BigDecimal carga;
+        public Unidad unidad;
+        @Min(1) @Max(86400) public Integer duracion;
+        @Size(max=300) public String notas;
+        @Size(max=63) public List<@NotNull @Valid Segmento> segmentos;
+        @Valid private ConfiguracionCarga contextoCarga;
+        private boolean contextoEnviado;
+
+        @com.fasterxml.jackson.annotation.JsonSetter("contextoCarga")
+        public void setContextoCarga(ConfiguracionCarga valor) {
+            contextoEnviado = true;
+            contextoCarga = valor;
+        }
+
+        Integer repeticiones() { return repeticiones; }
+        BigDecimal carga() { return carga; }
+        Unidad unidad() { return unidad; }
+        Integer duracion() { return duracion; }
+        String notas() { return notas; }
+        List<Segmento> segmentos() { return segmentos; }
+        ConfiguracionCarga contextoCarga() { return contextoCarga; }
+        boolean contextoEnviado() { return contextoEnviado; }
+    }
+    public enum ConvencionCarga { TOTAL, POR_MANCUERNA, POR_LADO, CORPORAL }
+    public record ConfiguracionCarga(@NotBlank @Size(max=40) String equipo,
+            @Size(max=80) String identificacion, @NotBlank @Size(max=120) String configuracion,
+            @NotNull ConvencionCarga convencion,
+            @DecimalMin(value="0",inclusive=false) @Digits(integer=6,fraction=2) BigDecimal asistenciaKg,
+            @DecimalMin(value="0",inclusive=false) @DecimalMax("500") @Digits(integer=3,fraction=2) BigDecimal pesoCorporalKg) {}
     public record Segmento(@Min(1) @Max(1000) Integer repeticiones,
             @DecimalMin("0") @DecimalMax("999999.99") @Digits(integer=6,fraction=2) BigDecimal carga,
             Unidad unidad, @Min(1) @Max(86400) Integer duracion, @Size(max=300) String notas) {}

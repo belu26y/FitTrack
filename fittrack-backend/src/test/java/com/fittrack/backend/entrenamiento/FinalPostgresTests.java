@@ -116,6 +116,41 @@ class FinalPostgresTests {
         return mvc.perform(multipart("/api/v1/ejercicios/"+id+"/imagen").file(new org.springframework.mock.web.MockMultipartFile("archivo",name,type,bytes)).header("Authorization",bearer));
     }
 
+    @ParameterizedTest
+    @CsvSource({"FT002,MANCUERNAS,POR_MANCUERNA,12", "FT002,MANCUERNAS,TOTAL,24",
+            "FT005,MAQUINA,TOTAL,30", "FT006,CORPORAL,CORPORAL,null"})
+    void registraConfiguracionDelEjercicioRealizadoYConservaContratoLegado(
+            String codigo,String equipo,String convencion,String carga) throws Exception {
+        long sesion=start(), ejercicio=exercise(sesion);
+        long realizado=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo=?",Long.class,codigo);
+        write("PUT","/api/v1/sesiones/"+sesion+"/ejercicios/"+ejercicio+"/sustitucion",
+                "{\"idEjercicio\":"+realizado+"}").andExpect(status().isOk());
+        String ruta=seriesPath(sesion,ejercicio,1);
+        boolean corporal="CORPORAL".equals(equipo);
+        String solicitud="""
+            {"repeticiones":12,"carga":%s,"unidad":%s,"contextoCarga":{
+                "equipo":"%s","identificacion":%s,"configuracion":"Configuracion QA","convencion":"%s",
+                "asistenciaKg":%s,"pesoCorporalKg":%s}}
+            """.formatted(carga,corporal?"null":"\"KG\"",equipo,
+                "MAQUINA".equals(equipo)?"\"Prensa 01\"":"null",convencion,corporal?"8":"null",corporal?"68.5":"null");
+        var guardada=write("PUT",ruta,solicitud).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicios[0].realizado").value(realizado))
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].contextoCarga.convencion").value(convencion));
+        if(corporal) guardada.andExpect(jsonPath("$.ejercicios[0].registros[0].contextoCarga.pesoCorporalKg").value(68.5))
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].contextoCarga.asistenciaKg").value(8));
+        mvc.perform(put(ruta).header("Authorization",bearer(createUser())).contentType("application/json").content(solicitud))
+                .andExpect(status().isNotFound());
+        String legado=solicitud.substring(0,solicitud.indexOf(",\"contextoCarga\""))+"}";
+        write("PUT",ruta,legado.replace("\"repeticiones\":12","\"repeticiones\":11")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].contextoCarga.convencion").value(convencion));
+        write("PUT",ruta,legado.substring(0,legado.length()-1)+",\"contextoCarga\":null}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].contextoCarga").doesNotExist());
+        write("PUT",ruta,solicitud).andExpect(status().isOk());
+        write("PUT",ruta,set()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].contextoCarga").doesNotExist())
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].unidad").value("LB"));
+    }
+
     @Test void jornadaAutomaticaPersisteSoloReferenciasComparablesYManejaFallos() throws Exception {
         long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
         long ejercicio = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
@@ -151,6 +186,33 @@ class FinalPostgresTests {
             SELECT datos_entrada->'revisionCargas'->?->>'estado'='ABSTENCION'
             FROM solicitudes_rutina_ia WHERE id_solicitud=?
             """,Boolean.class,Long.toString(ejercicio),respuesta.path("id").asLong()));
+        for (int dias : List.of(9, 7)) {
+            long sesion=start();
+            String contexto="""
+                {"repeticiones":8,"carga":%s,"unidad":"%s","contextoCarga":{
+                    "equipo":"BARRA","configuracion":"Barra de 20 kg más discos","convencion":"TOTAL"}}
+                """.formatted(dias==9?"100":"40",dias==9?"LB":"KG");
+            for(int i : List.of(1,2)) {
+                var ruta=seriesPath(sesion,exercise(sesion),i);
+                write("PUT",ruta,contexto.replace("BARRA","MANCUERNAS")).andExpect(status().isBadRequest());
+                write("PUT",ruta,contexto).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.ejercicios[0].registros["+ (i-1) +"].contextoCarga.convencion").value("TOTAL"));
+            }
+            write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=fecha_entrenamiento-? WHERE id_sesion=?",dias,sesion);
+        }
+        var compatible=mapper.valueToTree(controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz"));
+        var carga=compatible.path("cargasOrientativas").path(Long.toString(ejercicio));
+        assertEquals(40,carga.path("kg").asInt());
+        assertEquals("TOTAL",carga.path("convencion").asString());
+        assertEquals(ejercicio,carga.path("idEjercicio").asLong());
+        assertEquals(4,carga.path("series").size());
+        assertEquals(LocalDate.now(ZoneId.of("America/La_Paz")).minusDays(7).toString(),carga.path("fechaReferencia").asString());
+        assertTrue(jdbc.queryForObject("""
+            SELECT resultado_generado->'cargasOrientativas'->?->>'convencion'='TOTAL'
+            FROM solicitudes_rutina_ia WHERE id_solicitud=?
+            """,Boolean.class,Long.toString(ejercicio),compatible.path("id").asLong()));
+
         long otro=createUser();
         var ajena=mapper.valueToTree(controller.jornadaAutomatica(
             new LoginResponse.UsuarioResumen(otro,"other@example.test","USUARIO"),solicitud,"America/La_Paz"));
@@ -259,7 +321,7 @@ class FinalPostgresTests {
         var corta = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
                 .andExpect(jsonPath("$.minutosEstimados").value(org.hamcrest.Matchers.lessThanOrEqualTo(30)))
                 .andExpect(jsonPath("$.cargasOrientativas").isEmpty())
-                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v4"))
+                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v5"))
                 .andReturn().getResponse().getContentAsString());
         assertTrue(corta.get("modeloAplicado").asBoolean());
         assertTrue(corta.get("version").asString().matches("[a-f0-9]{64}"));

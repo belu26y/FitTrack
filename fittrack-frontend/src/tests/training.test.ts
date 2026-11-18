@@ -613,7 +613,7 @@ it.each(['es', 'en'] as const)('explains load abstention and physical attribute 
   const { view } = await page('/app/rutinas/generar-ia', fetch)
   i18n.global.locale.value = locale
   await view.get('form').trigger('submit'); await flushPromises()
-  expect(view.get('.ia-load-reasons').text()).toContain(locale === 'es' ? 'configuración' : 'configuration')
+  expect(view.get('.ia-load-reasons').text()).toContain(locale === 'es' ? 'configuración' : 'missing setup')
   expect(view.get('.ia-context').text()).toContain(locale === 'es' ? 'no se usa para inferir fuerza' : 'does not infer strength')
   expect(view.get('.ia-context').text()).toContain(locale === 'es' ? 'No declarado' : 'Not declared')
   expect(view.text()).not.toContain('20 kg')

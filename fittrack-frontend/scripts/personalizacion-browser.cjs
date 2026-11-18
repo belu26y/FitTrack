@@ -11,7 +11,7 @@ const inject = `<script>
 const credentials=${JSON.stringify(runtime)};
 const params=new URL(location.href).searchParams;
 localStorage.setItem('fittrack.theme',params.get('theme')||'light');localStorage.setItem('fittrack.locale',params.get('locale')||'es');sessionStorage.setItem('fittrack.refresh','BROWSER-QA-ONLY');
-const identity=params.has('other')?credentials.other:credentials.primary;
+const identity=params.get('other')==='configured'?credentials.configured:params.has('other')?credentials.other:credentials.primary;
 const originalFetch=window.fetch.bind(window);
 window.fetch=async(url,options={})=>{const u=new URL(url,location.href);if(u.pathname.endsWith('/token/refresh'))return new Response(JSON.stringify(identity),{headers:{'Content-Type':'application/json'}});if(u.pathname.startsWith('/api/')){const result=await originalFetch('http://127.0.0.1:18080'+u.pathname+u.search,options);if(u.pathname==='/api/v1/sesiones'&&options.method==='POST'&&result.ok)window.__qaSession=(await result.clone().json()).id;return result;}return originalFetch(url,options);};
 </script>`;
@@ -51,7 +51,7 @@ async function run() {
       const assert = require('node:assert/strict');
       const select=async(id,value)=>evaluate(`{const e=document.querySelector(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));}`);
       let other=false, language='es', theme='light';
-      const go=async(route)=>send('Page.navigate',{url:'http://127.0.0.1:18081'+route+'?theme='+theme+'&locale='+language+(other?'&other=1':'')});
+      const go=async(route)=>send('Page.navigate',{url:'http://127.0.0.1:18081'+route+'?theme='+theme+'&locale='+language+(other?'&other='+other:'')});
       const screenshot=async(name)=>{
         assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,'horizontal overflow');
         const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
@@ -114,6 +114,11 @@ async function run() {
       await click('.ia-context summary');
       assert.ok(await evaluate("document.body.innerText.includes('no se usa para inferir fuerza')"),'physical context explained');
       await screenshot('historial-cargas');await discard();
+      other='configured';
+      await generate();
+      assert.ok(await evaluate("document.body.innerText.includes('25 kg (total)')"),'historical reference with convention');
+      assert.ok(await evaluate("document.body.innerText.includes('Referencia del')"),'reference date');
+      await screenshot('referencia-comparable');await discard();
       other=false;
 
       await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
@@ -159,7 +164,26 @@ async function run() {
       await screenshot('evaluacion-dark-en-mobile');
       assert.equal(await evaluate("[...document.querySelectorAll('.training-assessment input,.training-assessment select')].filter(e=>!e.labels?.length).length"),0);
 
-      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,avoided,familiar,incompatible,variation,restored,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px']},null,2));
+      await go('/app/entrenar');
+      await wait("!!document.querySelector('.set-form .segment-fields input')");
+      const changeInput=async(selector,value)=>evaluate('{const el=document.querySelector('+JSON.stringify(selector)+');el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));}');
+      await changeInput('.set-form:first-of-type .segment-fields input[type=number]',40);
+      await changeInput('.set-form:first-of-type .segment-fields label:nth-child(3) input',12);
+      await click('.set-form:first-of-type .load-context summary');
+      await click('.set-form:first-of-type .load-context button.secondary');
+      await select('.set-form:first-of-type .load-context select','BARRA');
+      await select('.set-form:first-of-type .load-context label:nth-child(2) select','TOTAL');
+      await changeInput('.set-form:first-of-type .load-context label:nth-child(4) input','20 kg bar and plates');
+      assert.equal(await evaluate("[...document.querySelectorAll('.load-context input,.load-context select')].filter(e=>!e.labels?.length).length"),0);
+      await screenshot('registro-carga-dark-en-mobile');
+      await click('.set-form:first-of-type button[type=submit]');
+      await wait("!!document.querySelector('.set-form.completed')");
+      await go('/app/entrenar');
+      await wait("!!document.querySelector('.set-form.completed .load-context summary')");
+      await click('.set-form.completed .load-context summary');
+      assert.equal(await evaluate("document.querySelector('.set-form.completed .load-context label:nth-child(4) input').value"),'20 kg bar and plates');
+
+      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,avoided,familiar,incompatible,variation,restored,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px','referencia con procedencia','captura y recarga de configuración']},null,2));
       console.log('PASS: real Chrome + Spring + PostgreSQL + FastAPI; authentication uses test JWT bootstrap.');
 
     } finally { socket?.close(); chrome.kill(); }

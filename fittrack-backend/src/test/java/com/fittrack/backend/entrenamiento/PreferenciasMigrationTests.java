@@ -32,6 +32,29 @@ class PreferenciasMigrationTests {
                 for(var entry:after.entrySet())assertEquals(entry.getValue(),finalState.get(entry.getKey()),entry.getKey());
                 assertEquals("[]",finalState.get("evaluacion_entrenamiento_web"));
                 assertEquals("[]",finalState.get("ejercicios_variantes"));
+                assertEquals(0,v20.migrate().migrationsExecuted);
+                statement.execute("""
+                    INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,estado,nombre_rutina_snapshot)
+                    SELECT id_usuario,CURRENT_DATE,CURRENT_TIMESTAMP,'EN_PROGRESO','Legado'
+                    FROM usuarios WHERE correo='demo-preservada@example.test'
+                    """);
+                statement.execute("""
+                    INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+                    SELECT s.id_sesion,e.id_ejercicio,1,e.nombre,2 FROM sesiones_entrenamiento s
+                    CROSS JOIN ejercicios e WHERE e.codigo='FT001' AND s.nombre_rutina_snapshot='Legado'
+                    """);
+                statement.execute("""
+                    INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada)
+                    SELECT id_sesion_ejercicio,1,8,100,'LB',45.36 FROM sesion_ejercicios
+                    """);
+                var previoV21=snapshot(connection,schema);
+                var v21=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("21").load();
+                assertEquals(1,v21.migrate().migrationsExecuted);
+                v21.validate();
+                assertEquals(0,v21.migrate().migrationsExecuted);
+                var posteriorV21=snapshot(connection,schema);
+                for(var entry:previoV21.entrySet()) assertEquals(entry.getValue(),posteriorV21.get(entry.getKey()),entry.getKey());
+                assertEquals("[]",posteriorV21.get("configuraciones_carga_serie"));
                 assertThrows(SQLException.class,()->statement.execute("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT u.id_usuario,e.id_ejercicio,q.id_equipamiento,NULL,'INCOMPATIBLE' FROM usuarios u CROSS JOIN ejercicios e CROSS JOIN equipamientos q LIMIT 1"));
 
 

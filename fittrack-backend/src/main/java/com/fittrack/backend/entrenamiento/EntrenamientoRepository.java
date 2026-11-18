@@ -145,15 +145,30 @@ public class EntrenamientoRepository {
             FROM sesion_ejercicios se JOIN ejercicios ex ON ex.id_ejercicio=se.id_ejercicio_realizado WHERE se.id_sesion=? ORDER BY orden_ejercicio
             """,id);
         var sets=db.queryForList("""
-            SELECT st.id_serie AS id,st.id_sesion_ejercicio AS ejercicio,st.numero_serie AS numero,st.repeticiones,st.carga,st.unidad_carga AS unidad,st.duracion_segundos AS duracion,st.notas
-            FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) WHERE e.id_sesion=? ORDER BY st.numero_serie
+            SELECT st.id_serie AS id,st.id_sesion_ejercicio AS ejercicio,st.numero_serie AS numero,st.repeticiones,st.carga,st.unidad_carga AS unidad,st.duracion_segundos AS duracion,st.notas,
+                   q.codigo AS "contextoEquipo",c.identificacion AS "contextoIdentificacion",
+                   c.configuracion AS "contextoConfiguracion",c.convencion AS "contextoConvencion",
+                   c.asistencia_kg AS "contextoAsistencia",c.peso_corporal_kg AS "contextoPeso"
+            FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+            LEFT JOIN configuraciones_carga_serie c USING(id_serie)
+            LEFT JOIN equipamientos q USING(id_equipamiento) WHERE e.id_sesion=? ORDER BY st.numero_serie
             """,id);
         var segments=db.queryForList("""
             SELECT d.id_serie AS serie,d.orden,d.repeticiones,d.carga,d.unidad_carga AS unidad,d.duracion_segundos AS duracion,d.notas
             FROM serie_segmentos d JOIN series_entrenamiento st USING(id_serie) JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
             WHERE e.id_sesion=? ORDER BY d.orden
             """,id);
-        for(var st:sets) st.put("segmentos",segments.stream().filter(d -> d.get("serie").equals(st.get("id"))).toList());
+        for(var st:sets) {
+            st.put("segmentos",segments.stream().filter(d -> d.get("serie").equals(st.get("id"))).toList());
+            var contexto = new LinkedHashMap<String,Object>();
+            contexto.put("equipo",st.remove("contextoEquipo"));
+            contexto.put("identificacion",st.remove("contextoIdentificacion"));
+            contexto.put("configuracion",st.remove("contextoConfiguracion"));
+            contexto.put("convencion",st.remove("contextoConvencion"));
+            contexto.put("asistenciaKg",st.remove("contextoAsistencia"));
+            contexto.put("pesoCorporalKg",st.remove("contextoPeso"));
+            if(contexto.get("equipo")!=null) st.put("contextoCarga",contexto);
+        }
         for(var e:exercises) {
             e.put("registros",sets.stream().filter(st -> st.get("ejercicio").equals(e.get("id"))).toList());
             e.put("icono",com.fittrack.backend.ejercicios.IconoEjercicio.resolver((String)e.get("icono"),Arrays.asList(Objects.toString(e.get("codigoMusculo"),"").split(",")),Arrays.asList(Objects.toString(e.get("codigoEquipo"),"").split(","))));
@@ -178,10 +193,46 @@ public class EntrenamientoRepository {
         validateSegment(r.repeticiones(),r.carga(),r.unidad(),r.duracion());
         var drops=r.segmentos()==null ? List.<Segmento>of() : r.segmentos();
         for(var d:drops) validateSegment(d.repeticiones(),d.carga(),d.unidad(),d.duracion());
+        var contexto=r.contextoCarga();
+        Long equipo=null;
+        if(contexto!=null) {
+            equipo=db.queryForList("""
+                SELECT q.id_equipamiento FROM sesion_ejercicios e
+                JOIN ejercicios_equipamientos eq ON eq.id_ejercicio=e.id_ejercicio_realizado
+                JOIN equipamientos q USING(id_equipamiento)
+                WHERE e.id_sesion=? AND e.id_sesion_ejercicio=? AND q.activo AND q.codigo=?
+                """,Long.class,id,exercise,contexto.equipo()).stream().findFirst().orElseThrow(EntrenamientoRepository::invalid);
+            boolean corporal=contexto.convencion()==ConvencionCarga.CORPORAL;
+            if (corporal!="CORPORAL".equals(contexto.equipo())
+                    || !corporal && (contexto.asistenciaKg()!=null || contexto.pesoCorporalKg()!=null || r.carga()==null || r.carga().signum()<=0)
+                    || contexto.convencion()==ConvencionCarga.POR_MANCUERNA && !"MANCUERNAS".equals(contexto.equipo())
+                    || corporal && contexto.asistenciaKg()!=null && r.carga()!=null && r.carga().signum()>0)
+                throw invalid();
+        }
+        String unidad = r.unidad()==null ? null : r.unidad().name();
+        boolean cargaCambiada = Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM series_entrenamiento
+                WHERE id_sesion_ejercicio=? AND numero_serie=?
+                AND (carga IS DISTINCT FROM CAST(? AS numeric) OR unidad_carga IS DISTINCT FROM CAST(? AS varchar)))
+            """,Boolean.class,exercise,number,r.carga(),unidad));
         long serie=db.queryForObject("""
             INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada,duracion_segundos,notas)
             VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id_sesion_ejercicio,numero_serie) DO UPDATE SET repeticiones=EXCLUDED.repeticiones,carga=EXCLUDED.carga,unidad_carga=EXCLUDED.unidad_carga,carga_kg_normalizada=EXCLUDED.carga_kg_normalizada,duracion_segundos=EXCLUDED.duracion_segundos,notas=EXCLUDED.notas,fecha_registro=CURRENT_TIMESTAMP RETURNING id_serie
-            """,Long.class,exercise,number,r.repeticiones(),r.carga(),r.unidad()==null ? null : r.unidad().name(),kg(r.carga(),r.unidad()),r.duracion(),r.notas());
+            """,Long.class,exercise,number,r.repeticiones(),r.carga(),unidad,kg(r.carga(),r.unidad()),r.duracion(),r.notas());
+        if(contexto==null) {
+            if(r.contextoEnviado() || cargaCambiada)
+                db.update("DELETE FROM configuraciones_carga_serie WHERE id_serie=?",serie);
+        } else {
+            db.update("""
+                INSERT INTO configuraciones_carga_serie
+                    (id_serie,id_equipamiento,identificacion,configuracion,convencion,asistencia_kg,peso_corporal_kg)
+                VALUES (?,?,NULLIF(btrim(?),''),btrim(?),?,?,?)
+                ON CONFLICT (id_serie) DO UPDATE SET id_equipamiento=EXCLUDED.id_equipamiento,
+                    identificacion=EXCLUDED.identificacion,configuracion=EXCLUDED.configuracion,
+                    convencion=EXCLUDED.convencion,asistencia_kg=EXCLUDED.asistencia_kg,peso_corporal_kg=EXCLUDED.peso_corporal_kg
+                """,serie,equipo,contexto.identificacion(),contexto.configuracion(),contexto.convencion().name(),
+                contexto.asistenciaKg(),contexto.pesoCorporalKg());
+        }
         db.update("DELETE FROM serie_segmentos WHERE id_serie=?",serie);
         int order=1;
         for(var d:drops) db.update("INSERT INTO serie_segmentos(id_serie,orden,repeticiones,carga,unidad_carga,carga_kg_normalizada,duracion_segundos,notas) VALUES (?,?,?,?,?,?,?,?)",serie,++order,d.repeticiones(),d.carga(),d.unidad()==null ? null : d.unidad().name(),kg(d.carga(),d.unidad()),d.duracion(),d.notas());
@@ -249,15 +300,19 @@ public class EntrenamientoRepository {
         }
         var cargas = db.query("""
             SELECT e.id_ejercicio_realizado,s.fecha_entrenamiento,t.carga_kg_normalizada,t.repeticiones,
-                   s.id_sesion,t.id_serie,t.carga,t.unidad_carga,s.hora_fin
+                   s.id_sesion,t.id_serie,t.carga,t.unidad_carga,s.hora_fin,
+                   q.codigo,c.identificacion,c.configuracion,c.convencion
             FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
             JOIN serie_tramos t USING(id_sesion_ejercicio)
+            LEFT JOIN configuraciones_carga_serie c USING(id_serie)
+            LEFT JOIN equipamientos q USING(id_equipamiento)
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
             AND t.repeticiones>0 AND t.carga_kg_normalizada>0 AND t.orden=1
             AND NOT EXISTS (SELECT 1 FROM serie_tramos extra WHERE extra.id_serie=t.id_serie AND extra.orden>1)
             """, (r,i) -> new PersonalizacionJornada.SeriePrevia(r.getLong(1),r.getObject(2,LocalDate.class),
                 r.getBigDecimal(3),r.getInt(4),r.getLong(5),r.getLong(6),r.getBigDecimal(7),r.getString(8),
-                r.getObject(9,OffsetDateTime.class)),usuario,hoy.minusDays(41),hoy);
+                r.getObject(9,OffsetDateTime.class),r.getString(10),r.getString(11),r.getString(12),r.getString(13)),
+                usuario,hoy.minusDays(41),hoy);
         boolean descansoHoy = Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)
                 WHERE p.id_usuario=? AND p.estado='ACTIVO' AND p.fecha_inicio<=?

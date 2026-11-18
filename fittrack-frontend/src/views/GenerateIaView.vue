@@ -40,13 +40,14 @@ const estimated = computed(() => Math.ceil((300 + (routine.value?.ejercicios ?? 
   (seconds, e) => seconds + e.series * (e.repsMax ?? 0) * 4 + (e.series - 1) * e.descanso + 90, 0)) / 60))
 const canSave = computed(() => !!routine.value && routineValid(routine.value) && estimated.value <= minutes.value)
 const originalReps = ref<Record<number, number | null>>({})
+const loadConvention = (code?: string) => code ? t('loadContext.conventions.' + code) : ''
 const loadReference = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
   ? proposal.value?.cargasOrientativas?.[e.idEjercicio] : undefined
 const loadReasons = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
   ? proposal.value?.revisionCargas?.[e.idEjercicio]?.motivos ?? [] : []
 function useReference(e: RoutineExercise) {
   const reference = loadReference(e)
-  if (reference) { e.notas = t('routineIa.referenceNote', { kg: reference.kg }); editing.value = e.idEjercicio }
+  if (reference) { e.notas = t(reference.convencion ? 'loadContext.referenceNote' : 'routineIa.referenceNote', { kg: reference.kg, convention: loadConvention(reference.convencion) }); editing.value = e.idEjercicio }
 }
 const nameOf = (code: string) => te(`profile.goals.${code}`) ? t(`profile.goals.${code}`) : code
 const catalogName = (item?: { codigo: string | null; nombre: string }) => item?.codigo && te(`ex.options.${item.codigo}`) ? t(`ex.options.${item.codigo}`) : item?.nombre ?? '—'
@@ -284,7 +285,8 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <div><dt>{{ t('routineIa.rest') }}</dt><dd>{{ e.descanso }} s</dd></div>
                 </dl>
                 <p v-if="loadReference(e)">
-                  {{ t('routineIa.loadReference', { kg: loadReference(e)?.kg, days: loadReference(e)?.diasComparables }) }}
+                  {{ t(loadReference(e)?.convencion ? 'loadContext.reference' : 'routineIa.loadReference',
+                       { kg: loadReference(e)?.kg, days: loadReference(e)?.diasComparables, convention: loadConvention(loadReference(e)?.convencion) }) }}
                   <span v-if="loadReference(e)?.fechaReferencia">
                     {{ t('routineIa.loadEvidence', { date: loadReference(e)?.fechaReferencia, reps: loadReference(e)?.repeticionesMinimas }) }}
                   </span>
@@ -292,7 +294,7 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 <p v-else>
                   {{ t('routineIa.loadUnknown') }}
                 </p>
-                <ul v-if="loadReasons(e).length" class="ia-load-reasons">
+                <ul v-if="!loadReference(e) && loadReasons(e).length" class="ia-load-reasons">
                   <li v-for="reason in loadReasons(e)" :key="reason">
                     {{ t('routineIa.loadReasons.' + reason) }}
                   </li>

@@ -1,4 +1,26 @@
 {
+  "loadContext": {
+    "title": "Configuración de carga (opcional)",
+    "included": "incluida",
+    "add": "Añadir configuración",
+    "remove": "Quitar configuración",
+    "help": "Para comparar futuras sesiones, repite la descripción de la configuración. En máquinas, usa un identificador único y anota sus ajustes.",
+    "equipment": "Tipo de equipamiento",
+    "convention": "Cómo anotaste la carga",
+    "identifier": "Identificador del equipo (si lo conoces)",
+    "configuration": "Configuración usada (p. ej. barra de 20 kg o asiento 4)",
+    "assistance": "Asistencia medida (kg, opcional)",
+    "bodyWeight": "Peso corporal medido el día del entrenamiento (kg, opcional)",
+    "invalid": "Revisa equipo, configuración y convención. Registra una carga positiva para material con peso. Si registras asistencia, deja vacía la carga externa.",
+    "reference": "Referencia histórica: {kg} kg ({convention}), de {days} días con la misma configuración. Úsala solo si repites esa configuración y ajusta según tu esfuerzo.",
+    "referenceNote": "Referencia histórica: {kg} kg ({convention}). Solo para la misma configuración. Ajustar según tu esfuerzo.",
+    "conventions": {
+      "TOTAL": "total",
+      "POR_MANCUERNA": "por mancuerna",
+      "POR_LADO": "por lado",
+      "CORPORAL": "peso corporal"
+    }
+  },
   "routineIa": {
     "contextTitle": "Qué información influyó y qué falta",
     "contextOrigin": "Las capacidades y el ajuste de equipos son declaraciones tuyas, no certificaciones. El historial procede de tus entrenamientos registrados.",
@@ -17,14 +39,15 @@
     },
     "rulesOrigin": "Las reglas seleccionan grupos, aplican restricciones y estiman tiempo. Random Forest prioriza ejercicios cuando dispone de sus nueve variables; no utiliza tus cuatro atributos físicos. La recuperación es orientativa, no una medición fisiológica.",
     "loadReasons": {
-      "PESO_CORPORAL_SIN_CONTEXTO": "No se convierte tu peso corporal en carga externa; faltan contexto de la variante y asistencia.",
+      "PESO_CORPORAL_SIN_CONTEXTO": "En ejercicios corporales, el peso medido y la asistencia son datos de contexto. No se convierten en carga externa.",
       "FECHA_NO_COMPARABLE": "Hay registros con fecha no válida o fuera de la ventana de comparación.",
       "UNIDAD_NO_COMPARABLE": "Hay cargas cuya unidad o normalización no puede verificarse.",
       "REPETICIONES_NO_COMPARABLES": "Hay series fuera del rango de repeticiones comparable.",
       "REGISTRO_SIN_IDENTIFICAR": "Falta identificar el registro de origen.",
       "SIN_HISTORIAL": "No hay series simples recientes con carga registrada para este ejercicio.",
       "HISTORIAL_INSUFICIENTE": "No hay suficientes días con dos series en el rango de repeticiones comparable.",
-      "CONFIGURACION_NO_REGISTRADA": "Las sesiones no identifican la configuración ni el equipo concreto. No se muestra un número que podría mezclar cargas distintas."
+      "CONFIGURACION_NO_REGISTRADA": "Falta la configuración o identificación del equipo en registros relevantes.",
+      "CONFIGURACION_INCOMPATIBLE": "El historial reciente mezcla configuraciones o no repite la última en suficientes sesiones."
     },
     "loadEvidence": "Referencia del {date}, con al menos {reps} repeticiones por serie comparable.",
     "contextLimits": "La capacidad y el ajuste de equipos no se estiman a partir del género, peso corporal o estatura.",

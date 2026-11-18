@@ -1,4 +1,26 @@
 {
+  "loadContext": {
+    "title": "Load setup (optional)",
+    "included": "included",
+    "add": "Add setup",
+    "remove": "Remove setup",
+    "help": "Reuse the setup description to compare sessions. For machines, enter a unique identifier and its settings.",
+    "equipment": "Equipment type",
+    "convention": "How you recorded the load",
+    "identifier": "Equipment identifier (if known)",
+    "configuration": "Setup used (e.g. 20 kg bar or seat 4)",
+    "assistance": "Measured assistance (kg, optional)",
+    "bodyWeight": "Body weight measured on the training day (kg, optional)",
+    "invalid": "Check the equipment, setup and convention. Enter a positive load for weighted equipment. If you record assistance, leave external load empty.",
+    "reference": "Historical reference: {kg} kg ({convention}), based on {days} days with the same setup. Use it only with that setup and adjust for your current effort.",
+    "referenceNote": "Historical reference: {kg} kg ({convention}). Same setup only. Adjust for your current effort.",
+    "conventions": {
+      "TOTAL": "total",
+      "POR_MANCUERNA": "per dumbbell",
+      "POR_LADO": "per side",
+      "CORPORAL": "body weight"
+    }
+  },
   "routineIa": {
     "contextTitle": "What informed this proposal and what is missing",
     "contextOrigin": "Capabilities and equipment fit are your declarations, not certifications. History comes from your recorded workouts.",
@@ -17,14 +39,15 @@
     },
     "rulesOrigin": "Rules select muscle groups, apply restrictions and estimate time. Random Forest prioritizes exercises when its nine features are available; it does not use your four physical attributes. Recovery is an estimate, not a physiological measurement.",
     "loadReasons": {
-      "PESO_CORPORAL_SIN_CONTEXTO": "Body weight is not converted to external load; variation and assistance context are missing.",
+      "PESO_CORPORAL_SIN_CONTEXTO": "For bodyweight exercises, measured weight and assistance provide context. They are not converted to external load.",
       "FECHA_NO_COMPARABLE": "Some records have invalid dates or fall outside the comparison window.",
       "UNIDAD_NO_COMPARABLE": "Some load units or normalized values cannot be verified.",
       "REPETICIONES_NO_COMPARABLES": "Some sets fall outside the comparable repetition range.",
       "REGISTRO_SIN_IDENTIFICAR": "The source record is not identified.",
       "SIN_HISTORIAL": "No recent straight sets with a recorded load exist for this exercise.",
       "HISTORIAL_INSUFICIENTE": "There are not enough days with two sets in the comparable repetition range.",
-      "CONFIGURACION_NO_REGISTRADA": "Sessions do not identify the configuration or specific equipment. A number that could mix different loads is not shown."
+      "CONFIGURACION_NO_REGISTRADA": "Relevant records are missing setup or equipment identification.",
+      "CONFIGURACION_INCOMPATIBLE": "Recent history mixes setups or does not repeat the latest setup in enough sessions."
     },
     "loadEvidence": "Reference from {date}, with at least {reps} repetitions per comparable set.",
     "contextLimits": "Gender, body weight and height are not used to estimate capacity or equipment fit.",

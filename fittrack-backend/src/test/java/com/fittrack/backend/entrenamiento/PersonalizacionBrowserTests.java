@@ -47,12 +47,28 @@ class PersonalizacionBrowserTests {
         });
     }
     @Test void preferenciasYGeneracionEnNavegadorReal() throws Exception {
-        long id=user(),other=user();
+        long id=user(),other=user(),configurado=user();
         historial(other);
+        historial(configurado);
+        jdbc.update("""
+            INSERT INTO configuraciones_carga_serie(id_serie,id_equipamiento,configuracion,convencion)
+            SELECT st.id_serie,q.id_equipamiento,'Barra de 20 kg más discos','TOTAL'
+            FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+            JOIN sesiones_entrenamiento s USING(id_sesion) JOIN ejercicios x ON x.id_ejercicio=e.id_ejercicio_realizado
+            CROSS JOIN equipamientos q WHERE s.id_usuario=? AND x.codigo='FT001' AND q.codigo='BARRA'
+            """,configurado);
+        long activa=jdbc.queryForObject("""
+            INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,estado,nombre_rutina_snapshot)
+            VALUES (?,CURRENT_DATE,CURRENT_TIMESTAMP,'EN_PROGRESO','Registro QA') RETURNING id_sesion
+            """,Long.class,id);
+        jdbc.update("""
+            INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+            SELECT ?,id_ejercicio,1,nombre,2 FROM ejercicios WHERE codigo='FT001'
+            """,activa);
         jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero) VALUES (?,'QA Física','1995-06-15','MUJER')",id);
         Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
         Path output=root.resolve("fittrack-backend/target/personalizacion-browser");Files.createDirectories(output);
-        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other))));
+        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado))));
         var process=new ProcessBuilder("node","fittrack-frontend/scripts/personalizacion-browser.cjs").directory(root.toFile())
             .redirectErrorStream(true).redirectOutput(output.resolve("browser.log").toFile()).start();
         try { assertTrue(process.waitFor(180,TimeUnit.SECONDS),"Browser timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
