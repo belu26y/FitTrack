@@ -87,3 +87,28 @@ class JornadaTests(unittest.TestCase):
         invalid = client.post("/api/v1/rutinas/jornada", json=dict(objetivos=["HIPERTROFIA"], grupos=groups,
             minutos=30, nivel="AVANZADO", candidatos=[dict(first, preferencia=3)]))
         self.assertEqual(invalid.status_code, 422)
+
+    def test_ranking_trace_matches_executed_choices_without_new_predictors(self):
+        result = self.jornada(["HIPERTROFIA"], ["PECHO"], 45)
+        self.assertEqual([e["idEjercicio"] for e in result["ejercicios"]],
+                         [e["idEjercicio"] for e in result["trazaRanking"]])
+        self.assertTrue(any(e["votosModelo"] for e in result["trazaRanking"]))
+        domain = self.jornada(["MANTENER_ACTIVIDAD"], ["PECHO"], 45)
+        self.assertTrue(all(not e["votosModelo"] for e in domain["trazaRanking"]))
+
+    def test_2c_vs_2d1_same_context_preserves_ranking_restrictions_and_time(self):
+        from fixtures.jornada_2c import construir as before, Jornada as BeforeInput
+        from jornada import construir, Jornada
+        for goal in ["HIPERTROFIA", "FUERZA", "MANTENER_ACTIVIDAD"]:
+            for level in ["PRINCIPIANTE", "AVANZADO"]:
+                # The same externally filtered candidates represent availability and explicit exclusions.
+                candidates = [dict(c, preferencia=1 if n == 0 else 0)
+                              for n, c in enumerate(CANDIDATOS[1:])]
+                data = dict(objetivos=[goal], grupos=["PECHO", "ESPALDA"],
+                            nivel=level, minutos=60, candidatos=candidates)
+                old = before(BeforeInput(**data))
+                new = construir(Jornada(**data))
+                trace = new.pop("trazaRanking")
+                self.assertEqual(old, new)
+                self.assertEqual([e["idEjercicio"] for e in trace],
+                                 [e["idEjercicio"] for e in new["ejercicios"]])

@@ -1,5 +1,31 @@
 {
   "routineIa": {
+    "contextTitle": "Qué información influyó y qué falta",
+    "contextOrigin": "Las capacidades y el ajuste de equipos son declaraciones tuyas, no certificaciones. El historial procede de tus entrenamientos registrados.",
+    "attributeMissing": "No declarado.",
+    "attributes": {
+      "edad": "Edad",
+      "peso": "Peso corporal",
+      "estatura": "Estatura",
+      "genero": "Género declarado"
+    },
+    "attributeUse": {
+      "CONTEXTO_SIN_AJUSTE_AUTOMATICO": "es contexto; no cambia por sí sola ejercicios, series o cargas.",
+      "SIN_MEDICION_FECHADA_VARIANTE_ASISTENCIA": "no se usa para calcular cargas: faltan mediciones fechadas, variante y asistencia.",
+      "SIN_DIMENSIONES_VERIFICADAS_EQUIPO": "no determina el ajuste: faltan dimensiones verificadas del equipo y comprobación individual.",
+      "FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD": "se conserva en el perfil; no se usa para inferir fuerza ni como predictor del modelo."
+    },
+    "rulesOrigin": "Las reglas seleccionan grupos, aplican restricciones y estiman tiempo. Random Forest prioriza ejercicios cuando dispone de sus nueve variables; no utiliza tus cuatro atributos físicos. La recuperación es orientativa, no una medición fisiológica.",
+    "loadReasons": {
+      "PESO_CORPORAL_SIN_CONTEXTO": "No se convierte tu peso corporal en carga externa; faltan contexto de la variante y asistencia.",
+      "FECHA_NO_COMPARABLE": "Hay registros con fecha no válida o fuera de la ventana de comparación.",
+      "UNIDAD_NO_COMPARABLE": "Hay cargas cuya unidad o normalización no puede verificarse.",
+      "REPETICIONES_NO_COMPARABLES": "Hay series fuera del rango de repeticiones comparable.",
+      "REGISTRO_SIN_IDENTIFICAR": "Falta identificar el registro de origen.",
+      "SIN_HISTORIAL": "No hay series simples recientes con carga registrada para este ejercicio.",
+      "HISTORIAL_INSUFICIENTE": "No hay suficientes días con dos series en el rango de repeticiones comparable.",
+      "CONFIGURACION_NO_REGISTRADA": "Las sesiones no identifican la configuración ni el equipo concreto. No se muestra un número que podría mezclar cargas distintas."
+    },
     "loadEvidence": "Referencia del {date}, con al menos {reps} repeticiones por serie comparable.",
     "contextLimits": "La capacidad y el ajuste de equipos no se estiman a partir del género, peso corporal o estatura.",
     "estimateBasis": "La duración estima series, repeticiones, descansos, transiciones y preparación.",

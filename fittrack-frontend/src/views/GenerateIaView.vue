@@ -42,6 +42,8 @@ const canSave = computed(() => !!routine.value && routineValid(routine.value) &&
 const originalReps = ref<Record<number, number | null>>({})
 const loadReference = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
   ? proposal.value?.cargasOrientativas?.[e.idEjercicio] : undefined
+const loadReasons = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
+  ? proposal.value?.revisionCargas?.[e.idEjercicio]?.motivos ?? [] : []
 function useReference(e: RoutineExercise) {
   const reference = loadReference(e)
   if (reference) { e.notas = t('routineIa.referenceNote', { kg: reference.kg }); editing.value = e.idEjercicio }
@@ -211,7 +213,19 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               </div>
               <span class="ia-chip">{{ t(partial ? 'routineIa.partial' : 'routineIa.complete') }}</span>
             </header>
-            <ul v-if="proposal.motivos?.length">
+            <details v-if="proposal.contextoIndividual" class="ia-context">
+              <summary>{{ t('routineIa.contextTitle') }}</summary>
+              <p>{{ t('routineIa.contextOrigin') }}</p>
+              <ul>
+                <li v-for="(attribute, name) in proposal.contextoIndividual.atributosFisicos" :key="name">
+                  {{ t('routineIa.attributes.' + name) }}:
+                  {{ t('routineIa.attributeUse.' + attribute.uso) }}
+                  <span v-if="!attribute.presente"> {{ t('routineIa.attributeMissing') }}</span>
+                </li>
+              </ul>
+              <p>{{ t('routineIa.rulesOrigin') }}</p>
+            </details>
+            <ul v-if="proposal.motivos?.length" class="ia-motivos">
               <li v-for="reason in proposal.motivos" :key="reason">
                 {{ t(`routineIa.reasons.${reason}`) }}
               </li>
@@ -278,6 +292,11 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 <p v-else>
                   {{ t('routineIa.loadUnknown') }}
                 </p>
+                <ul v-if="loadReasons(e).length" class="ia-load-reasons">
+                  <li v-for="reason in loadReasons(e)" :key="reason">
+                    {{ t('routineIa.loadReasons.' + reason) }}
+                  </li>
+                </ul>
                 <div v-if="editing === e.idEjercicio" class="ia-grid ia-edit">
                   <label>{{ t('routineIa.sets') }}<input v-model.number="e.series" type="number" min="1" max="50" required></label>
                   <label>{{ t('routineIa.minReps') }}<input v-model.number="e.repsMin" type="number" min="1" max="1000" required></label>

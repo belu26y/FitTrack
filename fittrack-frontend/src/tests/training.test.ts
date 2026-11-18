@@ -596,3 +596,29 @@ it('removes a private image through its owner endpoint when saving', async () =>
   await button(view, 'Eliminar imagen').trigger('click'); await view.get('form').trigger('submit'); await flushPromises()
   expect(fetch.mock.calls.some(c => c[0].endsWith('/imagen') && c[1]?.method === 'DELETE')).toBe(true)
 })
+
+it.each(['es', 'en'] as const)('explains load abstention and physical attribute limits in %s', async (locale) => {
+  const base = network('RUTINA', false, false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (new URL(url).pathname.endsWith('/propuestas-ia/jornada-automatica')) return response({
+      id: 42, dias: [structuredClone(routine)], motivos: [], cargasOrientativas: {},
+      revisionCargas: { 2: { estado: 'ABSTENCION', motivos: ['CONFIGURACION_NO_REGISTRADA'] } },
+      contextoIndividual: { version: 'personalizacion-v4', atributosFisicos: {
+        genero: { presente: true, uso: 'FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD' },
+        peso: { presente: false, uso: 'SIN_MEDICION_FECHADA_VARIANTE_ASISTENCIA' }
+      } }, modeloAplicado: true, minutosEstimados: 25, gruposSinCobertura: [],
+      version: 'test', cantidadGenerada: 1, cantidadSolicitada: 1 })
+    return base(url, init)
+  })
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  i18n.global.locale.value = locale
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('.ia-load-reasons').text()).toContain(locale === 'es' ? 'configuración' : 'configuration')
+  expect(view.get('.ia-context').text()).toContain(locale === 'es' ? 'no se usa para inferir fuerza' : 'does not infer strength')
+  expect(view.get('.ia-context').text()).toContain(locale === 'es' ? 'No declarado' : 'Not declared')
+  expect(view.text()).not.toContain('20 kg')
+  await button(view, locale === 'es' ? 'Editar' : 'Edit').trigger('click')
+  await view.get('.ia-edit input[type="number"]').setValue(2)
+  await view.get('.ia-edit textarea').setValue('Carga real editable')
+  expect((view.get('.ia-edit textarea').element as HTMLTextAreaElement).value).toBe('Carga real editable')
+})

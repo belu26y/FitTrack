@@ -72,6 +72,7 @@ def construir(solicitud: Jornada):
                    max(1, (solicitud.minutos * 60 - 300) // coste))
     cobertura = dict.fromkeys(grupos, 0.0)
     patrones, elegidos = set(), []
+    traza_ranking = []
     modelo_aplicado = False
     while opciones and len(elegidos) < cantidad:
         # Coverage comes first; a secondary muscle counts half of a direct assignment.
@@ -86,6 +87,9 @@ def construir(solicitud: Jornada):
                     prioridad, -cobertura[grupo], bool(patron and patron not in patrones),
                     fila.get("TIPO_EJERCICIO") == "COMPUESTO", item["preferencia"], score, -item["id"])
         elegido = max(opciones, key=orden)
+        traza_ranking.append(dict(idEjercicio=elegido["id"], preferenciaEvaluada=elegido["preferencia"],
+            claveOrden=list(orden(elegido)), votosModelo=[
+                dict(grupo=g, puntuacion=s, prioridad=p) for g, s, p in elegido["votos"]]))
         opciones.remove(elegido)
         modelo_aplicado |= bool(elegido["votos"])
         for grupo in elegido["principales"]:
@@ -95,6 +99,6 @@ def construir(solicitud: Jornada):
         patrones.add((elegido["fila"] or {}).get("PATRON_MOVIMIENTO"))
         elegidos.append(dict(idEjercicio=elegido["id"], series=series, repsMin=minimo,
                              repsMax=maximo, descanso=descanso, unidad="KG", notas=""))
-    return dict(**MODELO, reglas=RULES, reglasPreferencias="evaluacion-v1", modeloAplicado=modelo_aplicado, cantidadSolicitada=cantidad,
+    return dict(**MODELO, trazaRanking=traza_ranking, reglas=RULES, reglasPreferencias="evaluacion-v1", modeloAplicado=modelo_aplicado, cantidadSolicitada=cantidad,
                 cantidadGenerada=len(elegidos), minutosEstimados=(300 + coste * len(elegidos) + 59) // 60 if elegidos else 0,
                 gruposSinCobertura=[g for g in grupos if not cobertura[g]], ejercicios=elegidos)

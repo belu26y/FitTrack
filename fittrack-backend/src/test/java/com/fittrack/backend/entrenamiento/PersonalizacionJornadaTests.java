@@ -39,7 +39,7 @@ class PersonalizacionJornadaTests {
         assertEquals(3,larga.grupos().size());
         assertTrue(corta.candidatos().stream().allMatch(e -> e.get("dificultad").equals("PRINCIPIANTE")));
         assertTrue(corta.motivos().contains("PUNTO_DE_PARTIDA"));
-        assertNull(PersonalizacionJornada.referencia(ctx,2,12,"PRINCIPIANTE"));
+        assertEquals("ABSTENCION",TrazabilidadJornada.carga(ctx,2,12,"PRINCIPIANTE",false).estado());
     }
 
     @Test void datosDemograficosNoSustituyenCapacidadObservada() {
@@ -49,7 +49,7 @@ class PersonalizacionJornadaTests {
                 perfil(20,"HOMBRE","50","155",3),perfil(20,"MUJER","80","155",3),perfil(20,"MUJER","50","181",3))) {
             var ctx = contexto(p,List.of(),List.of(),List.of());
             assertEquals(esperado,PersonalizacionJornada.seleccionar(ctx,CATALOGO,"INTERMEDIO",60));
-            assertNull(PersonalizacionJornada.referencia(ctx,1,12,"INTERMEDIO"));
+            assertEquals("ABSTENCION",TrazabilidadJornada.carga(ctx,1,12,"INTERMEDIO",false).estado());
         }
     }
 
@@ -81,7 +81,8 @@ class PersonalizacionJornadaTests {
         var propuestaMayor = PersonalizacionJornada.seleccionar(mayor,CATALOGO,"AVANZADO",60);
         var propuestaJoven = PersonalizacionJornada.seleccionar(joven,CATALOGO,"AVANZADO",60);
         assertEquals(propuestaJoven.candidatos(),propuestaMayor.candidatos());
-        assertTrue(propuestaMayor.motivos().contains("PROGRESION_MAYORES"));
+        assertFalse(propuestaMayor.motivos().contains("PROGRESION_MAYORES"));
+        assertEquals(propuestaJoven.motivos(),propuestaMayor.motivos());
         assertFalse(propuestaJoven.motivos().contains("PROGRESION_MAYORES"));
     }
 
@@ -93,18 +94,59 @@ class PersonalizacionJornadaTests {
         assertTrue(resultado.motivos().contains("DESCANSO_PLANIFICADO"));
     }
 
-    @Test void laReferenciaUsaDiasSeriesRepeticionesYEvolucionDelMismoEjercicio() {
+    @Test void comparacionEjecutable2CContra2DNoConfundeMismoEjercicioConConfiguracion() {
         var anteriores = List.of(serie(1,1,"45",12),serie(1,1,"42",12),serie(1,2,"50",13),
                 serie(1,2,"48",12),serie(1,1,"90",4),serie(2,1,"100",12));
-        var ctx = contexto(perfil(null,null,null,null,null),List.of(),List.of(),anteriores);
-        assertEquals(new PersonalizacionJornada.Carga(new BigDecimal("42"),2,"MENOR",AHORA.toLocalDate().minusDays(1),12),
-                PersonalizacionJornada.referencia(ctx,1,12,"AVANZADO"));
-        assertNull(PersonalizacionJornada.referencia(ctx,1,12,"PRINCIPIANTE"));
-        assertNull(PersonalizacionJornada.referencia(ctx,2,12,"AVANZADO"));
-        assertNull(PersonalizacionJornada.referencia(ctx,1,20,"AVANZADO"));
+        var ctx = contexto(perfil(20,"MUJER","50","155",3),List.of(exposicion(1,8,1)),
+                List.of(new PersonalizacionJornada.Planificado(1,Set.of(3L))),anteriores);
+        var antes = new Fase2CBaseline.Contexto(AHORA,ctx.perfil(),
+            ctx.exposiciones().stream().map(e->new Fase2CBaseline.Exposicion(e.grupo(),e.principal(),e.fecha(),e.fin(),e.series())).toList(),
+            ctx.plan().stream().map(p->new Fase2CBaseline.Planificado(p.dias(),p.grupos())).toList(),
+            anteriores.stream().map(s->new Fase2CBaseline.SeriePrevia(s.ejercicio(),s.fecha(),s.kg(),s.reps())).toList(),
+            GRUPOS,false,false,false);
+        assertEquals(new BigDecimal("42"),Fase2CBaseline.referencia(antes,1,12,"AVANZADO").kg());
+        var despues=TrazabilidadJornada.carga(ctx,1,12,"AVANZADO",false);
+        assertEquals("ABSTENCION",despues.estado());
+        assertEquals(2,despues.diasConRepeticiones());
+        assertTrue(despues.motivos().contains("CONFIGURACION_NO_REGISTRADA"));
+        assertEquals(5,despues.registrosEvaluados().size());
+        var a=Fase2CBaseline.seleccionar(antes,CATALOGO,"INTERMEDIO",60);
+        var b=PersonalizacionJornada.seleccionar(ctx,CATALOGO,"INTERMEDIO",60);
+        assertEquals(a.grupos(),b.grupos());
+        assertEquals(a.candidatos(),b.candidatos());
+        assertEquals(a.motivos(),b.motivos());
+        assertEquals(Fase2CBaseline.seriesOrientativas(antes,3),PersonalizacionJornada.seriesOrientativas(ctx,3));
+    }
+
+    @Test void noConfundeCorporalConCargaExternaNiVariantes() {
+        var ctx=contexto(perfil(30,"HOMBRE","80","180",3),List.of(),List.of(),List.of(serie(2,1,"40",12)));
+        var carga=TrazabilidadJornada.carga(ctx,1,12,"INTERMEDIO",true);
+        assertTrue(carga.motivos().containsAll(List.of("PESO_CORPORAL_SIN_CONTEXTO","SIN_HISTORIAL")));
+        assertTrue(carga.registrosEvaluados().isEmpty());
+    }
+
+    @Test void fechasUnidadesYNormalizacionSeValidanSinInferirConfiguracion() {
+        var lb=new PersonalizacionJornada.SeriePrevia(1,AHORA.toLocalDate().minusDays(1),
+            new BigDecimal("45.36"),12,10,20,new BigDecimal("100"),"LB",AHORA.minusDays(1).toOffsetDateTime());
+        var ctx=contexto(perfil(null,null,null,null,null),List.of(),List.of(),List.of(lb));
+        assertFalse(TrazabilidadJornada.carga(ctx,1,12,"AVANZADO",false).motivos().contains("UNIDAD_NO_COMPARABLE"));
+        var invalida=new PersonalizacionJornada.SeriePrevia(1,AHORA.toLocalDate().plusDays(1),
+            new BigDecimal("100"),4,10,21,new BigDecimal("100"),"LB",AHORA.plusDays(1).toOffsetDateTime());
+        ctx=contexto(ctx.perfil(),List.of(),List.of(),List.of(invalida));
+        assertTrue(TrazabilidadJornada.carga(ctx,1,12,"AVANZADO",false).motivos().containsAll(
+            List.of("UNIDAD_NO_COMPARABLE","FECHA_NO_COMPARABLE","REPETICIONES_NO_COMPARABLES","HISTORIAL_INSUFICIENTE")));
+    }
+
+    @Test void exposicionFuturaNoInfluyeNiSeExplicaComoHistorialValido() {
+        var futuro=new PersonalizacionJornada.Exposicion(2,true,AHORA.toLocalDate(),AHORA.plusHours(1).toOffsetDateTime(),50);
+        var ctx=contexto(perfil(null,null,null,null,null),List.of(futuro),List.of(),List.of());
+        var seleccion=PersonalizacionJornada.seleccionar(ctx,CATALOGO,"INTERMEDIO",60);
+        assertFalse(seleccion.motivos().contains("TRABAJO_RECIENTE"));
+        assertEquals(1L,TrazabilidadJornada.contexto(ctx).get("exposicionesDescartadas"));
     }
 
     private PersonalizacionJornada.SeriePrevia serie(long ejercicio, int dias, String kg, int reps) {
-        return new PersonalizacionJornada.SeriePrevia(ejercicio,AHORA.toLocalDate().minusDays(dias),new BigDecimal(kg),reps);
+        return new PersonalizacionJornada.SeriePrevia(ejercicio,AHORA.toLocalDate().minusDays(dias),
+            new BigDecimal(kg),reps,dias,dias*100L+reps,new BigDecimal(kg),"KG",AHORA.minusDays(dias).toOffsetDateTime());
     }
 }

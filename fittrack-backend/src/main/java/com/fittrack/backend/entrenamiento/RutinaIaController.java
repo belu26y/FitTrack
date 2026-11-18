@@ -94,7 +94,18 @@ public class RutinaIaController {
             fila.put("principales",r.getArray("principales").getArray()); fila.put("secundarios",r.getArray("secundarios").getArray());
             return fila;
         }, contexto != null && contexto.limitarEquipo(), user.idUsuario());
-        var evaluacion = contexto == null ? null : EvaluacionJornada.aplicar(db,user.idUsuario(),catalogo);
+        var catalogoPrevio = List.copyOf(catalogo);
+        var equipoExcluido = contexto != null && contexto.limitarEquipo() ? db.queryForList("""
+                SELECT e.id_ejercicio FROM ejercicios e
+                WHERE e.activo AND e.es_catalogo_sistema AND e.nivel_dificultad IS NOT NULL
+                AND (NOT EXISTS (SELECT 1 FROM ejercicios_equipamientos q WHERE q.id_ejercicio=e.id_ejercicio)
+                  OR EXISTS (SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
+                    WHERE q.id_ejercicio=e.id_ejercicio AND eq.codigo IS DISTINCT FROM 'CORPORAL'
+                    AND NOT EXISTS (SELECT 1 FROM preferencias_entrenamiento_web p
+                      WHERE p.id_usuario=? AND q.id_equipamiento=ANY(p.equipos))))
+                ORDER BY e.id_ejercicio
+                """,Long.class,user.idUsuario()) : List.<Long>of();
+        var evaluacion = contexto == null ? null : EvaluacionJornada.aplicar(db,user.idUsuario(),catalogo,contexto.ahora());
         if(evaluacion!=null)catalogo=evaluacion.candidatos();
         var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos());
         if(seleccion!=null) {
@@ -123,6 +134,23 @@ public class RutinaIaController {
         if (seleccion != null) traza.put("personalizacion", Map.of("version",PersonalizacionJornada.VERSION,
                 "motivos",seleccion.motivos()));
         if(evaluacion!=null)traza.put("evaluacion",evaluacion.traza());
+        if(contexto!=null) {
+            traza.put("contextoIndividual",TrazabilidadJornada.contexto(contexto));
+            var candidatosFinales=new HashSet<Long>();
+            catalogo.forEach(e->candidatosFinales.add((Long)e.get("id")));
+            var evaluados=new HashSet<Long>();
+            evaluacion.candidatos().forEach(e->evaluados.add((Long)e.get("id")));
+            var exclusiones=new TreeMap<Long,String>();
+            equipoExcluido.forEach(e->exclusiones.put(e,"EQUIPO_NO_DISPONIBLE"));
+            catalogoPrevio.stream().filter(e->evaluados.contains((Long)e.get("id")))
+                .filter(e->!candidatosFinales.contains((Long)e.get("id"))).forEach(e->exclusiones.put((Long)e.get("id"),
+                    List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").indexOf(e.get("dificultad"))
+                      > List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").indexOf(nivel)
+                      ? "DIFICULTAD" : "GRUPOS_O_SOLAPAMIENTO"));
+            traza.put("exclusionesSeleccion",exclusiones);
+            traza.put("preferenciasEnviadas",catalogo.stream().filter(e->e.containsKey("preferencia"))
+                .map(e->Map.of("ejercicio",e.get("id"),"preferencia",e.get("preferencia"))).toList());
+        }
         Long id = db.queryForObject("""
                 insert into solicitudes_rutina_ia(id_usuario,id_grupo_muscular_solicitado,datos_entrada,estado)
                 values (?,?,cast(? as jsonb),'PROCESANDO') returning id_solicitud
@@ -170,12 +198,27 @@ public class RutinaIaController {
                     || estimados>solicitud.minutos() || (!ejercicios.isEmpty() && estimados!=(segundos+59)/60))
                 throw new RestClientException("Duración de jornada inválida");
             if (ejercicios.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay ejercicios compatibles con el nivel y grupos.");
-            var cargas = new LinkedHashMap<Long,PersonalizacionJornada.Carga>();
+            // No historical session currently certifies equipment configuration; never invent it.
+            var cargas = Map.<Long,Object>of();
+            var revisionCargas = new LinkedHashMap<Long,TrazabilidadJornada.RevisionCarga>();
             if (seleccion != null) for (var ejercicio : ejercicios) {
                 long ejercicioId = (Long) ejercicio.get("idEjercicio");
-                var referencia = PersonalizacionJornada.referencia(contexto, ejercicioId,
-                        (Integer) ejercicio.get("repsMax"), nivel);
-                if (referencia != null) cargas.put(ejercicioId, referencia);
+                boolean corporal=Boolean.TRUE.equals(db.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
+                        WHERE q.id_ejercicio=? AND eq.codigo='CORPORAL')
+                    """,Boolean.class,ejercicioId));
+                revisionCargas.put(ejercicioId,TrazabilidadJornada.carga(contexto,ejercicioId,
+                        (Integer)ejercicio.get("repsMax"),nivel,corporal));
+            }
+            if(contexto!=null) {
+                traza.put("revisionCargas",revisionCargas);
+                traza.put("decisionMotor",Map.of("modeloAplicado",salida.path("modeloAplicado").asBoolean(),
+                    "versionModelo",salida.path("version").asString(),"reglasFastApi",salida.path("reglas").asString(),
+                    "responsabilidadRF","PRIORIDAD_EJERCICIOS_NUEVE_PREDICTORES",
+                    "responsabilidadReglas","GRUPOS_RESTRICCIONES_COBERTURA_TIEMPO_SERIES_REFERENCIAS",
+                    "seleccionados",List.copyOf(usados)));
+                db.update("UPDATE solicitudes_rutina_ia SET datos_entrada=cast(? as jsonb) WHERE id_solicitud=?",
+                    json.writeValueAsString(traza),id);
             }
             var rutina = Map.of("nombre","Rutina orientativa · "+String.join(" / ",grupos.stream().limit(4).toList()),"descripcion","",
                     "grupos",idsGrupos,"ejercicios",ejercicios);
@@ -191,6 +234,8 @@ public class RutinaIaController {
                 respuesta.put("motivos", seleccion.motivos());
                 respuesta.put("reglasPersonalizacion", PersonalizacionJornada.VERSION);
                 respuesta.put("cargasOrientativas", cargas);
+                respuesta.put("revisionCargas", revisionCargas);
+                respuesta.put("contextoIndividual", TrazabilidadJornada.contexto(contexto));
             }
             return respuesta;
         } catch (RuntimeException error) {

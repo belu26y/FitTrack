@@ -141,17 +141,22 @@ class FinalPostgresTests {
               """.formatted("a".repeat(64),ejercicio));
         });
         var respuesta = mapper.valueToTree(controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz"));
-        var carga = respuesta.path("cargasOrientativas").path(Long.toString(ejercicio));
-        assertEquals(25,carga.path("kg").asInt());
-        assertEquals(2,carga.path("diasComparables").asInt());
-        assertEquals("MENOR",carga.path("tendencia").asString());
-        assertEquals(LocalDate.now(ZoneId.of("America/La_Paz")).minusDays(8).toString(),
-                carga.path("fechaReferencia").asString());
-        assertEquals(8,carga.path("repeticionesMinimas").asInt());
+        assertTrue(respuesta.path("cargasOrientativas").isEmpty());
+        var revision=respuesta.path("revisionCargas").path(Long.toString(ejercicio));
+        assertEquals("ABSTENCION",revision.path("estado").asString());
+        assertEquals(2,revision.path("diasConRepeticiones").asInt());
+        assertTrue(revision.path("motivos").toString().contains("CONFIGURACION_NO_REGISTRADA"));
+        assertEquals(4,revision.path("registrosEvaluados").size());
         assertTrue(jdbc.queryForObject("""
-            SELECT resultado_generado->'cargasOrientativas'->?->>'tendencia'='MENOR'
+            SELECT datos_entrada->'revisionCargas'->?->>'estado'='ABSTENCION'
             FROM solicitudes_rutina_ia WHERE id_solicitud=?
             """,Boolean.class,Long.toString(ejercicio),respuesta.path("id").asLong()));
+        long otro=createUser();
+        var ajena=mapper.valueToTree(controller.jornadaAutomatica(
+            new LoginResponse.UsuarioResumen(otro,"other@example.test","USUARIO"),solicitud,"America/La_Paz"));
+        assertTrue(ajena.path("revisionCargas").path(Long.toString(ejercicio)).path("registrosEvaluados").isEmpty());
+        assertFalse(respuesta.path("contextoIndividual").toString().contains("fixture@example.test"));
+
 
 
         write("PUT","/api/v1/perfil/web/evaluacion","{\"ejercicios\":[{\"idEjercicio\":"+ejercicio+",\"experiencia\":\"PUEDO\",\"evitar\":false,\"equipo\":null}]}")
@@ -254,7 +259,7 @@ class FinalPostgresTests {
         var corta = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
                 .andExpect(jsonPath("$.minutosEstimados").value(org.hamcrest.Matchers.lessThanOrEqualTo(30)))
                 .andExpect(jsonPath("$.cargasOrientativas").isEmpty())
-                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v3"))
+                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v4"))
                 .andReturn().getResponse().getContentAsString());
         assertTrue(corta.get("modeloAplicado").asBoolean());
         assertTrue(corta.get("version").asString().matches("[a-f0-9]{64}"));
@@ -492,7 +497,7 @@ class FinalPostgresTests {
         String equipo="{\"idEquipamiento\":"+barra+",\"identificacion\":\"Barra A\",\"ajuste\":\"%s\"}";
         for(String fit:List.of("DESCONOCIDO","COMPATIBLE","INCOMPATIBLE")) {
             write("PUT",ruta,"{\"ejercicios\":["+base.formatted("null","false",equipo.formatted(fit))+"]}").andExpect(status().isOk());
-            var candidatos=EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos();
+            var candidatos=EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now()).candidatos();
             assertEquals("INCOMPATIBLE".equals(fit)?1:2,candidatos.size());
             assertTrue(candidatos.stream().anyMatch(c->c.get("id").equals(alt)));
         }
@@ -500,25 +505,33 @@ class FinalPostgresTests {
         long corporal=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='CORPORAL'",Long.class);
         write("PUT",ruta,"{\"ejercicios\":["+base.formatted("null","false",equipo.formatted("COMPATIBLE").replace("\"idEquipamiento\":"+barra,"\"idEquipamiento\":"+corporal))+"]}")
             .andExpect(status().isBadRequest());
-        assertEquals(1,EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().size());
+        assertEquals(1,EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now()).candidatos().size());
         write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"PUEDO\"","false","null")+"]}").andExpect(status().isOk());
-        assertEquals(1,EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().getFirst().get("preferencia"));
+        assertEquals(1,EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now()).candidatos().getFirst().get("preferencia"));
+        jdbc.update("UPDATE evaluacion_entrenamiento_web SET declarado_en=CURRENT_TIMESTAMP+interval '1 day',evitar=true WHERE id_usuario=?",user);
+        var futura=EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now());
+        assertEquals(1,futura.candidatos().size(),"Future declaration must not remove an explicit restriction");
+        assertTrue(futura.traza().toString().contains("FECHA_FUTURA"));
+        jdbc.update("UPDATE evaluacion_entrenamiento_web SET evitar=false WHERE id_usuario=?",user);
+        assertFalse(EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now()).candidatos().getFirst().containsKey("preferencia"),
+                "Future capability is not usable as a positive preference");
+
         write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"NO_PROBADO\"","false","null")+"]}").andExpect(status().isOk());
-        assertFalse(EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().getFirst().containsKey("preferencia"));
+        assertFalse(EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now()).candidatos().getFirst().containsKey("preferencia"));
         write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"VARIANTE\"","false","null")+"]}").andExpect(status().isOk());
-        var sinRelacion=EvaluacionJornada.aplicar(jdbc,user,catalogo);
+        var sinRelacion=EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now());
         assertEquals(1,sinRelacion.candidatos().size());assertTrue(sinRelacion.motivos().contains("VARIANTE_SIN_RELACION"));
         // Synthetic relation for software verification only, not a production catalog recommendation.
         try {
             jdbc.update("INSERT INTO ejercicios_variantes VALUES (?,?,'FIXTURE SINTETICA DE PRUEBA',CURRENT_TIMESTAMP)",e,alt);
-            var relacionada=EvaluacionJornada.aplicar(jdbc,user,catalogo);
+            var relacionada=EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now());
             assertEquals(2,relacionada.candidatos().getFirst().get("preferencia"));
             assertTrue(relacionada.motivos().contains("VARIANTE_SOLICITADA"));
             String evitarAlt="{\"idEjercicio\":"+alt+",\"experiencia\":null,\"evitar\":true,\"equipo\":null}";
             write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"VARIANTE\"","false","null")+","+evitarAlt+"]}").andExpect(status().isOk());
-            assertTrue(EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().isEmpty());
+            assertTrue(EvaluacionJornada.aplicar(jdbc,user,catalogo,ZonedDateTime.now()).candidatos().isEmpty());
         } finally { jdbc.update("DELETE FROM ejercicios_variantes WHERE id_origen=? AND id_variante=?",e,alt); }
-        assertEquals(2,EvaluacionJornada.aplicar(jdbc,createUser(),catalogo).candidatos().size());
+        assertEquals(2,EvaluacionJornada.aplicar(jdbc,createUser(),catalogo,ZonedDateTime.now()).candidatos().size());
     }
 
     @Test @EnabledIfEnvironmentVariable(named="FITTRACK_JORNADA_QA",matches="true")

@@ -79,7 +79,7 @@ async function run() {
         await screenshot('tres-entradas');
         await click('.ia-actions button.primary');
         await wait("!!document.querySelector('.ia-result')");
-        return evaluate("({names:[...document.querySelectorAll('.ia-exercise h3')].map(e=>e.textContent),sets:[...document.querySelectorAll('.ia-exercise dl div:first-child dd')].map(e=>Number(e.textContent)),explanations:document.querySelector('.ia-result ul')?.textContent})");
+        return evaluate("({names:[...document.querySelectorAll('.ia-exercise h3')].map(e=>e.textContent),sets:[...document.querySelectorAll('.ia-exercise dl div:first-child dd')].map(e=>Number(e.textContent)),explanations:document.querySelector('.ia-motivos')?.textContent})");
       };
       const discard=async()=>{
         await textButton('^Descartar propuesta$');
@@ -109,7 +109,10 @@ async function run() {
       const history=await generate();
       assert.notDeepEqual(history.names,base.names);
       assert.ok(history.explanations.includes('trabajo muscular reciente'));
-      assert.ok(await evaluate("document.body.innerText.includes('25 kg')"),'historical reference');
+      assert.ok(await evaluate("document.body.innerText.includes('configuration') || document.body.innerText.includes('configuración')"),'load abstention explained');
+      assert.ok(await evaluate("!document.body.innerText.includes('25 kg')"),'no unsupported numeric reference');
+      await click('.ia-context summary');
+      assert.ok(await evaluate("document.body.innerText.includes('no se usa para inferir fuerza')"),'physical context explained');
       await screenshot('historial-cargas');await discard();
       other=false;
 

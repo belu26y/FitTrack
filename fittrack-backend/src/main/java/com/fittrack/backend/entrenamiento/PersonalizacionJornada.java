@@ -7,7 +7,7 @@ import java.time.*;
 import java.util.*;
 
 final class PersonalizacionJornada {
-    static final String VERSION = "personalizacion-v3";
+    static final String VERSION = "personalizacion-v4";
     private static final List<String> NIVELES = List.of("PRINCIPIANTE", "INTERMEDIO", "AVANZADO");
     private static final Set<String> TREN_INFERIOR = Set.of("CUADRICEPS", "ISQUIOTIBIALES", "GLUTEOS",
             "PANTORRILLAS", "ABDUCTORES", "ADUCTORES");
@@ -15,12 +15,13 @@ final class PersonalizacionJornada {
 
     record Exposicion(long grupo, boolean principal, LocalDate fecha, OffsetDateTime fin, int series) {}
     record Planificado(int dias, Set<Long> grupos) {}
-    record SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps) {}
+    record SeriePrevia(long ejercicio, LocalDate fecha, BigDecimal kg, int reps,
+                       long sesion, long serie, BigDecimal cargaOriginal, String unidad, OffsetDateTime fin) {
+    }
     record Contexto(ZonedDateTime ahora, PerfilResponse perfil, List<Exposicion> exposiciones,
                     List<Planificado> plan, List<SeriePrevia> cargas, Map<String,Long> grupos, boolean descansoHoy,
                     boolean inicioGradual, boolean limitarEquipo) {}
     record Seleccion(List<Long> grupos, List<Map<String,Object>> candidatos, List<String> motivos) {}
-    record Carga(BigDecimal kg, int diasComparables, String tendencia, LocalDate fechaReferencia, int repeticionesMinimas) {}
 
     static int seriesOrientativas(Contexto contexto, int series) {
         return contexto.inicioGradual() ? Math.min(series, 2) : series;
@@ -32,6 +33,7 @@ final class PersonalizacionJornada {
                 .filter(e -> !grupos(e,"principales",contexto).isEmpty()).toList();
         var riesgo = new HashMap<Long,Double>();
         for (var exposicion : contexto.exposiciones()) {
+            if (!exposicionValida(contexto, exposicion)) continue;
             long horas = exposicion.fin() == null
                     ? Duration.between(exposicion.fecha().atStartOfDay(), contexto.ahora().toLocalDate().atStartOfDay()).toHours()
                     : Duration.between(exposicion.fin().toInstant(), contexto.ahora().toInstant()).toHours();
@@ -74,8 +76,6 @@ final class PersonalizacionJornada {
         var motivos = new ArrayList<String>();
         if (contexto.limitarEquipo()) motivos.add("EQUIPO_DISPONIBLE");
         if (contexto.inicioGradual()) motivos.add("INICIO_GRADUAL");
-        if (contexto.inicioGradual() && contexto.perfil().edad() != null && contexto.perfil().edad() >= 65)
-            motivos.add("PROGRESION_MAYORES");
         if (elegidos.stream().anyMatch(hoy::contains)) motivos.add("PLAN_HOY");
         if (!proximos.isEmpty()) motivos.add("PLAN_PROXIMO");
         if (!riesgo.isEmpty()) motivos.add("TRABAJO_RECIENTE");
@@ -93,22 +93,10 @@ final class PersonalizacionJornada {
                 .filter(Objects::nonNull).toList();
     }
 
-    static Carga referencia(Contexto contexto, long ejercicio, int reps, String nivel) {
-        // A comparable day must have two completed straight sets at the proposed upper rep target.
-        var porFecha = new TreeMap<LocalDate,List<BigDecimal>>(Comparator.reverseOrder());
-        for (var serie : contexto.cargas()) {
-            if (serie.ejercicio() == ejercicio && serie.reps() >= reps && serie.reps() <= reps + 2)
-                porFecha.computeIfAbsent(serie.fecha(), f -> new ArrayList<>()).add(serie.kg());
-        }
-        int necesarios = "PRINCIPIANTE".equals(nivel) ? 3 : 2;
-        var dias = porFecha.entrySet().stream().filter(dia -> dia.getValue().size() >= 2).limit(necesarios)
-                .map(dia -> Map.entry(dia.getKey(), dia.getValue().stream().sorted(Comparator.reverseOrder())
-                        .skip(1).findFirst().orElseThrow())).toList();
-        if (dias.size() < necesarios) return null;
-        int cambio = dias.getFirst().getValue().compareTo(dias.getLast().getValue());
-        var referencia = Collections.min(dias, Map.Entry.comparingByValue());
-        return new Carga(referencia.getValue(), dias.size(), cambio < 0 ? "MENOR" : cambio > 0 ? "MAYOR" : "IGUAL",
-                referencia.getKey(), reps);
+    static boolean exposicionValida(Contexto contexto, Exposicion e) {
+        return e.fecha()!=null && !e.fecha().isAfter(contexto.ahora().toLocalDate())
+                && !e.fecha().isBefore(contexto.ahora().toLocalDate().minusDays(6))
+                && e.series()>0 && (e.fin()==null || !e.fin().toInstant().isAfter(contexto.ahora().toInstant()));
     }
 
     private PersonalizacionJornada() {}

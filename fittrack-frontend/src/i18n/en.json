@@ -1,5 +1,31 @@
 {
   "routineIa": {
+    "contextTitle": "What informed this proposal and what is missing",
+    "contextOrigin": "Capabilities and equipment fit are your declarations, not certifications. History comes from your recorded workouts.",
+    "attributeMissing": "Not declared.",
+    "attributes": {
+      "edad": "Age",
+      "peso": "Body weight",
+      "estatura": "Height",
+      "genero": "Declared gender"
+    },
+    "attributeUse": {
+      "CONTEXTO_SIN_AJUSTE_AUTOMATICO": "provides context; it does not independently change exercises, sets or loads.",
+      "SIN_MEDICION_FECHADA_VARIANTE_ASISTENCIA": "is not used to calculate loads: dated measurements, variation and assistance are missing.",
+      "SIN_DIMENSIONES_VERIFICADAS_EQUIPO": "does not determine fit: verified equipment dimensions and an individual check are missing.",
+      "FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD": "stays in your profile; it does not infer strength and is not a model predictor."
+    },
+    "rulesOrigin": "Rules select muscle groups, apply restrictions and estimate time. Random Forest prioritizes exercises when its nine features are available; it does not use your four physical attributes. Recovery is an estimate, not a physiological measurement.",
+    "loadReasons": {
+      "PESO_CORPORAL_SIN_CONTEXTO": "Body weight is not converted to external load; variation and assistance context are missing.",
+      "FECHA_NO_COMPARABLE": "Some records have invalid dates or fall outside the comparison window.",
+      "UNIDAD_NO_COMPARABLE": "Some load units or normalized values cannot be verified.",
+      "REPETICIONES_NO_COMPARABLES": "Some sets fall outside the comparable repetition range.",
+      "REGISTRO_SIN_IDENTIFICAR": "The source record is not identified.",
+      "SIN_HISTORIAL": "No recent straight sets with a recorded load exist for this exercise.",
+      "HISTORIAL_INSUFICIENTE": "There are not enough days with two sets in the comparable repetition range.",
+      "CONFIGURACION_NO_REGISTRADA": "Sessions do not identify the configuration or specific equipment. A number that could mix different loads is not shown."
+    },
     "loadEvidence": "Reference from {date}, with at least {reps} repetitions per comparable set.",
     "contextLimits": "Gender, body weight and height are not used to estimate capacity or equipment fit.",
     "estimateBasis": "The time estimate includes sets, repetitions, rests, transitions and preparation.",

@@ -248,14 +248,16 @@ public class EntrenamientoRepository {
             plan.add(new PersonalizacionJornada.Planificado(dia,Set.copyOf(grupos)));
         }
         var cargas = db.query("""
-            SELECT e.id_ejercicio_realizado,s.fecha_entrenamiento,t.carga_kg_normalizada,t.repeticiones
+            SELECT e.id_ejercicio_realizado,s.fecha_entrenamiento,t.carga_kg_normalizada,t.repeticiones,
+                   s.id_sesion,t.id_serie,t.carga,t.unidad_carga,s.hora_fin
             FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
             JOIN serie_tramos t USING(id_sesion_ejercicio)
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
             AND t.repeticiones>0 AND t.carga_kg_normalizada>0 AND t.orden=1
             AND NOT EXISTS (SELECT 1 FROM serie_tramos extra WHERE extra.id_serie=t.id_serie AND extra.orden>1)
             """, (r,i) -> new PersonalizacionJornada.SeriePrevia(r.getLong(1),r.getObject(2,LocalDate.class),
-                r.getBigDecimal(3),r.getInt(4)),usuario,hoy.minusDays(41),hoy);
+                r.getBigDecimal(3),r.getInt(4),r.getLong(5),r.getLong(6),r.getBigDecimal(7),r.getString(8),
+                r.getObject(9,OffsetDateTime.class)),usuario,hoy.minusDays(41),hoy);
         boolean descansoHoy = Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)
                 WHERE p.id_usuario=? AND p.estado='ACTIVO' AND p.fecha_inicio<=?
