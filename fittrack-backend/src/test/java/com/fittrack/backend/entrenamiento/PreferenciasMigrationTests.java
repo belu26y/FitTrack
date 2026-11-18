@@ -55,6 +55,11 @@ class PreferenciasMigrationTests {
                 var posteriorV21=snapshot(connection,schema);
                 for(var entry:previoV21.entrySet()) assertEquals(entry.getValue(),posteriorV21.get(entry.getKey()),entry.getKey());
                 assertEquals("[]",posteriorV21.get("configuraciones_carga_serie"));
+                var v22=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("22").load();
+                assertEquals(1,v22.migrate().migrationsExecuted);
+                v22.validate();
+                assertEquals(0,v22.migrate().migrationsExecuted);
+                assertEquals(posteriorV21,snapshot(connection,schema));
                 assertThrows(SQLException.class,()->statement.execute("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT u.id_usuario,e.id_ejercicio,q.id_equipamiento,NULL,'INCOMPATIBLE' FROM usuarios u CROSS JOIN ejercicios e CROSS JOIN equipamientos q LIMIT 1"));
 
 

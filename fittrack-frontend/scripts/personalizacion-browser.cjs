@@ -118,7 +118,8 @@ async function run() {
       await generate();
       assert.ok(await evaluate("document.body.innerText.includes('25 kg (total)')"),'historical reference with convention');
       assert.ok(await evaluate("document.body.innerText.includes('Referencia del')"),'reference date');
-      await screenshot('referencia-comparable');await discard();
+      assert.ok(await evaluate("document.querySelector('.ia-evidencia-corporal')?.textContent.includes('ejecución comparable en 2 días')"));
+      await screenshot('evidencia-corporal');await discard();
       other=false;
 
       await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});

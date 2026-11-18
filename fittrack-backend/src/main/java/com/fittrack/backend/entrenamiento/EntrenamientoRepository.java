@@ -206,7 +206,7 @@ public class EntrenamientoRepository {
             if (corporal!="CORPORAL".equals(contexto.equipo())
                     || !corporal && (contexto.asistenciaKg()!=null || contexto.pesoCorporalKg()!=null || r.carga()==null || r.carga().signum()<=0)
                     || contexto.convencion()==ConvencionCarga.POR_MANCUERNA && !"MANCUERNAS".equals(contexto.equipo())
-                    || corporal && contexto.asistenciaKg()!=null && r.carga()!=null && r.carga().signum()>0)
+                    || corporal && contexto.asistenciaKg()!=null && contexto.asistenciaKg().signum()>0 && r.carga()!=null && r.carga().signum()>0)
                 throw invalid();
         }
         String unidad = r.unidad()==null ? null : r.unidad().name();
@@ -301,17 +301,21 @@ public class EntrenamientoRepository {
         var cargas = db.query("""
             SELECT e.id_ejercicio_realizado,s.fecha_entrenamiento,t.carga_kg_normalizada,t.repeticiones,
                    s.id_sesion,t.id_serie,t.carga,t.unidad_carga,s.hora_fin,
-                   q.codigo,c.identificacion,c.configuracion,c.convencion
+                   q.codigo,c.identificacion,c.configuracion,c.convencion,c.asistencia_kg,c.peso_corporal_kg
             FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
             JOIN serie_tramos t USING(id_sesion_ejercicio)
             LEFT JOIN configuraciones_carga_serie c USING(id_serie)
             LEFT JOIN equipamientos q USING(id_equipamiento)
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
-            AND t.repeticiones>0 AND t.carga_kg_normalizada>0 AND t.orden=1
+            AND t.repeticiones>0 AND t.orden=1
+            AND (t.carga_kg_normalizada>0 OR EXISTS (
+                SELECT 1 FROM ejercicios_equipamientos ee JOIN equipamientos eq USING(id_equipamiento)
+                WHERE ee.id_ejercicio=e.id_ejercicio_realizado AND eq.codigo='CORPORAL'))
             AND NOT EXISTS (SELECT 1 FROM serie_tramos extra WHERE extra.id_serie=t.id_serie AND extra.orden>1)
             """, (r,i) -> new PersonalizacionJornada.SeriePrevia(r.getLong(1),r.getObject(2,LocalDate.class),
                 r.getBigDecimal(3),r.getInt(4),r.getLong(5),r.getLong(6),r.getBigDecimal(7),r.getString(8),
-                r.getObject(9,OffsetDateTime.class),r.getString(10),r.getString(11),r.getString(12),r.getString(13)),
+                r.getObject(9,OffsetDateTime.class),r.getString(10),r.getString(11),r.getString(12),r.getString(13),
+                r.getBigDecimal(14),r.getBigDecimal(15)),
                 usuario,hoy.minusDays(41),hoy);
         boolean descansoHoy = Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)

@@ -51,7 +51,7 @@ function chooseEquipment() {
           </label>
           <template v-if="context.equipo === 'CORPORAL'">
             <label>{{ t('loadContext.assistance') }}
-              <input v-model.number="context.asistenciaKg" type="number" min="0.01" max="999999.99" step="0.01">
+              <input v-model.number="context.asistenciaKg" type="number" min="0" max="999999.99" step="0.01">
             </label>
             <label>{{ t('loadContext.bodyWeight') }}
               <input v-model.number="context.pesoCorporalKg" type="number" min="0.01" max="500" step="0.01">

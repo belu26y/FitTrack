@@ -121,7 +121,7 @@ class PersonalizacionJornadaTests {
     @Test void noConfundeCorporalConCargaExternaNiVariantes() {
         var ctx=contexto(perfil(30,"HOMBRE","80","180",3),List.of(),List.of(),List.of(serie(2,1,"40",12)));
         var carga=TrazabilidadJornada.carga(ctx,1,12,"INTERMEDIO",true);
-        assertTrue(carga.motivos().containsAll(List.of("PESO_CORPORAL_SIN_CONTEXTO","SIN_HISTORIAL")));
+        assertTrue(carga.motivos().contains("SIN_HISTORIAL"));
         assertTrue(carga.registrosEvaluados().isEmpty());
     }
 
@@ -183,6 +183,50 @@ class PersonalizacionJornadaTests {
             ejercicio,AHORA.toLocalDate().minusDays(dias),new BigDecimal(kg),reps,dias,dias*10L+i,
             new BigDecimal(kg),"KG",AHORA.minusDays(dias).toOffsetDateTime(),equipo,identificacion,ajuste,convencion)).toList();
     }
+
+    @Test void pesoMedidoCambiaLaDecisionDeComparabilidadSinCrearKg() {
+        var perfil=perfil(44,"HOMBRE","88","172",3);
+        var base=corporales(10,"65.00","0","suelo",null,12);
+        for(var cambio : List.of(
+                new String[]{"65","0","suelo","","12","CORPORAL_HISTORIAL_COMPARABLE"},
+                new String[]{"66","0","suelo","","12","CORPORAL_PESO_DISTINTO"},
+                new String[]{"","0","suelo","","12","CORPORAL_PESO_INSUFICIENTE"},
+                new String[]{"65","","suelo","","12","CORPORAL_ASISTENCIA_DESCONOCIDA"},
+                new String[]{"65","2","suelo","","12","CORPORAL_ASISTENCIA_DISTINTA"},
+                new String[]{"65","0","rodillas","","12","CORPORAL_CONFIG_DISTINTA"},
+                new String[]{"65","0","suelo","5","12","CORPORAL_CARGA_EXTERNA"},
+                new String[]{"65","0","suelo","","8","REPETICIONES_NO_COMPARABLES"})) {
+            var series=new ArrayList<>(base);
+            series.addAll(corporales(5,cambio[0],cambio[1],cambio[2],cambio[3].isEmpty()?null:cambio[3],Integer.parseInt(cambio[4])));
+            var resultado=TrazabilidadJornada.carga(contexto(perfil,List.of(),List.of(),series),1,12,"INTERMEDIO",true);
+            assertTrue(resultado.motivos().contains(cambio[5]),resultado.toString());
+            String esperado = switch(cambio[5]) {
+                case "CORPORAL_HISTORIAL_COMPARABLE" -> "EVIDENCIA_CORPORAL";
+                case "CORPORAL_PESO_DISTINTO","CORPORAL_ASISTENCIA_DISTINTA","CORPORAL_CONFIG_DISTINTA" -> "CONTEXTO_CORPORAL_DISTINTO";
+                default -> "ABSTENCION";
+            };
+            assertEquals(esperado,resultado.estado());
+            assertEquals(2,resultado.diasEjecucion());
+            assertNull(resultado.referencia());
+        }
+        var series=new ArrayList<>(corporales(50,"65","0","suelo",null,12));
+        series.addAll(corporales(5,"65","0","suelo",null,12));
+        var sinFecha=new PersonalizacionJornada.SeriePrevia(1,null,null,12,60,601,null,null,null,
+                "CORPORAL",null,"suelo","CORPORAL",BigDecimal.ZERO,new BigDecimal("65"));
+        series.add(sinFecha);
+        var antigua=TrazabilidadJornada.carga(contexto(perfil,List.of(),List.of(),series),1,12,"INTERMEDIO",true);
+        assertEquals("ABSTENCION",antigua.estado());
+        assertTrue(antigua.motivos().contains("FECHA_NO_COMPARABLE"));
+    }
+
+    private List<PersonalizacionJornada.SeriePrevia> corporales(int dias,String peso,String asistencia,String variante,String externa,int reps) {
+        return java.util.stream.LongStream.range(0,2).mapToObj(i->new PersonalizacionJornada.SeriePrevia(
+                1,AHORA.toLocalDate().minusDays(dias),decimal(Objects.toString(externa,"")),reps,dias,dias*10L+i,
+                decimal(Objects.toString(externa,"")),externa==null?null:"KG",AHORA.minusDays(dias).toOffsetDateTime(),
+                "CORPORAL",null,variante,"CORPORAL",decimal(asistencia),decimal(peso))).toList();
+    }
+
+    private BigDecimal decimal(String value) { return value.isEmpty()?null:new BigDecimal(value); }
 
     private PersonalizacionJornada.SeriePrevia serie(long ejercicio, int dias, String kg, int reps) {
         return new PersonalizacionJornada.SeriePrevia(ejercicio,AHORA.toLocalDate().minusDays(dias),

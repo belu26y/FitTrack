@@ -47,7 +47,7 @@ public final class EntrenamientoDto {
     public record ConfiguracionCarga(@NotBlank @Size(max=40) String equipo,
             @Size(max=80) String identificacion, @NotBlank @Size(max=120) String configuracion,
             @NotNull ConvencionCarga convencion,
-            @DecimalMin(value="0",inclusive=false) @Digits(integer=6,fraction=2) BigDecimal asistenciaKg,
+            @DecimalMin("0") @Digits(integer=6,fraction=2) BigDecimal asistenciaKg,
             @DecimalMin(value="0",inclusive=false) @DecimalMax("500") @Digits(integer=3,fraction=2) BigDecimal pesoCorporalKg) {}
     public record Segmento(@Min(1) @Max(1000) Integer repeticiones,
             @DecimalMin("0") @DecimalMax("999999.99") @Digits(integer=6,fraction=2) BigDecimal carga,

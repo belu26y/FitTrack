@@ -70,7 +70,7 @@ export interface AutomaticIaProposal extends IaProposal {
   motivos: string[]
   reglasPersonalizacion: string
   cargasOrientativas: Record<number, IaLoadReference>
-  revisionCargas?: Record<number, { estado: string; motivos: string[]; diasConRepeticiones: number; diasNecesarios: number }>
+  revisionCargas?: Record<number, { estado: string; motivos: string[]; diasConRepeticiones: number; diasNecesarios: number; diasEjecucion?: number | null }>
   contextoIndividual?: { version: string; atributosFisicos: Record<string, { presente: boolean; uso: string }> }
 }
 export const generateIa = (input: { objetivo: number; minutos: number; nivel: string }) =>

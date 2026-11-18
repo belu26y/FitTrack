@@ -43,8 +43,9 @@ const originalReps = ref<Record<number, number | null>>({})
 const loadConvention = (code?: string) => code ? t('loadContext.conventions.' + code) : ''
 const loadReference = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
   ? proposal.value?.cargasOrientativas?.[e.idEjercicio] : undefined
-const loadReasons = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
-  ? proposal.value?.revisionCargas?.[e.idEjercicio]?.motivos ?? [] : []
+const loadReview = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
+  ? proposal.value?.revisionCargas?.[e.idEjercicio] : undefined
+const loadReasons = (e: RoutineExercise) => loadReview(e)?.motivos ?? []
 function useReference(e: RoutineExercise) {
   const reference = loadReference(e)
   if (reference) { e.notas = t(reference.convencion ? 'loadContext.referenceNote' : 'routineIa.referenceNote', { kg: reference.kg, convention: loadConvention(reference.convencion) }); editing.value = e.idEjercicio }
@@ -291,10 +292,16 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                     {{ t('routineIa.loadEvidence', { date: loadReference(e)?.fechaReferencia, reps: loadReference(e)?.repeticionesMinimas }) }}
                   </span>
                 </p>
+                <p v-else-if="loadReview(e)?.estado === 'EVIDENCIA_CORPORAL'" class="ia-evidencia-corporal">
+                  {{ t('routineIa.bodyweightEvidence', { days: loadReview(e)?.diasConRepeticiones }) }}
+                </p>
+                <p v-else-if="loadReview(e)?.diasEjecucion" class="ia-historial-corporal">
+                  {{ t('routineIa.bodyweightHistory', { days: loadReview(e)?.diasEjecucion }) }}
+                </p>
                 <p v-else>
                   {{ t('routineIa.loadUnknown') }}
                 </p>
-                <ul v-if="!loadReference(e) && loadReasons(e).length" class="ia-load-reasons">
+                <ul v-if="!loadReference(e) && loadReview(e)?.estado !== 'EVIDENCIA_CORPORAL' && loadReasons(e).length" class="ia-load-reasons">
                   <li v-for="reason in loadReasons(e)" :key="reason">
                     {{ t('routineIa.loadReasons.' + reason) }}
                   </li>

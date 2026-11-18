@@ -151,6 +151,56 @@ class FinalPostgresTests {
                 .andExpect(jsonPath("$.ejercicios[0].registros[0].unidad").value("LB"));
     }
 
+    @Test void jornadaCorporalUsaPesoDeLaSesionYAislaElHistorial() throws Exception {
+        long ejercicio=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT006'",Long.class);
+        long objetivo=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
+        for(int dias : List.of(9,7)) {
+            long sesion=start(), ejecutado=exercise(sesion);
+            write("PUT","/api/v1/sesiones/"+sesion+"/ejercicios/"+ejecutado+"/sustitucion",
+                "{\"idEjercicio\":"+ejercicio+"}").andExpect(status().isOk());
+            String serie="""
+                {"repeticiones":12,"contextoCarga":{"equipo":"CORPORAL","configuracion":"flexion suelo",
+                 "convencion":"CORPORAL","asistenciaKg":0,"pesoCorporalKg":65}}
+                """;
+            for(int i : List.of(1,2)) write("PUT",seriesPath(sesion,ejecutado,i),serie).andExpect(status().isOk());
+            write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=fecha_entrenamiento-? WHERE id_sesion=?",dias,sesion);
+        }
+        var ml=org.mockito.Mockito.mock(com.fittrack.backend.ml.MlClient.class);
+        var mapper=new tools.jackson.databind.ObjectMapper();
+        org.mockito.Mockito.when(ml.generarJornada(org.mockito.ArgumentMatchers.anyMap())).thenReturn(mapper.readTree("""
+            {"modelo":"random_forest_prioridad","version":"%s","reglas":"jornada-v1","modeloAplicado":true,
+             "cantidadSolicitada":1,"cantidadGenerada":1,"minutosEstimados":12,"gruposSinCobertura":[],
+             "ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":8,"repsMax":12,"descanso":90}]}
+            """.formatted("a".repeat(64),ejercicio)));
+        var controller=new RutinaIaController(context.getBean(EntrenamientoService.class),ml,jdbc,mapper);
+        var request=new RutinaIaController.JornadaAutomatica(objetivo,90,"AVANZADO");
+        var identidad=new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
+        var respuesta=mapper.valueToTree(controller.jornadaAutomatica(identidad,request,"America/La_Paz"));
+        var revision=respuesta.path("revisionCargas").path(Long.toString(ejercicio));
+        assertEquals("EVIDENCIA_CORPORAL",revision.path("estado").asString());
+        assertEquals(2,revision.path("diasConRepeticiones").asInt());
+        assertTrue(respuesta.path("cargasOrientativas").isEmpty());
+        assertTrue(jdbc.queryForObject("""
+            SELECT datos_entrada->'revisionCargas'->?->>'estado'='EVIDENCIA_CORPORAL'
+            FROM solicitudes_rutina_ia WHERE id_solicitud=?
+            """,Boolean.class,Long.toString(ejercicio),respuesta.path("id").asLong()));
+        jdbc.update("""
+            UPDATE configuraciones_carga_serie SET peso_corporal_kg=66 WHERE id_serie IN (
+                SELECT st.id_serie FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+                JOIN sesiones_entrenamiento s USING(id_sesion) WHERE s.id_usuario=?
+                AND s.fecha_entrenamiento=(SELECT max(fecha_entrenamiento) FROM sesiones_entrenamiento WHERE id_usuario=?))
+            """,user,user);
+        var distinto=mapper.valueToTree(controller.jornadaAutomatica(identidad,request,"America/La_Paz"));
+        var sinEvidencia=distinto.path("revisionCargas").path(Long.toString(ejercicio));
+        assertEquals("CONTEXTO_CORPORAL_DISTINTO",sinEvidencia.path("estado").asString());
+        assertEquals(2,sinEvidencia.path("diasEjecucion").asInt());
+        assertTrue(sinEvidencia.path("motivos").toString().contains("CORPORAL_PESO_DISTINTO"));
+        var nueva=mapper.valueToTree(controller.jornadaAutomatica(
+            new LoginResponse.UsuarioResumen(createUser(),"other@example.test","USUARIO"),request,"America/La_Paz"));
+        assertTrue(nueva.path("revisionCargas").path(Long.toString(ejercicio)).path("registrosEvaluados").isEmpty());
+    }
+
     @Test void jornadaAutomaticaPersisteSoloReferenciasComparablesYManejaFallos() throws Exception {
         long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
         long ejercicio = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
@@ -321,7 +371,7 @@ class FinalPostgresTests {
         var corta = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
                 .andExpect(jsonPath("$.minutosEstimados").value(org.hamcrest.Matchers.lessThanOrEqualTo(30)))
                 .andExpect(jsonPath("$.cargasOrientativas").isEmpty())
-                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v5"))
+                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v6"))
                 .andReturn().getResponse().getContentAsString());
         assertTrue(corta.get("modeloAplicado").asBoolean());
         assertTrue(corta.get("version").asString().matches("[a-f0-9]{64}"));

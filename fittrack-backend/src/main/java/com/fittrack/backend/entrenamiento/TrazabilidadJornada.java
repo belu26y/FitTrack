@@ -10,7 +10,12 @@ final class TrazabilidadJornada {
     record Referencia(BigDecimal kg, int diasComparables, java.time.LocalDate fechaReferencia,
                       int repeticionesMinimas, String convencion, String equipo, long idEjercicio, List<Long> series) {}
     record RevisionCarga(String estado, List<String> motivos, List<Map<String,Object>> registrosEvaluados,
-                         int diasConRepeticiones, int diasNecesarios, Referencia referencia) {}
+                         int diasConRepeticiones, int diasNecesarios, Referencia referencia, Integer diasEjecucion) {
+        RevisionCarga(String estado, List<String> motivos, List<Map<String,Object>> registrosEvaluados,
+                      int diasConRepeticiones, int diasNecesarios, Referencia referencia) {
+            this(estado,motivos,registrosEvaluados,diasConRepeticiones,diasNecesarios,referencia,null);
+        }
+    }
     private record Configuracion(String equipo, String identificacion, String ajuste, String convencion) {}
 
     static RevisionCarga carga(Contexto ctx, long ejercicio, int reps, String nivel, boolean corporal) {
@@ -20,7 +25,7 @@ final class TrazabilidadJornada {
         var fechaHoy = ctx.ahora().toLocalDate();
         var orden = Comparator.comparing(SeriePrevia::fecha).thenComparing(SeriePrevia::fin)
                 .thenComparingLong(SeriePrevia::sesion).thenComparingLong(SeriePrevia::serie);
-        if(corporal) motivos.add("PESO_CORPORAL_SIN_CONTEXTO");
+        if(corporal) return EvidenciaCorporal.evaluar(ctx,ejercicio,reps,nivel);
         for(var s : ctx.cargas()) {
             if(s.ejercicio()!=ejercicio) continue; // A substitute has its own actual exercise ID.
             var problemas = new ArrayList<String>();
@@ -44,7 +49,7 @@ final class TrazabilidadJornada {
                 .map(series -> series.getFirst().fecha()).distinct().count();
         if(registros.isEmpty()) motivos.add("SIN_HISTORIAL");
         Referencia referencia = null;
-        if(!corporal && !validas.isEmpty()) {
+        if(!validas.isEmpty()) {
             var ultima = validas.stream().max(orden).orElseThrow();
             var condiciones = configuracion(ultima);
             boolean contradictoria = condiciones!=null && validas.stream().filter(s -> s.sesion()==ultima.sesion())
@@ -94,7 +99,7 @@ final class TrazabilidadJornada {
         var p=c.perfil();
         var fisicos=new LinkedHashMap<String,Object>();
         fisicos.put("edad",Map.of("presente",p.edad()!=null,"uso","CONTEXTO_SIN_AJUSTE_AUTOMATICO"));
-        fisicos.put("peso",Map.of("presente",p.pesoKg()!=null,"uso","SIN_MEDICION_FECHADA_VARIANTE_ASISTENCIA"));
+        fisicos.put("peso",Map.of("presente",p.pesoKg()!=null,"uso","PESO_SESION_SOLO_COMPARABILIDAD_CORPORAL"));
         fisicos.put("estatura",Map.of("presente",p.estaturaCm()!=null,"uso","SIN_DIMENSIONES_VERIFICADAS_EQUIPO"));
         fisicos.put("genero",Map.of("presente",p.genero()!=null,"uso","FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD"));
         return Map.of("version",VERSION,"instante",c.ahora().toOffsetDateTime().toString(),

@@ -9,7 +9,7 @@
     "convention": "How you recorded the load",
     "identifier": "Equipment identifier (if known)",
     "configuration": "Setup used (e.g. 20 kg bar or seat 4)",
-    "assistance": "Measured assistance (kg, optional)",
+    "assistance": "Measured assistance (kg, 0 if you used none)",
     "bodyWeight": "Body weight measured on the training day (kg, optional)",
     "invalid": "Check the equipment, setup and convention. Enter a positive load for weighted equipment. If you record assistance, leave external load empty.",
     "reference": "Historical reference: {kg} kg ({convention}), based on {days} days with the same setup. Use it only with that setup and adjust for your current effort.",
@@ -22,6 +22,8 @@
     }
   },
   "routineIa": {
+    "bodyweightHistory": "You recorded this exercise on {days} day(s). The history confirms you did it, but does not support comparing performance under the same conditions.",
+    "bodyweightEvidence": "Comparable performance was recorded on {days} days for this bodyweight exercise, with the same measured weight, assistance and variation. This comparison does not estimate strength or an external load.",
     "contextTitle": "What informed this proposal and what is missing",
     "contextOrigin": "Capabilities and equipment fit are your declarations, not certifications. History comes from your recorded workouts.",
     "attributeMissing": "Not declared.",
@@ -32,6 +34,7 @@
       "genero": "Declared gender"
     },
     "attributeUse": {
+      "PESO_SESION_SOLO_COMPARABILIDAD_CORPORAL": "Weight recorded for each session helps determine whether bodyweight performances are comparable. Current profile weight cannot replace that measurement.",
       "CONTEXTO_SIN_AJUSTE_AUTOMATICO": "provides context; it does not independently change exercises, sets or loads.",
       "SIN_MEDICION_FECHADA_VARIANTE_ASISTENCIA": "is not used to calculate loads: dated measurements, variation and assistance are missing.",
       "SIN_DIMENSIONES_VERIFICADAS_EQUIPO": "does not determine fit: verified equipment dimensions and an individual check are missing.",
@@ -39,6 +42,14 @@
     },
     "rulesOrigin": "Rules select muscle groups, apply restrictions and estimate time. Random Forest prioritizes exercises when its nine features are available; it does not use your four physical attributes. Recovery is an estimate, not a physiological measurement.",
     "loadReasons": {
+      "CORPORAL_PESO_INSUFICIENTE": "Body weight measured on the training date is missing.",
+      "CORPORAL_ASISTENCIA_DESCONOCIDA": "Assistance is unknown. Record zero if you trained without it.",
+      "CORPORAL_PESO_DISTINTO": "The records have different measured body weights.",
+      "CORPORAL_ASISTENCIA_DISTINTA": "The records have different assistance levels.",
+      "CORPORAL_CONFIG_DISTINTA": "The bodyweight variation uses a different setup.",
+      "CORPORAL_CARGA_EXTERNA": "Performance with added external weight is assessed separately.",
+      "CORPORAL_HISTORIAL_INSUFICIENTE": "Comparable evidence is missing. Record another session with the same setup or use a variation you have already tested if you need an adaptation.",
+      "CORPORAL_HISTORIAL_COMPARABLE": "Comparable performance evidence was found.",
       "PESO_CORPORAL_SIN_CONTEXTO": "For bodyweight exercises, measured weight and assistance provide context. They are not converted to external load.",
       "FECHA_NO_COMPARABLE": "Some records have invalid dates or fall outside the comparison window.",
       "UNIDAD_NO_COMPARABLE": "Some load units or normalized values cannot be verified.",

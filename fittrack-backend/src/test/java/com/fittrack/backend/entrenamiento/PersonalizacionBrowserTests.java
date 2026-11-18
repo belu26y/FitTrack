@@ -57,6 +57,23 @@ class PersonalizacionBrowserTests {
             JOIN sesiones_entrenamiento s USING(id_sesion) JOIN ejercicios x ON x.id_ejercicio=e.id_ejercicio_realizado
             CROSS JOIN equipamientos q WHERE s.id_usuario=? AND x.codigo='FT001' AND q.codigo='BARRA'
             """,configurado);
+        for(int dias : List.of(10,12)) {
+            long ejecutado=jdbc.queryForObject("""
+                INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+                SELECT s.id_sesion,e.id_ejercicio,2,e.nombre,2 FROM sesiones_entrenamiento s
+                CROSS JOIN ejercicios e WHERE s.id_usuario=? AND s.fecha_entrenamiento=CURRENT_DATE-? AND e.codigo_dataset='E015'
+                RETURNING id_sesion_ejercicio
+                """,Long.class,configurado,dias);
+            jdbc.update("""
+                WITH nuevas AS (
+                    INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones)
+                    VALUES (?,1,12),(?,2,12) RETURNING id_serie
+                )
+                INSERT INTO configuraciones_carga_serie(id_serie,id_equipamiento,configuracion,convencion,asistencia_kg,peso_corporal_kg)
+                SELECT n.id_serie,q.id_equipamiento,'Barra baja','CORPORAL',0,65
+                FROM nuevas n CROSS JOIN equipamientos q WHERE q.codigo='CORPORAL'
+                """,ejecutado,ejecutado);
+        }
         long activa=jdbc.queryForObject("""
             INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,estado,nombre_rutina_snapshot)
             VALUES (?,CURRENT_DATE,CURRENT_TIMESTAMP,'EN_PROGRESO','Registro QA') RETURNING id_sesion
