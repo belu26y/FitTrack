@@ -153,6 +153,14 @@ class FinalPostgresTests {
             FROM solicitudes_rutina_ia WHERE id_solicitud=?
             """,Boolean.class,Long.toString(ejercicio),respuesta.path("id").asLong()));
 
+
+        write("PUT","/api/v1/perfil/web/evaluacion","{\"ejercicios\":[{\"idEjercicio\":"+ejercicio+",\"experiencia\":\"PUEDO\",\"evitar\":false,\"equipo\":null}]}")
+            .andExpect(status().isOk());
+        assertEquals(502,assertThrows(org.springframework.web.server.ResponseStatusException.class,
+            () -> controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz")).getStatusCode().value(),
+            "An old ML service must not silently ignore contextual preferences");
+        write("PUT","/api/v1/perfil/web/evaluacion","{\"ejercicios\":[]}").andExpect(status().isOk());
+
         var fallos = List.of(new org.springframework.web.client.ResourceAccessException("Conexión local"),
                 new org.springframework.web.client.ResourceAccessException("Timeout",new java.net.SocketTimeoutException()),
                 new org.springframework.web.client.RestClientException("JSON inválido"));
@@ -175,7 +183,7 @@ class FinalPostgresTests {
             """.formatted("a".repeat(64)))).when(proveedor).generarJornada(org.mockito.ArgumentMatchers.anyMap());
         assertEquals(502,assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> controller.jornadaAutomatica(usuario,solicitud,"America/La_Paz")).getStatusCode().value());
-        assertEquals(5,jdbc.queryForObject("""
+        assertEquals(6,jdbc.queryForObject("""
             SELECT count(*) FROM solicitudes_rutina_ia WHERE id_usuario=? AND estado='ERROR' AND resultado_generado IS NULL
             """,Integer.class,user));
     }
@@ -246,7 +254,7 @@ class FinalPostgresTests {
         var corta = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
                 .andExpect(jsonPath("$.minutosEstimados").value(org.hamcrest.Matchers.lessThanOrEqualTo(30)))
                 .andExpect(jsonPath("$.cargasOrientativas").isEmpty())
-                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v2"))
+                .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v3"))
                 .andReturn().getResponse().getContentAsString());
         assertTrue(corta.get("modeloAplicado").asBoolean());
         assertTrue(corta.get("version").asString().matches("[a-f0-9]{64}"));
@@ -446,5 +454,99 @@ class FinalPostgresTests {
             assertEquals(1,flyway(upgrade).migrate().migrationsExecuted);flyway(upgrade).validate();
             try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var st=c.createStatement();var rs=st.executeQuery("SELECT count(*),count(icono) FROM "+upgrade+".ejercicios")) { rs.next();assertEquals(48,rs.getInt(1));assertEquals(0,rs.getInt(2)); }
         } finally { dropTestSchema(clean);dropTestSchema(upgrade); }
+    }
+
+    @Test void evaluacionValidaPropiedadCatalogoYRetiradaAtomica() throws Exception {
+        String ruta="/api/v1/perfil/web/evaluacion";
+        mvc.perform(get(ruta)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.ejercicios").isEmpty()).andExpect(jsonPath("$.catalogo").isNotEmpty());
+        long e=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        String declaracion="{\"idEjercicio\":"+e+",\"experiencia\":\"PUEDO\",\"evitar\":false,\"equipo\":null}";
+        write("PUT",ruta,"{\"ejercicios\":["+declaracion+"]}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.ejercicios[0].procedencia").value("AUTODECLARADO_WEB"))
+            .andExpect(jsonPath("$.ejercicios[0].declaradoEn").isNotEmpty());
+        for(String invalido:List.of("{\"ejercicios\":null}","{\"ejercicios\":[null]}",
+                "{\"ejercicios\":["+declaracion+","+declaracion+"]}",
+                "{\"ejercicios\":["+declaracion.replace("PUEDO","CERTIFICADO")+"]}",
+                "{\"ejercicios\":["+declaracion.replace("\"idEjercicio\":"+e,"\"idEjercicio\":999999")+"]}")) {
+            write("PUT",ruta,invalido).andExpect(status().isBadRequest());
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM evaluacion_entrenamiento_web WHERE id_usuario=?",Integer.class,user));
+        }
+        String owner=bearer;
+        bearer=bearer(createUser());
+        mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios").isEmpty());
+        write("PUT",ruta,"{\"ejercicios\":[]}").andExpect(status().isOk());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM evaluacion_entrenamiento_web WHERE id_usuario=?",Integer.class,user));
+        bearer=owner;
+        write("PUT",ruta,"{\"ejercicios\":[]}").andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios").isEmpty());
+    }
+
+    @Test void evaluacionFiltraSoloEjercicioVinculadoYVariantesVerificadas() throws Exception {
+        String ruta="/api/v1/perfil/web/evaluacion";
+        long e=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
+        long alt=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT003'",Long.class);
+        long barra=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
+        List<Map<String,Object>> catalogo=List.of(Map.of("id",e),Map.of("id",alt));
+        String base="{\"idEjercicio\":"+e+",\"experiencia\":%s,\"evitar\":%s,\"equipo\":%s}";
+        String equipo="{\"idEquipamiento\":"+barra+",\"identificacion\":\"Barra A\",\"ajuste\":\"%s\"}";
+        for(String fit:List.of("DESCONOCIDO","COMPATIBLE","INCOMPATIBLE")) {
+            write("PUT",ruta,"{\"ejercicios\":["+base.formatted("null","false",equipo.formatted(fit))+"]}").andExpect(status().isOk());
+            var candidatos=EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos();
+            assertEquals("INCOMPATIBLE".equals(fit)?1:2,candidatos.size());
+            assertTrue(candidatos.stream().anyMatch(c->c.get("id").equals(alt)));
+        }
+        // Wrong equipment for this exercise must not erase the previous declaration.
+        long corporal=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='CORPORAL'",Long.class);
+        write("PUT",ruta,"{\"ejercicios\":["+base.formatted("null","false",equipo.formatted("COMPATIBLE").replace("\"idEquipamiento\":"+barra,"\"idEquipamiento\":"+corporal))+"]}")
+            .andExpect(status().isBadRequest());
+        assertEquals(1,EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().size());
+        write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"PUEDO\"","false","null")+"]}").andExpect(status().isOk());
+        assertEquals(1,EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().getFirst().get("preferencia"));
+        write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"NO_PROBADO\"","false","null")+"]}").andExpect(status().isOk());
+        assertFalse(EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().getFirst().containsKey("preferencia"));
+        write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"VARIANTE\"","false","null")+"]}").andExpect(status().isOk());
+        var sinRelacion=EvaluacionJornada.aplicar(jdbc,user,catalogo);
+        assertEquals(1,sinRelacion.candidatos().size());assertTrue(sinRelacion.motivos().contains("VARIANTE_SIN_RELACION"));
+        // Synthetic relation for software verification only, not a production catalog recommendation.
+        try {
+            jdbc.update("INSERT INTO ejercicios_variantes VALUES (?,?,'FIXTURE SINTETICA DE PRUEBA',CURRENT_TIMESTAMP)",e,alt);
+            var relacionada=EvaluacionJornada.aplicar(jdbc,user,catalogo);
+            assertEquals(2,relacionada.candidatos().getFirst().get("preferencia"));
+            assertTrue(relacionada.motivos().contains("VARIANTE_SOLICITADA"));
+            String evitarAlt="{\"idEjercicio\":"+alt+",\"experiencia\":null,\"evitar\":true,\"equipo\":null}";
+            write("PUT",ruta,"{\"ejercicios\":["+base.formatted("\"VARIANTE\"","false","null")+","+evitarAlt+"]}").andExpect(status().isOk());
+            assertTrue(EvaluacionJornada.aplicar(jdbc,user,catalogo).candidatos().isEmpty());
+        } finally { jdbc.update("DELETE FROM ejercicios_variantes WHERE id_origen=? AND id_variante=?",e,alt); }
+        assertEquals(2,EvaluacionJornada.aplicar(jdbc,createUser(),catalogo).candidatos().size());
+    }
+
+    @Test @EnabledIfEnvironmentVariable(named="FITTRACK_JORNADA_QA",matches="true")
+    void evaluacionCambiaRutinaRealYNoSeOmiteSiNoQuedanCandidatos() throws Exception {
+        String ruta="/api/v1/perfil/web/evaluacion";
+        long goal=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
+        String generar="/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz";
+        String entrada="{\"objetivo\":"+goal+",\"minutos\":90,\"nivel\":\"AVANZADO\"}";
+        var mapper=new tools.jackson.databind.ObjectMapper();
+        var base=mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long excluded=base.path("dias").get(0).path("ejercicios").get(0).path("idEjercicio").asLong();
+        String excluir="{\"idEjercicio\":"+excluded+",\"experiencia\":null,\"evitar\":true,\"equipo\":null}";
+        write("PUT",ruta,"{\"ejercicios\":["+excluir+"]}").andExpect(status().isOk());
+        var filtrada=mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertNotEquals(base.path("dias"),filtrada.path("dias"));
+        for(var e:filtrada.path("dias").get(0).path("ejercicios"))assertNotEquals(excluded,e.path("idEjercicio").asLong());
+        assertTrue(filtrada.path("motivos").toString().contains("EJERCICIOS_EVITADOS"));
+        write("PUT",ruta,"{\"ejercicios\":[]}").andExpect(status().isOk());
+        var restaurada=mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(base.path("dias"),restaurada.path("dias"));
+        var todas=jdbc.queryForList("SELECT id_ejercicio FROM ejercicios WHERE activo AND es_catalogo_sistema",Long.class).stream()
+            .map(id->"{\"idEjercicio\":"+id+",\"experiencia\":null,\"evitar\":true,\"equipo\":null}").toList();
+        write("PUT",ruta,"{\"ejercicios\":["+String.join(",",todas)+"]}").andExpect(status().isOk());
+        write("POST",generar,entrada).andExpect(status().isUnprocessableEntity());
+        write("PUT","/api/v1/perfil","{\"nombre\":\"QA\",\"fechaNacimiento\":\"1990-01-01\",\"nivelExperiencia\":\"AVANZADO\",\"idsObjetivos\":["+goal+"]}")
+            .andExpect(status().isOk());
+        // Android still uses its explicit groups and does not consume optional web declarations.
+        write("POST","/api/v1/rutinas/propuestas-ia/jornada","{\"objetivos\":["+goal+"],\"grupos\":["+group+"],\"minutos\":90}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.dias[0].ejercicios").isNotEmpty());
     }
 }

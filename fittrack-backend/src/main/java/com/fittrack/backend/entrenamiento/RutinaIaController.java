@@ -94,9 +94,16 @@ public class RutinaIaController {
             fila.put("principales",r.getArray("principales").getArray()); fila.put("secundarios",r.getArray("secundarios").getArray());
             return fila;
         }, contexto != null && contexto.limitarEquipo(), user.idUsuario());
+        var evaluacion = contexto == null ? null : EvaluacionJornada.aplicar(db,user.idUsuario(),catalogo);
+        if(evaluacion!=null)catalogo=evaluacion.candidatos();
         var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos());
+        if(seleccion!=null) {
+            var motivos=new ArrayList<>(seleccion.motivos());
+            motivos.addAll(evaluacion.motivos());
+            seleccion=new PersonalizacionJornada.Seleccion(seleccion.grupos(),seleccion.candidatos(),List.copyOf(motivos));
+        }
         if (seleccion != null && seleccion.grupos().isEmpty())
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "No hay candidatos compatibles.");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "No hay candidatos compatibles con el nivel, el equipo y tu evaluación. Revisa tus preferencias; no se omiten restricciones.");
         if (seleccion != null) catalogo = seleccion.candidatos();
         var idsGrupos = seleccion == null ? solicitud.grupos().stream().distinct().toList() : seleccion.grupos();
         var grupos = new ArrayList<String>();
@@ -115,6 +122,7 @@ public class RutinaIaController {
                 "idsObjetivos",solicitud.objetivos(),"idsGrupos",idsGrupos));
         if (seleccion != null) traza.put("personalizacion", Map.of("version",PersonalizacionJornada.VERSION,
                 "motivos",seleccion.motivos()));
+        if(evaluacion!=null)traza.put("evaluacion",evaluacion.traza());
         Long id = db.queryForObject("""
                 insert into solicitudes_rutina_ia(id_usuario,id_grupo_muscular_solicitado,datos_entrada,estado)
                 values (?,?,cast(? as jsonb),'PROCESANDO') returning id_solicitud
@@ -133,6 +141,9 @@ public class RutinaIaController {
                     || !salida.path("cantidadSolicitada").isIntegralNumber()
                     || !salida.path("cantidadGenerada").isIntegralNumber()))
                 throw new RestClientException("Metadatos de jornada inválidos");
+            if (contexto != null && catalogo.stream().anyMatch(e -> e.containsKey("preferencia"))
+                    && !"evaluacion-v1".equals(salida.path("reglasPreferencias").asString()))
+                throw new RestClientException("El servicio ML no confirma el soporte de preferencias de evaluación.");
             var ejercicios = new ArrayList<Map<String,Object>>();
             var usados = new HashSet<Long>();
             int segundos = 300;

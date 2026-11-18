@@ -23,7 +23,12 @@
       "FOCO_SEMANAL": "Weekly availability favored a more focused session.",
       "DISTRIBUCION_SEMANAL": "Weekly availability favored spreading the work across this session.",
       "SOLAPAMIENTO": "Available options overlap with your history or plan. Adjust the proposal to your recovery.",
-      "NIVEL_TIEMPO": "The confirmed level and available time were applied."
+      "NIVEL_TIEMPO": "The confirmed level and available time were applied.",
+      "EJERCICIOS_EVITADOS": "Exercises you prefer to avoid were excluded.",
+      "EQUIPO_INCOMPATIBLE": "Exercises linked to your specific incompatible equipment were excluded.",
+      "VARIANTE_SIN_RELACION": "An exercise needing a variation was omitted; no verified catalog relationship exists.",
+      "VARIANTE_SOLICITADA": "Catalog-related variations were considered, subject to the remaining restrictions.",
+      "EXPERIENCIA_DECLARADA": "Self-reported experience breaks ties between comparable options; it does not certify technique or strength."
     },
     "preparing": "Preparing the smart routine generator…",
     "starting": "The service is starting. You can keep filling in the form.",
@@ -74,7 +79,7 @@
     "saved": "Routine saved successfully",
     "unavailable": "The AI service may be starting. Wait a minute and try again.",
     "invalid": "FitTrack ML returned an invalid response.",
-    "noProposal": "No compatible proposal. Adjust the muscle group, equipment or duration.",
+    "noProposal": "No compatible candidates. Review your level, time and profile preferences or assessment. Your restrictions are not bypassed.",
     "actionError": "Action failed. Check the inputs and try again."
   },
   "trends": {
@@ -641,5 +646,32 @@
       "multimedia": "Check references: HTTPS URL without credentials, valid type and up to 8 resources."
     },
     "invalidImageResponse": "The server did not confirm a valid image reference. The exercise is saved; open its detail to check it."
+  },
+  "assessment": {
+    "title": "Initial training assessment",
+    "help": "Optional and self-reported. This does not certify technique or medical fitness. Record only the exercises you wish to tell us about.",
+    "preferences": "Available equipment and gradual start remain in Training preferences; you do not need to repeat them.",
+    "declarations": "Your declarations",
+    "exercise": "Add a catalog exercise",
+    "empty": "No declarations. You can generate routines without completing this assessment.",
+    "experience": "Experience with this exercise",
+    "unknown": "Not declared",
+    "NO_PROBADO": "I have not tried it yet",
+    "PUEDO": "I can perform it",
+    "VARIANTE": "I need a variation",
+    "variantHelp": "This exercise is omitted. Only variations with a verified catalog relationship are favored; missing relationships are explained without inventing equivalences.",
+    "avoid": "I prefer to avoid this exercise",
+    "device": "Specific equipment you would use for this exercise",
+    "noDevice": "No specific equipment identified",
+    "identity": "Equipment identification (no personal data)",
+    "identityExample": "E.g. cable station A, local gym",
+    "fit": "Checked fit",
+    "DESCONOCIDO": "Unknown",
+    "COMPATIBLE": "Compatible",
+    "INCOMPATIBLE": "Incompatible",
+    "deviceHelp": "An incompatibility excludes this exercise with your declared equipment. Identify the device for other exercises that use it. Other machines of the same type are not blocked. Use the same identification and fit for the same device.",
+    "source": "Self-reported on the web",
+    "remove": "Remove declaration",
+    "save": "Save assessment"
   }
 }

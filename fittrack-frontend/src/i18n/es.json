@@ -23,7 +23,12 @@
       "FOCO_SEMANAL": "La disponibilidad semanal favoreció una sesión más focalizada.",
       "DISTRIBUCION_SEMANAL": "La disponibilidad semanal favoreció distribuir el trabajo en esta sesión.",
       "SOLAPAMIENTO": "Las opciones disponibles presentan solapamiento con el historial o el plan. Ajusta la propuesta según tu recuperación.",
-      "NIVEL_TIEMPO": "Se aplicaron el nivel confirmado y el tiempo disponible."
+      "NIVEL_TIEMPO": "Se aplicaron el nivel confirmado y el tiempo disponible.",
+      "EJERCICIOS_EVITADOS": "Se excluyeron ejercicios que prefieres evitar.",
+      "EQUIPO_INCOMPATIBLE": "Se excluyeron ejercicios asociados al equipo concreto que declaraste incompatible.",
+      "VARIANTE_SIN_RELACION": "Se omitió un ejercicio para el que necesitas una variante; no hay una relación verificada en el catálogo.",
+      "VARIANTE_SOLICITADA": "Se consideraron variantes relacionadas en el catálogo, respetando las demás restricciones.",
+      "EXPERIENCIA_DECLARADA": "Tu experiencia autodeclarada se usa para desempatar opciones comparables; no certifica técnica ni fuerza."
     },
     "preparing": "Preparando el generador inteligente de rutinas…",
     "starting": "El servicio se está iniciando. Puedes seguir completando el formulario.",
@@ -74,7 +79,7 @@
     "saved": "Rutina guardada correctamente",
     "unavailable": "FitTrack ML no está disponible. Si está iniciándose, espera un minuto e inténtalo de nuevo.",
     "invalid": "FitTrack ML devolvió una respuesta inválida.",
-    "noProposal": "No hay una propuesta compatible. Ajusta el grupo, equipo o duración.",
+    "noProposal": "No hay candidatos compatibles. Revisa el nivel, la duración y tus preferencias o evaluación del perfil. No se omiten tus restricciones.",
     "actionError": "No se pudo completar la acción. Revisa los datos e inténtalo de nuevo."
   },
   "trends": {
@@ -641,5 +646,32 @@
       "multimedia": "Revisa las referencias: URL HTTPS sin credenciales, tipo válido y máximo 8 recursos."
     },
     "invalidImageResponse": "El servidor no confirmó una referencia válida de imagen. El ejercicio está guardado; abre su detalle para comprobarla."
+  },
+  "assessment": {
+    "title": "Evaluación inicial de entrenamiento",
+    "help": "Opcional y autodeclarada. No certifica tu técnica ni tu aptitud médica. Registra solo los ejercicios sobre los que quieras informar.",
+    "preferences": "El equipo disponible y el inicio gradual se conservan en Preferencias de entrenamiento; no necesitas repetirlos.",
+    "declarations": "Tus declaraciones",
+    "exercise": "Añadir un ejercicio del catálogo",
+    "empty": "Sin declaraciones. Puedes generar rutinas sin completar esta evaluación.",
+    "experience": "Experiencia con este ejercicio",
+    "unknown": "Sin declarar",
+    "NO_PROBADO": "Todavía no lo he probado",
+    "PUEDO": "Puedo realizarlo",
+    "VARIANTE": "Necesito una variante",
+    "variantHelp": "Se omite este ejercicio. Solo se favorecen variantes con una relación verificada en el catálogo; si no existe, se informa sin inventar equivalencias.",
+    "avoid": "Prefiero evitar este ejercicio",
+    "device": "Equipo concreto que usarías para este ejercicio",
+    "noDevice": "Sin equipo concreto identificado",
+    "identity": "Identificación del equipo (sin datos personales)",
+    "identityExample": "Ej.: polea A, gimnasio local",
+    "fit": "Ajuste comprobado",
+    "DESCONOCIDO": "Desconocido",
+    "COMPATIBLE": "Compatible",
+    "INCOMPATIBLE": "Incompatible",
+    "deviceHelp": "Una incompatibilidad excluye este ejercicio con el equipo que declaraste. Identifica el equipo en los demás ejercicios que lo utilicen. No se bloquean todas las máquinas del mismo tipo. Usa la misma identificación y ajuste si es el mismo equipo.",
+    "source": "Autodeclarado en la web",
+    "remove": "Retirar declaración",
+    "save": "Guardar evaluación"
   }
 }

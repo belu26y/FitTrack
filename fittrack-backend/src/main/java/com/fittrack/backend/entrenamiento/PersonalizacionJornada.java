@@ -7,7 +7,7 @@ import java.time.*;
 import java.util.*;
 
 final class PersonalizacionJornada {
-    static final String VERSION = "personalizacion-v2";
+    static final String VERSION = "personalizacion-v3";
     private static final List<String> NIVELES = List.of("PRINCIPIANTE", "INTERMEDIO", "AVANZADO");
     private static final Set<String> TREN_INFERIOR = Set.of("CUADRICEPS", "ISQUIOTIBIALES", "GLUTEOS",
             "PANTORRILLAS", "ABDUCTORES", "ADUCTORES");

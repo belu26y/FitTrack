@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import TrainingProfilePreferences from '../components/TrainingProfilePreferences.vue'
+import TrainingAssessment from '../components/TrainingAssessment.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import { ApiError } from '../api/client'
@@ -174,6 +175,7 @@ onUnmounted(() => { alive = false })
       </div>
     </form>
     <TrainingProfilePreferences v-if="ready" />
+    <TrainingAssessment v-if="ready" />
     <section>
       <button class="text-button" type="button" :aria-expanded="showGoogleLink" @click="showGoogleLink = !showGoogleLink">
         {{ t('google.link') }}

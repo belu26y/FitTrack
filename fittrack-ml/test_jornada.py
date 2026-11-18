@@ -66,3 +66,24 @@ class JornadaTests(unittest.TestCase):
         self.assertEqual(result["gruposSinCobertura"], ["PECHO"])
         self.assertFalse(result["modeloAplicado"])
         self.assertEqual(result["ejercicios"][0]["series"], 2)
+
+    def test_contextual_preference_is_optional_and_never_a_predictor(self):
+        from unittest.mock import patch
+        from generador_reutilizable import modelo
+        first = dict(CANDIDATOS[0], id=501)
+        second = dict(first, id=502)
+        groups = first["principales"]
+        base = self.jornada(["HIPERTROFIA"], groups, 30, [first, second])
+        self.assertEqual(base["ejercicios"][0]["idEjercicio"], 501)
+        original = modelo.predict_proba
+        def check(frame):
+            self.assertEqual(len(frame.columns), 9)
+            self.assertNotIn("preferencia", frame.columns)
+            return original(frame)
+        with patch.object(modelo, "predict_proba", side_effect=check):
+            preferred = self.jornada(["HIPERTROFIA"], groups, 30, [first, dict(second, preferencia=1)])
+        self.assertEqual(preferred["ejercicios"][0]["idEjercicio"], 502)
+        self.assertEqual(base["version"], preferred["version"])
+        invalid = client.post("/api/v1/rutinas/jornada", json=dict(objetivos=["HIPERTROFIA"], grupos=groups,
+            minutos=30, nivel="AVANZADO", candidatos=[dict(first, preferencia=3)]))
+        self.assertEqual(invalid.status_code, 422)

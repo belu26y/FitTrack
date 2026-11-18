@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Opt-in real browser, HTTP and PostgreSQL; all data belongs to a disposable schema. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT, properties={
-    "server.port=18080", "fittrack.cors.allowed-origins=http://127.0.0.1:18081"})
+    "server.port=18080", "server.address=127.0.0.1", "fittrack.cors.allowed-origins=http://127.0.0.1:18081"})
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="FITTRACK_PERSONALIZACION_BROWSER_QA",matches="true")
 class PersonalizacionBrowserTests {

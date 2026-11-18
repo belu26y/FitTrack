@@ -50,8 +50,8 @@ async function run() {
 
       const assert = require('node:assert/strict');
       const select=async(id,value)=>evaluate(`{const e=document.querySelector(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));}`);
-      let other=false;
-      const go=async(route)=>send('Page.navigate',{url:'http://127.0.0.1:18081'+route+(other?'?other=1':'')});
+      let other=false, language='es', theme='light';
+      const go=async(route)=>send('Page.navigate',{url:'http://127.0.0.1:18081'+route+'?theme='+theme+'&locale='+language+(other?'&other=1':'')});
       const screenshot=async(name)=>{
         assert.equal(await evaluate('document.documentElement.scrollWidth>innerWidth'),false,'horizontal overflow');
         const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
@@ -112,7 +112,51 @@ async function run() {
       assert.ok(await evaluate("document.body.innerText.includes('25 kg')"),'historical reference');
       await screenshot('historial-cargas');await discard();
       other=false;
-      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px']},null,2));
+
+      await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+      await preferences(false,false);
+      const assess=async()=>{
+        await go('/app/perfil');
+        await wait("!!document.querySelector('.training-assessment summary')");
+        await click('.training-assessment summary');
+        await wait("!!document.querySelector('#assessment-exercise')");
+      };
+      const saveAssessment=async()=>{
+        await click('.training-assessment button[type=submit]');
+        await wait("document.querySelector('.training-assessment [role=status]')?.textContent.includes('guard')");
+      };
+      await assess();
+      const chosen=await evaluate("[...document.querySelectorAll('#assessment-exercise option')].find(e=>e.textContent.trim()==='Press banca con barra').value");
+      await select('#assessment-exercise',chosen);await click('.assessment-add button');
+      await click('.assessment-avoid');await saveAssessment();await screenshot('evaluacion-exclusion');
+      const avoided=await generate();assert.ok(!avoided.names.includes('Press banca con barra'));
+      assert.ok(avoided.explanations.includes('prefieres evitar'));await screenshot('rutina-exclusion');await discard();
+      await assess();await click('.assessment-avoid');await select('.assessment-experience','PUEDO');
+      await saveAssessment();
+      const familiar=await generate();assert.ok(familiar.explanations.includes('experiencia autodeclarada'));await discard();
+      await assess();
+      const device=await evaluate("document.querySelector('.assessment-device option:not([value=\"0\"])').value");
+      await select('.assessment-device',device);
+      await evaluate("{const el=document.querySelector('.assessment-identity');el.value='Equipo A de prueba';el.dispatchEvent(new Event('input',{bubbles:true}));}");
+      await select('.assessment-fit','INCOMPATIBLE');await saveAssessment();
+      const incompatible=await generate();assert.ok(!incompatible.names.includes('Press banca con barra'));
+      assert.ok(incompatible.explanations.includes('incompatible'));await discard();
+      await assess();await select('.assessment-device','0');await select('.assessment-experience','VARIANTE');await saveAssessment();
+      const variation=await generate();assert.ok(!variation.names.includes('Press banca con barra'));
+      assert.ok(variation.explanations.includes('relación verificada'));await discard();
+      await assess();await click('.assessment-entry button');await saveAssessment();
+      const restored=await generate();assert.deepEqual(restored.names,base.names);await discard();
+      language='en';theme='dark';
+      await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+      await assess();
+      assert.ok(await evaluate("document.body.innerText.includes('Initial training assessment')"));
+      await select('#assessment-exercise',chosen);await click('.assessment-add button');
+      await select('.assessment-experience','NO_PROBADO');
+      assert.equal(await evaluate("document.documentElement.dataset.theme"),'dark');
+      await screenshot('evaluacion-dark-en-mobile');
+      assert.equal(await evaluate("[...document.querySelectorAll('.training-assessment input,.training-assessment select')].filter(e=>!e.labels?.length).length"),0);
+
+      fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,avoided,familiar,incompatible,variation,restored,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px']},null,2));
       console.log('PASS: real Chrome + Spring + PostgreSQL + FastAPI; authentication uses test JWT bootstrap.');
 
     } finally { socket?.close(); chrome.kill(); }

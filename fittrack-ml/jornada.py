@@ -13,6 +13,7 @@ FEATURE_GROUPS = set(modelo.named_steps["preprocesamiento"].transformers_[0][1].
 class Candidato(BaseModel):
     id: int = Field(gt=0)
     codigo: str | None = None
+    preferencia: int = Field(default=0, ge=0, le=2)  # Contextual tie-breaker, never a model feature.
     dificultad: str
     principales: list[str]
     secundarios: list[str]
@@ -45,7 +46,7 @@ def construir(solicitud: Jornada):
         fila = ROWS.get(item.codigo)
         if item.codigo and not fila:
             continue
-        opcion = dict(id=item.id, principales=principales, secundarios=secundarios, fila=fila, votos=[])
+        opcion = dict(id=item.id, principales=principales, secundarios=secundarios, fila=fila, votos=[], preferencia=item.preferencia)
         opciones.append(opcion)
         if fila:
             for grupo in sorted((principales or secundarios) & FEATURE_GROUPS):
@@ -83,7 +84,7 @@ def construir(solicitud: Jornada):
             patron = fila.get("PATRON_MOVIMIENTO")
             return (cobertura[grupo] == 0, bool(item["principales"]), bool(fila),
                     prioridad, -cobertura[grupo], bool(patron and patron not in patrones),
-                    fila.get("TIPO_EJERCICIO") == "COMPUESTO", score, -item["id"])
+                    fila.get("TIPO_EJERCICIO") == "COMPUESTO", item["preferencia"], score, -item["id"])
         elegido = max(opciones, key=orden)
         opciones.remove(elegido)
         modelo_aplicado |= bool(elegido["votos"])
@@ -94,6 +95,6 @@ def construir(solicitud: Jornada):
         patrones.add((elegido["fila"] or {}).get("PATRON_MOVIMIENTO"))
         elegidos.append(dict(idEjercicio=elegido["id"], series=series, repsMin=minimo,
                              repsMax=maximo, descanso=descanso, unidad="KG", notas=""))
-    return dict(**MODELO, reglas=RULES, modeloAplicado=modelo_aplicado, cantidadSolicitada=cantidad,
+    return dict(**MODELO, reglas=RULES, reglasPreferencias="evaluacion-v1", modeloAplicado=modelo_aplicado, cantidadSolicitada=cantidad,
                 cantidadGenerada=len(elegidos), minutosEstimados=(300 + coste * len(elegidos) + 59) // 60 if elegidos else 0,
                 gruposSinCobertura=[g for g in grupos if not cobertura[g]], ejercicios=elegidos)

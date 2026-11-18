@@ -276,3 +276,63 @@ it('loads and saves voluntary training preferences without submitting the main p
   expect(JSON.parse(writes[0]![1]!.body as string)).toEqual({ inicioGradual: true, limitarEquipo: true, equipos: [3] })
   expect(details.get('[role="status"]').text()).toBe('Cambios guardados correctamente')
 })
+
+it.each([['es', 'Evaluación inicial de entrenamiento'], ['en', 'Initial training assessment']] as const)('saves optional exercise declarations and withdraws them in %s', async (locale, title) => {
+  i18n.global.locale.value = locale
+  let stored: unknown[] = []
+  const standard = network(complete)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/metadata')) return reply({ grupos: [], equipamientos: [{ id: 3, codigo: 'BARRA', nombre: 'Barra' }] })
+    if (url.endsWith('/perfil/web/evaluacion')) {
+      if (init?.method === 'PUT') stored = JSON.parse(init.body as string).ejercicios
+      return reply({ ejercicios: stored, catalogo: [{ id: 2, nombre: 'Press banca', nombreEn: 'Bench press', equipos: [3] }] })
+    }
+    return standard(url, init)
+  })
+  const { view } = await page('/app/perfil', fetch)
+  expect(view.text()).toContain(title)
+  const details = view.get('.training-assessment')
+  details.element.setAttribute('open', '')
+  await details.trigger('toggle'); await flushPromises()
+  await details.get('#assessment-exercise').setValue('2')
+  await details.get('.assessment-add button').trigger('click')
+  await details.get('.assessment-experience').setValue('PUEDO')
+  await details.get('.assessment-avoid').setValue(true)
+  await details.get('.assessment-device').setValue('3')
+  await details.get('.assessment-identity').setValue('Barra A')
+  await details.get('.assessment-fit').setValue('INCOMPATIBLE')
+  await details.get('form').trigger('submit'); await flushPromises()
+  expect(stored).toEqual([{ idEjercicio: 2, experiencia: 'PUEDO', evitar: true,
+    equipo: { idEquipamiento: 3, identificacion: 'Barra A', ajuste: 'INCOMPATIBLE' } }])
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+  await details.get('.assessment-entry button').trigger('click')
+  await details.get('form').trigger('submit'); await flushPromises()
+  expect(stored).toEqual([])
+  expect(view.find('#profile-genero').exists()).toBe(true)
+})
+it('preserves assessment entries on failed save and allows retry', async () => {
+  const standard = network(complete)
+  let fail = true
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/metadata')) return reply({ grupos: [], equipamientos: [] })
+    if (url.endsWith('/perfil/web/evaluacion')) {
+      if (init?.method === 'PUT' && fail) return reply({ detail: 'Test error' }, 400)
+      return reply({ ejercicios: init?.method === 'PUT' ? JSON.parse(init.body as string).ejercicios : [], catalogo: [{ id: 2, nombre: 'Flexiones', nombreEn: 'Push-ups', equipos: [] }] })
+    }
+    return standard(url, init)
+  })
+  const { view } = await page('/app/perfil', fetch)
+  const details = view.get('.training-assessment')
+  details.element.setAttribute('open', '')
+  await details.trigger('toggle'); await flushPromises()
+  await details.get('#assessment-exercise').setValue('2')
+  await details.get('.assessment-add button').trigger('click')
+  await details.get('.assessment-experience').setValue('VARIANTE')
+  await details.get('form').trigger('submit'); await flushPromises()
+  expect(details.find('[role=alert]').exists()).toBe(true)
+  expect(details.findAll('.assessment-entry')).toHaveLength(1)
+  expect((details.get('.assessment-experience').element as HTMLSelectElement).value).toBe('VARIANTE')
+  fail = false
+  await details.get('form').trigger('submit'); await flushPromises()
+  expect(details.text()).toContain('Cambios guardados correctamente')
+})

@@ -26,6 +26,15 @@ class PreferenciasMigrationTests {
                 var after=snapshot(connection,schema);
                 for(var entry:before.entrySet())assertEquals(entry.getValue(),after.get(entry.getKey()),entry.getKey());
                 assertEquals("[]",after.get("preferencias_entrenamiento_web"));
+                var v20=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("20").load();
+                assertEquals(1,v20.migrate().migrationsExecuted);v20.validate();
+                var finalState=snapshot(connection,schema);
+                for(var entry:after.entrySet())assertEquals(entry.getValue(),finalState.get(entry.getKey()),entry.getKey());
+                assertEquals("[]",finalState.get("evaluacion_entrenamiento_web"));
+                assertEquals("[]",finalState.get("ejercicios_variantes"));
+                assertThrows(SQLException.class,()->statement.execute("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT u.id_usuario,e.id_ejercicio,q.id_equipamiento,NULL,'INCOMPATIBLE' FROM usuarios u CROSS JOIN ejercicios e CROSS JOIN equipamientos q LIMIT 1"));
+
+
             } finally {
                 if(!schema.matches("preferencias_test_[a-f0-9]{32}"))throw new IllegalStateException("Unsafe schema");
                 statement.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");
