@@ -15,7 +15,7 @@ final class EvaluacionJornada {
         var calidad=new ArrayList<Map<String,Object>>();
         var ids=new HashSet<Long>();
         catalogo.forEach(e->ids.add(((Number)e.get("id")).longValue()));
-        var declaraciones=db.queryForList("SELECT id_ejercicio,experiencia,evitar,ajuste,declarado_en,procedencia,declarado_en<=statement_timestamp() AS fecha_valida FROM evaluacion_entrenamiento_web WHERE id_usuario=?",usuario);
+        var declaraciones=db.queryForList("SELECT id_ejercicio,experiencia,evitar,ajuste,declarado_en,procedencia,declarado_en<=statement_timestamp() AS fecha_valida,identificacion,(SELECT codigo FROM equipamientos eq WHERE eq.id_equipamiento=evaluacion_entrenamiento_web.id_equipamiento) AS equipo FROM evaluacion_entrenamiento_web WHERE id_usuario=?",usuario);
         for(var d:declaraciones) {
             long id=((Number)d.get("id_ejercicio")).longValue();
             var fecha=((java.sql.Timestamp)d.get("declarado_en")).toInstant();
@@ -24,7 +24,8 @@ final class EvaluacionJornada {
                     "estado",valida?"DECLARADO_NO_CERTIFICADO":"FECHA_FUTURA",
                     "diasDesdeDeclaracion",valida?Math.max(0,java.time.Duration.between(fecha,ahora.toInstant()).toDays()):0,
                     "experiencia",Objects.toString(d.get("experiencia"),"DESCONOCIDA"),
-                    "ajuste",Objects.toString(d.get("ajuste"),"DESCONOCIDO")));
+                    "ajuste",Objects.toString(d.get("ajuste"),"DESCONOCIDO"),
+                    "equipo",Objects.toString(d.get("equipo"),""),"identificacion",Objects.toString(d.get("identificacion"),"")));
             var razones=new ArrayList<String>();
             if(Boolean.TRUE.equals(d.get("evitar"))) {
                 bloqueados.add(id);razones.add("EVITAR_DECLARADO");if(ids.contains(id))motivos.add("EJERCICIOS_EVITADOS");

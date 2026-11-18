@@ -309,9 +309,6 @@ public class EntrenamientoRepository {
             LEFT JOIN equipamientos q USING(id_equipamiento)
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
             AND t.repeticiones>0 AND t.orden=1
-            AND (t.carga_kg_normalizada>0 OR EXISTS (
-                SELECT 1 FROM ejercicios_equipamientos ee JOIN equipamientos eq USING(id_equipamiento)
-                WHERE ee.id_ejercicio=e.id_ejercicio_realizado AND eq.codigo='CORPORAL'))
             AND NOT EXISTS (SELECT 1 FROM serie_tramos extra WHERE extra.id_serie=t.id_serie AND extra.orden>1)
             """, (r,i) -> new PersonalizacionJornada.SeriePrevia(r.getLong(1),r.getObject(2,LocalDate.class),
                 r.getBigDecimal(3),r.getInt(4),r.getLong(5),r.getLong(6),r.getBigDecimal(7),r.getString(8),
@@ -332,8 +329,10 @@ public class EntrenamientoRepository {
                 SELECT inicio_gradual,limitar_equipo FROM preferencias_entrenamiento_web WHERE id_usuario=?
                 """,(r,i) -> List.of(r.getBoolean(1),r.getBoolean(2)),usuario)
                 .stream().findFirst().orElse(List.of(false,false));
+        var fechaPeso = db.query("SELECT fecha_medicion FROM mediciones_corporales WHERE id_usuario=? ORDER BY fecha_medicion DESC,id_medicion DESC LIMIT 1",
+                (r,i)->r.getObject(1,OffsetDateTime.class),usuario).stream().findFirst().orElse(null);
         return new PersonalizacionJornada.Contexto(ahora,perfil,exposiciones,plan,cargas,codigos,descansoHoy,
-                preferencias.get(0),preferencias.get(1));
+                preferencias.get(0),preferencias.get(1),fechaPeso);
     }
 
     public Map<String,Object> progress(long user,LocalDate date) {

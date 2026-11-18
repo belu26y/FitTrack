@@ -198,6 +198,18 @@ public class RutinaIaController {
                     || estimados>solicitud.minutos() || (!ejercicios.isEmpty() && estimados!=(segundos+59)/60))
                 throw new RestClientException("Duración de jornada inválida");
             if (ejercicios.isEmpty()) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay ejercicios compatibles con el nivel y grupos.");
+            DosificacionJornada.Resultado dosis = null;
+            if(contexto!=null) {
+                for(var ejercicio:ejercicios) {
+                    long ejercicioId=((Number)ejercicio.get("idEjercicio")).longValue();
+                    porId.get(ejercicioId).put("corporal",Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento) WHERE q.id_ejercicio=? AND eq.codigo='CORPORAL')",Boolean.class,ejercicioId)));
+                }
+                dosis=DosificacionJornada.aplicar(contexto,objetivos,nivel,solicitud.minutos(),ejercicios,porId,evaluacion.traza());
+                ejercicios=new ArrayList<>(dosis.ejercicios());segundosAdaptados=dosis.segundos();
+                if(ejercicios.isEmpty())throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay una propuesta compatible con el tiempo disponible.");
+                traza.put("dosificacion",dosis.detalle());traza.put("versionDosificacion",DosificacionJornada.VERSION);
+                traza.put("omitidosPorTiempo",dosis.omitidos());
+            }
             var cargas = new LinkedHashMap<Long,TrazabilidadJornada.Referencia>();
             var revisionCargas = new LinkedHashMap<Long,TrazabilidadJornada.RevisionCarga>();
             if (seleccion != null) for (var ejercicio : ejercicios) {
@@ -207,16 +219,38 @@ public class RutinaIaController {
                         WHERE q.id_ejercicio=? AND eq.codigo='CORPORAL')
                     """,Boolean.class,ejercicioId));
                 var revision = TrazabilidadJornada.carga(contexto,ejercicioId,(Integer)ejercicio.get("repsMax"),nivel,corporal);
+                if(dosis.detalle().get(ejercicioId).historial().estado().equals("CONFIGURACION_ACTUAL_DISTINTA")) {
+                    var razones=new ArrayList<>(revision.motivos());razones.add("CONFIGURACION_INCOMPATIBLE");
+                    revision=new TrazabilidadJornada.RevisionCarga("ABSTENCION",List.copyOf(razones),revision.registrosEvaluados(),
+                        revision.diasConRepeticiones(),revision.diasNecesarios(),null,revision.diasEjecucion());
+                }
                 revisionCargas.put(ejercicioId,revision);
                 if(revision.referencia()!=null) cargas.put(ejercicioId,revision.referencia());
             }
             if(contexto!=null) {
+                var atributos=new LinkedHashMap<String,Object>(TrazabilidadJornada.contexto(contexto));
+                @SuppressWarnings("unchecked") var fisicos=new LinkedHashMap<String,Object>((Map<String,Object>)atributos.get("atributosFisicos"));
+                @SuppressWarnings("unchecked") var peso=new LinkedHashMap<String,Object>((Map<String,Object>)fisicos.get("peso"));
+                boolean cambioPeso=dosis.detalle().values().stream().anyMatch(d->d.historial().estado().equals("PESO_ACTUAL_DISTINTO"));
+                boolean corporalConsultado=ejercicios.stream().anyMatch(e->Boolean.TRUE.equals(porId.get(((Number)e.get("idEjercicio")).longValue()).get("corporal")));
+                boolean pesoFechado=contexto.fechaPeso()!=null && !contexto.fechaPeso().toInstant().isAfter(contexto.ahora().toInstant())
+                    && !contexto.fechaPeso().toInstant().isBefore(contexto.ahora().minusDays(42).toInstant());
+                peso.put("relevante",corporalConsultado && pesoFechado);
+                peso.put("decisionEvaluada","COMPARABILIDAD_PARA_DOSIFICACION");
+                peso.put("reglaEjecutada",corporalConsultado?"COMPARABILIDAD_CORPORAL_FECHADA":"SIN_EJERCICIO_CORPORAL");
+                peso.put("decisionModificada",cambioPeso);
+                fisicos.put("peso",peso);atributos.put("atributosFisicos",fisicos);
+                traza.put("contextoIndividual",atributos);
+                traza.put("presupuestoTiempo",Map.of("criterio","LIMITE_MAXIMO","disponibles",solicitud.minutos(),
+                    "estimados",(segundosAdaptados+59)/60,"candidatosCompatibles",catalogo.size(),
+                    "candidatosNoSeleccionados",Math.max(0,catalogo.size()-ejercicios.size()),
+                    "limiteMotor",solicitados,"motivo","SELECCION_ACOTADA_Y_DOSIFICACION_INDIVIDUAL"));
                 traza.put("revisionCargas",revisionCargas);
                 traza.put("decisionMotor",Map.of("modeloAplicado",salida.path("modeloAplicado").asBoolean(),
                     "versionModelo",salida.path("version").asString(),"reglasFastApi",salida.path("reglas").asString(),
                     "responsabilidadRF","PRIORIDAD_EJERCICIOS_NUEVE_PREDICTORES",
                     "responsabilidadReglas","GRUPOS_RESTRICCIONES_COBERTURA_TIEMPO_SERIES_REFERENCIAS",
-                    "seleccionados",List.copyOf(usados)));
+                    "seleccionados",ejercicios.stream().map(e->e.get("idEjercicio")).toList()));
                 db.update("UPDATE solicitudes_rutina_ia SET datos_entrada=cast(? as jsonb) WHERE id_solicitud=?",
                     json.writeValueAsString(traza),id);
             }
@@ -231,11 +265,19 @@ public class RutinaIaController {
                     "cantidadSolicitada",solicitados,"cantidadGenerada",ejercicios.size(),"minutosEstimados",(segundosAdaptados+59)/60,
                     "modeloAplicado",salida.path("modeloAplicado").asBoolean(),"gruposSinCobertura",salida.path("gruposSinCobertura")));
             if (seleccion != null) {
+                respuesta.put("presupuestoTiempo",traza.get("presupuestoTiempo"));
+                respuesta.put("dosificacion",dosis.detalle());
+                respuesta.put("versionDosificacion",DosificacionJornada.VERSION);
+                respuesta.put("omitidosPorTiempo",dosis.omitidos());
+                var cubiertos=new HashSet<String>();
+                for(var e:ejercicios)for(String campo:List.of("principales","secundarios"))
+                    for(Object g:(Object[])porId.get(((Number)e.get("idEjercicio")).longValue()).get(campo))cubiertos.add(g.toString());
+                respuesta.put("gruposSinCobertura",grupos.stream().filter(g->!cubiertos.contains(g)).toList());
                 respuesta.put("motivos", seleccion.motivos());
                 respuesta.put("reglasPersonalizacion", PersonalizacionJornada.VERSION);
                 respuesta.put("cargasOrientativas", cargas);
                 respuesta.put("revisionCargas", revisionCargas);
-                respuesta.put("contextoIndividual", TrazabilidadJornada.contexto(contexto));
+                respuesta.put("contextoIndividual", traza.get("contextoIndividual"));
             }
             return respuesta;
         } catch (RuntimeException error) {

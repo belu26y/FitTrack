@@ -365,6 +365,8 @@ class FinalPostgresTests {
     }
 
     @Test void jornadaAutomaticaPersisteSoloReferenciasComparablesYManejaFallos() throws Exception {
+        // Keep this load-reference scenario at the intended strength repetition range.
+        jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,nivel_experiencia) VALUES (?,'Fixture avanzada','1990-01-01','AVANZADO')",user);
         long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
         long ejercicio = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
         for (int dias : List.of(8, 10)) {
@@ -487,7 +489,7 @@ class FinalPostgresTests {
         var soloEquipo = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         assertNotEquals(base.path("dias"),soloEquipo.path("dias"));
-        assertTrue(soloEquipo.path("dias").get(0).path("ejercicios").get(0).path("series").asInt() > 2);
+        assertEquals(2,soloEquipo.path("dias").get(0).path("ejercicios").get(0).path("series").asInt(),"Initial dosage without comparable history is capped at two sets");
 
         write("PUT",ruta,prefs).andExpect(status().isOk()).andExpect(jsonPath("$.inicioGradual").value(true));
         var adaptada = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
@@ -503,7 +505,8 @@ class FinalPostgresTests {
                 """,Integer.class,ejercicio.path("idEjercicio").asLong()));
         }
         assertTrue(adaptada.path("motivos").toString().contains("EQUIPO_DISPONIBLE"));
-        assertTrue(adaptada.path("minutosEstimados").asInt() < soloEquipo.path("minutosEstimados").asInt());
+        assertTrue(adaptada.path("minutosEstimados").asInt() <= soloEquipo.path("minutosEstimados").asInt());
+        assertTrue(adaptada.path("dosificacion").toString().contains("INICIO_GRADUAL"));
 
         long barra = jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
         write("PUT",ruta,prefs.replace("[]","["+barra+"]")).andExpect(status().isOk())

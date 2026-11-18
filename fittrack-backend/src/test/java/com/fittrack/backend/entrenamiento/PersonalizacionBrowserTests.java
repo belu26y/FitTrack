@@ -38,6 +38,8 @@ class PersonalizacionBrowserTests {
     @Autowired UsuarioRepository usuarios;
     @Autowired TokenService tokens;
     @Autowired TransactionTemplate tx;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
+    static final String DEMO_PASSWORD="FICTITIOUS-DEMO-ONLY-2026!";
     long user() { return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test"); }
     Map<String,Object> identity(long id) {
         return tx.execute(s -> {
@@ -48,6 +50,7 @@ class PersonalizacionBrowserTests {
     }
     @Test void preferenciasYGeneracionEnNavegadorReal() throws Exception {
         long id=user(),other=user(),configurado=user(),recuperacion=user();
+        jdbc.update("UPDATE usuarios SET contrasena_hash=? WHERE id_usuario=?",encoder.encode(DEMO_PASSWORD),id);
         historial(other);
         historial(configurado);
         jdbc.update("""
@@ -100,11 +103,120 @@ class PersonalizacionBrowserTests {
         }
         Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
         Path output=root.resolve("fittrack-backend/target/personalizacion-browser");Files.createDirectories(output);
-        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion))));
+        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion),"login",Map.of("correo",usuarios.findById(id).orElseThrow().getCorreo(),"contrasena",DEMO_PASSWORD))));
         var process=new ProcessBuilder("node","fittrack-frontend/scripts/personalizacion-browser.cjs").directory(root.toFile())
             .redirectErrorStream(true).redirectOutput(output.resolve("browser.log").toFile()).start();
         try { assertTrue(process.waitFor(180,TimeUnit.SECONDS),"Browser timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
         finally { if(process.isAlive())process.destroyForcibly();Files.deleteIfExists(output.resolve("runtime.json")); }
+    }
+    @Test void cuatroEjemplosRealesConDosificacionYAislamiento() throws Exception {
+        var mapper=new tools.jackson.databind.ObjectMapper();
+        long objetivo=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
+        var ejemplos=new LinkedHashMap<String,Object>();
+        var resultados=new ArrayList<tools.jackson.databind.JsonNode>();
+        for(String caso:List.of("nuevo","historial","equipo_limitado","capacidad_no_probada")) {
+            long id=persona(caso);
+            var entrada=Map.of("objetivo",objetivo,"minutos",45,"nivel","INTERMEDIO");
+            var cliente=org.springframework.web.client.RestClient.create("http://127.0.0.1:18080");
+            var resultado=mapper.readTree(cliente.post().uri("/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz")
+                .header("Authorization","Bearer "+identity(id).get("accessToken"))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(entrada).retrieve().body(String.class));
+            assertEquals("dosificacion-v1",resultado.path("versionDosificacion").asString());
+            assertEquals("LIMITE_MAXIMO",resultado.path("presupuestoTiempo").path("criterio").asString());
+            assertEquals(45,resultado.path("presupuestoTiempo").path("disponibles").asInt());
+            assertTrue(resultado.path("presupuestoTiempo").path("candidatosCompatibles").asInt()>=resultado.path("cantidadGenerada").asInt());
+            assertTrue(resultado.path("minutosEstimados").asInt()<=45);assertFalse(resultado.path("dosificacion").isEmpty());
+            var almacenada=mapper.readTree(jdbc.queryForObject("SELECT datos_entrada::text FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,resultado.path("id").asLong()));
+            assertEquals(resultado.path("dosificacion"),almacenada.path("dosificacion"));
+            if(!caso.equals("historial"))for(var d:resultado.path("dosificacion"))assertTrue(d.path("historial").path("registros").isEmpty(),"No history from another account");
+            if(caso.equals("capacidad_no_probada"))for(var d:resultado.path("dosificacion"))assertEquals(1,d.path("series").asInt());
+            if(caso.equals("historial"))assertTrue(resultado.path("dosificacion").toString().contains("CONSISTENTE"));
+            if(caso.equals("equipo_limitado")) for(var e:resultado.path("dias").get(0).path("ejercicios"))
+                assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento) WHERE q.id_ejercicio=? AND eq.codigo<>'CORPORAL'",Integer.class,e.path("idEjercicio").asLong()));
+            var anterior=mapper.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' AS ml FROM solicitudes_rutina_ia WHERE id_solicitud=?",String.class,resultado.path("id").asLong()));
+            ejemplos.put(caso,Map.of("entradas",entrada,"antesDosificacion",anterior,"despues",resultado,"contextoRecuperado",almacenada));resultados.add(resultado);
+        }
+        assertNotEquals(resultados.get(0).path("dias"),resultados.get(1).path("dias"));
+        assertNotEquals(resultados.get(0).path("dias"),resultados.get(2).path("dias"));
+        assertNotEquals(resultados.get(0).path("dias"),resultados.get(3).path("dias"));
+        Path salida=Path.of("target/dosificacion-ejemplos.json");Files.writeString(salida,mapper.writerWithDefaultPrettyPrinter().writeValueAsString(ejemplos));
+    }
+    @Test void comparacionesDeUnaDimension() throws Exception {
+        var matrix=new LinkedHashMap<String,Object>();
+        for(String dimension:List.of("A_historial","B_declaracion","C_equipo","D_gradual","E_exposicion","F_carga","G_peso","H_edad","I_estatura","J_genero")) {
+            long base=persona("historial"), variante=persona(dimension.equals("A_historial")?"nuevo":"historial");
+            if(dimension.equals("G_peso"))for(long id:List.of(base,variante))jdbc.update("INSERT INTO preferencias_entrenamiento_web VALUES (?,false,true,ARRAY[]::bigint[])",id);
+            switch(dimension) {
+                case "B_declaracion" -> jdbc.update("UPDATE evaluacion_entrenamiento_web SET experiencia='NO_PROBADO' WHERE id_usuario=?",variante);
+                case "C_equipo" -> jdbc.update("INSERT INTO preferencias_entrenamiento_web VALUES (?,false,true,ARRAY[]::bigint[])",variante);
+                case "D_gradual" -> jdbc.update("INSERT INTO preferencias_entrenamiento_web VALUES (?,true,false,ARRAY[]::bigint[])",variante);
+                case "E_exposicion" -> {
+                    long sesion=jdbc.queryForObject("INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,nombre_rutina_snapshot) VALUES (?,CURRENT_DATE,CURRENT_TIMESTAMP-interval '2 hours',CURRENT_TIMESTAMP-interval '1 hour','COMPLETADO','Exposicion aislada con descensos') RETURNING id_sesion",Long.class,variante);
+                    long ejercicio=jdbc.queryForObject("INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas) SELECT ?,id_ejercicio,1,nombre,6 FROM ejercicios WHERE codigo='FT001' RETURNING id_sesion_ejercicio",Long.class,sesion);
+                    jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones) SELECT ?,n,10 FROM generate_series(1,6) n",ejercicio);
+                    // Drops remain exposure evidence but are excluded from the straight-set comparison query.
+                    jdbc.update("INSERT INTO serie_segmentos(id_serie,orden,repeticiones) SELECT id_serie,2,5 FROM series_entrenamiento WHERE id_sesion_ejercicio=?",ejercicio);
+                }
+                case "F_carga" -> jdbc.update("UPDATE series_entrenamiento st SET carga=20,carga_kg_normalizada=20 FROM sesion_ejercicios e JOIN sesiones_entrenamiento se USING(id_sesion) WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND se.id_usuario=? AND st.carga>0",variante);
+                case "G_peso" -> jdbc.update("UPDATE mediciones_corporales SET peso_kg=80 WHERE id_usuario=?",variante);
+                case "H_edad" -> jdbc.update("UPDATE perfiles SET fecha_nacimiento='1960-06-15' WHERE id_usuario=?",variante);
+                case "I_estatura" -> { for(long id:List.of(base,variante))jdbc.update("UPDATE perfiles SET estatura_cm=? WHERE id_usuario=?",id==base?155:190,id); }
+                case "J_genero" -> jdbc.update("UPDATE perfiles SET genero='HOMBRE' WHERE id_usuario=?",variante);
+                default -> { }
+            }
+            var antes=generarPersona(base);var despues=generarPersona(variante);
+            boolean cambio=!decision(antes).equals(decision(despues));
+            assertEquals(!Set.of("H_edad","I_estatura","J_genero").contains(dimension),cambio,dimension);
+            if(dimension.equals("E_exposicion"))assertTrue(despues.path("motivos").toString().contains("TRABAJO_RECIENTE"));
+            if(dimension.equals("G_peso"))assertTrue(despues.path("dosificacion").toString().contains("PESO_ACTUAL_DISTINTO"));
+            matrix.put(dimension,Map.of("base",antes,"variante",despues,"cambio",cambio,
+                "trazaBase",traza(antes),"trazaVariante",traza(despues)));
+        }
+        Files.writeString(Path.of("target/dosificacion-comparaciones-individuales.json"),new tools.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(matrix));
+    }
+    String decision(tools.jackson.databind.JsonNode r) {
+        return r.path("dias").toString()+"|"+r.path("minutosEstimados")+"|"+r.path("cargasOrientativas").properties().stream()
+            .map(e->e.getKey()+":"+e.getValue().path("kg")+":"+e.getValue().path("convencion")).sorted().toList();
+    }
+    Object traza(tools.jackson.databind.JsonNode r) throws Exception {
+        return new tools.jackson.databind.ObjectMapper().readTree(jdbc.queryForObject("SELECT datos_entrada::text FROM solicitudes_rutina_ia WHERE id_solicitud=?",String.class,r.path("id").asLong()));
+    }
+    @Test @EnabledIfEnvironmentVariable(named="FITTRACK_PREPARAR_DEMO",matches="true")
+    void prepararDemostracionLocal() throws Exception {
+        Path config=Path.of("target/demo-generador/entorno.json");
+        assertFalse(Files.exists(config),"No sobrescribir una demostracion existente");
+        var cuentas=new LinkedHashMap<String,Object>();
+        for(String caso:List.of("nuevo","historial","equipo_limitado","capacidad_no_probada")) {
+            long id=persona(caso);String correo="demo."+caso+"@example.test";
+            jdbc.update("UPDATE usuarios SET correo=?,contrasena_hash=? WHERE id_usuario=?",correo,encoder.encode(DEMO_PASSWORD),id);
+            jdbc.update("UPDATE perfiles SET apellidos='Local',nombre_usuario=?,estatura_cm=165 WHERE id_usuario=?","demo_"+id,id);
+            jdbc.update("INSERT INTO usuarios_objetivos(id_usuario,id_objetivo,fecha_inicio) SELECT ?,id_objetivo,CURRENT_DATE FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",id);
+            cuentas.put(caso,Map.of("correo",correo,"contrasena",DEMO_PASSWORD));
+        }
+        Files.createDirectories(config.getParent());
+        Files.writeString(config,new tools.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(
+            Map.of("schema",SCHEMA,"dbUrl",URL,"dbUser",USER,"cuentas",cuentas,"soloPruebas",true)));
+    }
+    long persona(String caso) {
+        long id=user();
+            jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero,nivel_experiencia,disponibilidad_semanal) VALUES (?,'Persona ficticia QA','1995-06-15','MUJER','INTERMEDIO',3)",id);
+            jdbc.update("INSERT INTO mediciones_corporales(id_usuario,peso_kg,fecha_medicion) VALUES (?,70,CURRENT_TIMESTAMP)",id);
+            jdbc.update("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,experiencia) SELECT ?,id_ejercicio,? FROM ejercicios WHERE activo AND es_catalogo_sistema",id,caso.equals("capacidad_no_probada")?"NO_PROBADO":"PUEDO");
+            if(caso.equals("historial")) for(int dias:List.of(8,10,12)) {
+                long sesion=jdbc.queryForObject("INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,nombre_rutina_snapshot) VALUES (?,CURRENT_DATE-?,CURRENT_TIMESTAMP-make_interval(days=>?)-interval '30 minutes',CURRENT_TIMESTAMP-make_interval(days=>?),'COMPLETADO','Sintetico dosificacion') RETURNING id_sesion",Long.class,id,dias,dias,dias);
+                jdbc.update("INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas) SELECT ?,id_ejercicio,row_number() OVER(ORDER BY id_ejercicio),nombre,3 FROM ejercicios WHERE activo AND es_catalogo_sistema",sesion);
+                jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada) SELECT e.id_sesion_ejercicio,n,10,CASE WHEN EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento) WHERE q.id_ejercicio=e.id_ejercicio_realizado AND eq.codigo='CORPORAL') THEN NULL ELSE 25 END,CASE WHEN EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento) WHERE q.id_ejercicio=e.id_ejercicio_realizado AND eq.codigo='CORPORAL') THEN NULL ELSE 'KG' END,CASE WHEN EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento) WHERE q.id_ejercicio=e.id_ejercicio_realizado AND eq.codigo='CORPORAL') THEN NULL ELSE 25 END FROM sesion_ejercicios e CROSS JOIN generate_series(1,3) n WHERE e.id_sesion=?",sesion);
+                jdbc.update("INSERT INTO configuraciones_carga_serie(id_serie,id_equipamiento,identificacion,configuracion,convencion,asistencia_kg,peso_corporal_kg) SELECT st.id_serie,q.id_equipamiento,'QA','Configuracion QA',CASE WHEN eq.codigo='CORPORAL' THEN 'CORPORAL' ELSE 'TOTAL' END,CASE WHEN eq.codigo='CORPORAL' THEN 0 END,CASE WHEN eq.codigo='CORPORAL' THEN 70 END FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) JOIN LATERAL(SELECT ee.id_equipamiento FROM ejercicios_equipamientos ee JOIN equipamientos eq USING(id_equipamiento) WHERE ee.id_ejercicio=e.id_ejercicio_realizado ORDER BY (eq.codigo='CORPORAL') DESC,ee.id_equipamiento LIMIT 1) q ON true JOIN equipamientos eq USING(id_equipamiento) WHERE e.id_sesion=?",sesion);
+            }
+            if(caso.equals("equipo_limitado"))jdbc.update("INSERT INTO preferencias_entrenamiento_web VALUES (?,false,true,ARRAY[]::bigint[])",id);
+        return id;
+    }
+    tools.jackson.databind.JsonNode generarPersona(long id) throws Exception {
+        long objetivo=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
+        var cliente=org.springframework.web.client.RestClient.create("http://127.0.0.1:18080");
+        return new tools.jackson.databind.ObjectMapper().readTree(cliente.post().uri("/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz")
+            .header("Authorization","Bearer "+identity(id).get("accessToken")).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .body(Map.of("objetivo",objetivo,"minutos",45,"nivel","INTERMEDIO")).retrieve().body(String.class));
     }
     void historial(long id) {
         for(int days:List.of(10,12,1)) {
@@ -115,6 +227,10 @@ class PersonalizacionBrowserTests {
     }
     @AfterAll static void cleanup() throws Exception {
         if(!SCHEMA.matches("personal_browser_[a-f0-9]{32}")) throw new IllegalArgumentException("Not a test schema");
+        if("true".equals(System.getenv("FITTRACK_PREPARAR_DEMO"))) {
+            Path config=Path.of("target/demo-generador/entorno.json");
+            if(Files.exists(config) && Files.readString(config).contains(SCHEMA))return;
+        }
         try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var s=c.createStatement()) { s.execute("DROP SCHEMA IF EXISTS "+SCHEMA+" CASCADE"); }
         if(!IMAGES.startsWith(Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath()) || !IMAGES.getFileName().toString().equals("fittrack-browser-images-"+SCHEMA)) throw new IllegalArgumentException("Unsafe test image path");
         if(Files.exists(IMAGES)) {

@@ -66,7 +66,16 @@ export const addSet = (id: number, exercise: number) => api<Session>(`sesiones/$
 export const loadHistory = (exercise: number) => api<{ fecha: string; carga: number }[]>(`progreso/ejercicios/${exercise}/carga`)
 export interface IaProposal { id: number; modeloAplicado: boolean; minutosEstimados: number; gruposSinCobertura: string[]; dias: Routine[]; version: string; cantidadSolicitada: number; cantidadGenerada: number }
 export interface IaLoadReference { kg: number; diasComparables: number; fechaReferencia?: string; repeticionesMinimas?: number; convencion?: LoadConvention; equipo?: string; idEjercicio?: number; series?: number[] }
+export interface IaDosage {
+  orden: number; series: number; repsMin: number; repsMax: number; descanso: number; segundos: number
+  motivos: string[]; seleccion: string[]; esfuerzo: string
+  historial: { estado: string; dias: number; registros: number[]; series: number; reps: number }
+}
 export interface AutomaticIaProposal extends IaProposal {
+  presupuestoTiempo?: { criterio: string; disponibles: number; estimados: number; candidatosCompatibles: number; candidatosNoSeleccionados: number; limiteMotor: number; motivo: string }
+  dosificacion?: Record<number, IaDosage>
+  versionDosificacion?: string
+  omitidosPorTiempo?: number[]
   motivos: string[]
   reglasPersonalizacion: string
   cargasOrientativas: Record<number, IaLoadReference>

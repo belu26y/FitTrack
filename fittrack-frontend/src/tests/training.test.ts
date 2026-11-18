@@ -650,3 +650,30 @@ it('translates the recovery reminder and updates only the recovery preference', 
   expect(view.get('.notification-badge').text()).toBe('1')
   expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
 })
+
+it('shows server dosage in both languages and withdraws its explanation after a manual edit', async () => {
+  const base = network('RUTINA', false, false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const result = await base(url, init)
+    if (!url.includes('/jornada-automatica') || !result.ok) return result
+    const proposal = await result.json()
+    proposal.presupuestoTiempo = { criterio: 'LIMITE_MAXIMO', disponibles: 45, estimados: 12, candidatosCompatibles: 20, candidatosNoSeleccionados: 19, limiteMotor: 4 }
+    proposal.dosificacion = { 2: { orden: 1, series: 2, repsMin: 8, repsMax: 12, descanso: 60, segundos: 246,
+      motivos: ['PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE'], seleccion: ['ORDEN_RANKING_HIBRIDO'], esfuerzo: 'ESFUERZO_NO_REGISTRADO',
+      historial: { estado: 'SIN_HISTORIAL', dias: 0, registros: [], series: 0, reps: 0 } } }
+    return response(proposal)
+  })
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('.ia-dosage').text()).toContain('No se registra esfuerzo percibido')
+  expect(view.get('.ia-dosage').text()).toContain('Días comparables: 0')
+  expect(view.get('.ia-time-explanation').text()).toContain('límite máximo')
+  expect(view.get('.ia-time-explanation').text()).toContain('otros candidatos compatibles')
+  i18n.global.locale.value = 'en'; await flushPromises()
+  expect(view.get('.ia-dosage').text()).toContain('Perceived effort is not recorded')
+  i18n.global.locale.value = 'es'; await flushPromises()
+  await button(view, 'Editar').trigger('click')
+  await view.get('.ia-edit input[min="1"][max="50"]').setValue(3)
+  expect(view.find('.ia-dosage').exists()).toBe(false)
+  expect(view.text()).toContain('Has ajustado la dosificación')
+})

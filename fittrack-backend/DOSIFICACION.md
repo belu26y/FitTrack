@@ -1,0 +1,29 @@
+# Dosificación orientativa v1
+
+Spring aplica dosificacion-v1 después del ranking híbrido de FastAPI y solo en jornada-automatica. Los endpoints anteriores y el modelo RF no cambian. La salida previa de FastAPI se conserva como evidencia; sus series genéricas son reemplazadas por la política individual. No se predice fuerza, esfuerzo ni seguridad.
+
+Procedencia: ACSM 2009 (https://pubmed.ncbi.nlm.nih.gov/19204579/) y su actualización 2026 (https://doi.org/10.1249/MSS.0000000000003897) orientan la diferenciación por objetivo, experiencia y volumen. No validan los umbrales concretos de esta implementación. Los rangos aquí son repeticiones orientativas, NO RM ni porcentajes de 1RM. La evidencia de estudios poblacionales no certifica resultados individuales.
+
+Política de producto explícita:
+- Base: dos series para experiencia inicial/desconocida; hasta tres con experiencia pertinente y sesiones comparables. Se toma el menor nivel entre el confirmado y el registrado; su ausencia utiliza un punto inicial.
+- Fuerza con experiencia: 6–8 repeticiones y 180 s; fuerza inicial e hipertrofia: 8–12; otros objetivos: 10–15. Descanso inicial 120 s y experimentado 90 s. Sin capacidad o historial suficientes, máximo inicial diez repeticiones. Declarar NO_PROBADO propone una serie de 6–8 o menor según objetivo/evidencia. PUEDO no certifica capacidad.
+- Historial: últimas tres sesiones de días distintos, al menos dos series simples válidas cada una y dentro de 42 días. Se requieren tres días en principiantes y dos en los demás. Configuración, convención y normalización deben ser verificables. Variaciones de configuración, masa/asistencia corporal, cargas o dispersión de repeticiones mayor a cuatro impiden trasladar automáticamente el desempeño. Los registros se conservan como evidencia, no se borran.
+- Con consistencia, se acotan series por las efectivamente observadas (máximo tres) y repeticiones por el mínimo observado reciente, sin subir kilogramos. No se interpreta completar una sesión como esfuerzo fácil. No hay progresión automática de carga: falta esfuerzo percibido y confirmación técnica.
+- Inicio gradual: máximo dos series. Exposición válida de las últimas 48 h: si suma cuatro series principales equivalentes (secundarias cuentan 0,5), reducir una serie y preservar/aumentar descanso hasta 180 s. Es un indicador de exposición, NO una medición de recuperación. Descanso planificado: una serie alternativa.
+- Tiempo: 300 s generales + cuatro segundos por repetición + descansos entre series + 90 s de transición por ejercicio. Son supuestos estimativos heredados, no tiempos de ejecución medidos. Se reduce volumen desde el final del ranking; después se omiten ejercicios si es necesario. No se acortan descansos ni se rellenan minutos. La cobertura faltante y omisiones se vuelven a informar.
+
+Los umbrales 42 días, tres/dos sesiones, dos series, cuatro repeticiones de dispersión, 48 h/cuatro series y topes iniciales son heurísticas conservadoras del producto, sin eficacia clínica demostrada. No se agrega cuestionario de esfuerzo ni migración: su captura opcional sería una mejora posterior que exige aprobación.
+
+Edad y género permanecen en contexto sin inferir capacidad. Estatura no cambia ejercicios sin dimensiones verificadas; el ajuste declarado incompatible sí los excluye con independencia de talla. Peso medido y fechado puede impedir trasladar evidencia corporal a condiciones distintas; no calcula carga externa. Las trazas distinguen presencia, consulta, relevancia, regla, decisión modificada y evidencia faltante. La comparación corporal evalúa condiciones de registro, no estima fuerza equivalente.
+
+Random Forest mantiene sus nueve predictores y solo clasifica prioridad. La cobertura, restricciones, preferencias y selección muscular forman el ranking híbrido; el orden de esa selección se preserva. Todas las reglas de dosificación viven en Spring. Vue muestra la explicación original y la retira al editar los números para no atribuirle decisiones manuales.
+
+## Auditoría de cierre y tiempo disponible
+
+45 min es un límite máximo, no una meta a rellenar. FastAPI jornada-v1 acota cantidad por min(tope por nivel, 1 + minutos // 12, presupuesto estimado genérico). En los ejemplos de 45 min el tope es cuatro ejercicios. Spring individualiza después las dosis. Puede haber más candidatos compatibles sin que sea obligatorio seleccionarlos; la respuesta presupuestoTiempo y Vue lo explican expresamente. No se afirma que las sesiones cortas se deban a ausencia de candidatos.
+
+Con cuatro ejercicios: 300 + 4×(1×8×4 + 90) = 788 s → 14 min; 300 + 4×(2×12×4 + 90 + 90) = 1404 s → 24 min; 300 + 4×(3×10×4 + 2×90 + 90) = 1860 s → 31 min. Las diferencias proceden de dosis inicial, experiencia declarada e historial; no se agregan series solo para acercarse a 45. No se detectó un defecto aritmético que justificara cambiar esta política.
+
+NO_PROBADO representa falta de experiencia autodeclarada en ese ejercicio, no incapacidad física ni salud limitada. La serie inicial es una heurística de familiarización explícita; la declaración sigue editable en la evaluación del perfil. La prueba real de navegador actualiza declaraciones y las vuelve a consultar. No se infieren restricciones de salud.
+
+No hay un campo estructurado de RPE/RIR. Las notas libres no se interpretan como mediciones de esfuerzo. Propuesta posterior mínima (NO implementada): una columna rir nullable en series_entrenamiento, validación de entero no negativo y captura opcional en la serie; omitirlo o desconocido conserva NULL, incluidos todos los registros previos. Requeriría una migración independiente, extensión opcional de DTO y UI, y regresiones para clientes anteriores. El dato serviría como contexto autodeclarado de series/configuraciones comparables, no como autorización para subir kg ni prueba de técnica. Definir el rango y su etiqueta antes de aprobar la captura.

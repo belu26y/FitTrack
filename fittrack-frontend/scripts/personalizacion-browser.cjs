@@ -10,10 +10,11 @@ const runtime = JSON.parse(fs.readFileSync(path.join(output, 'runtime.json'), 'u
 const inject = `<script>
 const credentials=${JSON.stringify(runtime)};
 const params=new URL(location.href).searchParams;
-localStorage.setItem('fittrack.theme',params.get('theme')||'light');localStorage.setItem('fittrack.locale',params.get('locale')||'es');sessionStorage.setItem('fittrack.refresh','BROWSER-QA-ONLY');
+const realLogin=params.has('login');
+localStorage.setItem('fittrack.theme',params.get('theme')||'light');localStorage.setItem('fittrack.locale',params.get('locale')||'es');if(!realLogin)sessionStorage.setItem('fittrack.refresh','BROWSER-QA-ONLY');
 const identity=params.get('other')==='recovery'?credentials.recovery:params.get('other')==='configured'?credentials.configured:params.has('other')?credentials.other:credentials.primary;
 const originalFetch=window.fetch.bind(window);
-window.fetch=async(url,options={})=>{const u=new URL(url,location.href);if(u.pathname.endsWith('/token/refresh'))return new Response(JSON.stringify(identity),{headers:{'Content-Type':'application/json'}});if(u.pathname.startsWith('/api/')){const result=await originalFetch('http://127.0.0.1:18080'+u.pathname+u.search,options);if(u.pathname==='/api/v1/sesiones'&&options.method==='POST'&&result.ok)window.__qaSession=(await result.clone().json()).id;return result;}return originalFetch(url,options);};
+window.fetch=async(url,options={})=>{const u=new URL(url,location.href);if(!realLogin&&u.pathname.endsWith('/token/refresh'))return new Response(JSON.stringify(identity),{headers:{'Content-Type':'application/json'}});if(u.pathname.startsWith('/api/')){const result=await originalFetch('http://127.0.0.1:18080'+u.pathname+u.search,options);if(u.pathname==='/api/v1/usuarios/login'&&result.ok)window.__qaRealLogin=true;if(u.pathname==='/api/v1/sesiones'&&options.method==='POST'&&result.ok)window.__qaSession=(await result.clone().json()).id;return result;}return originalFetch(url,options);};
 </script>`;
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -57,6 +58,22 @@ async function run() {
         const result=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true});
         fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(result.data,'base64'));
       };
+      // This first flow uses the real login and refresh endpoints, without credential bootstrap.
+      await send('Page.navigate',{url:'http://127.0.0.1:18081/login?login=real'});
+      await wait("!!document.querySelector('#correo')");
+      await evaluate(`{const e=document.querySelector('#correo');e.value=${JSON.stringify(runtime.login.correo)};e.dispatchEvent(new Event('input',{bubbles:true}));const p=document.querySelector('#contrasena');p.value=${JSON.stringify(runtime.login.contrasena)};p.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('form').requestSubmit();}`);
+      await wait("location.pathname==='/app' && window.__qaRealLogin===true");
+      await send('Page.navigate',{url:'http://127.0.0.1:18081/app/perfil?login=real'});
+      await wait("!!document.querySelector('.training-assessment summary')");
+      await screenshot('login-local-real-perfil');
+      await send('Page.navigate',{url:'http://127.0.0.1:18081/app/rutinas/generar-ia?login=real'});
+      await wait("!!document.querySelector('#ia-objective option[value]:not([disabled])')");
+      const realGoal=await evaluate("document.querySelector('#ia-objective option:not([disabled])').value");
+      await select('#ia-objective',realGoal);await select('#ia-duration','45');await select('#ia-level','INTERMEDIO');
+      await wait("!document.querySelector('.ia-actions button.primary').disabled");
+      await click('.ia-actions button.primary');await wait("!!document.querySelector('.ia-time-explanation')");
+      assert.ok(await evaluate("document.body.innerText.includes('límite máximo')"));
+      await screenshot('login-local-real-generador-45');
       const preferences=async(gradual,equipment)=>{
         await go('/app/perfil');
         await wait("!!document.querySelector('details summary')");
@@ -89,7 +106,9 @@ async function run() {
       };
       await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
       await preferences(false,false);
-      const base=await generate();assert.ok(base.names.length>0);assert.ok(base.sets.some(n=>n>2));
+      const base=await generate();assert.ok(base.names.length>0);assert.ok(base.sets.every(n=>n<=2));
+      assert.ok(await evaluate("document.querySelectorAll('.ia-dosage').length>0"));
+      assert.ok(await evaluate("document.body.innerText.includes('No se registra esfuerzo')"));
       assert.ok(await evaluate("document.body.innerText.includes('Propuesta completa')"));
       await screenshot('rutina-base');await discard();
       await preferences(false,true);
@@ -163,6 +182,10 @@ async function run() {
       await select('.assessment-experience','NO_PROBADO');
       assert.equal(await evaluate("document.documentElement.dataset.theme"),'dark');
       await screenshot('evaluacion-dark-en-mobile');
+      await generate();
+      assert.ok(await evaluate("document.body.innerText.includes('Perceived effort is not recorded')"));
+      await screenshot('dosificacion-dark-en-mobile');
+
       assert.equal(await evaluate("[...document.querySelectorAll('.training-assessment input,.training-assessment select')].filter(e=>!e.labels?.length).length"),0);
 
       await go('/app/entrenar');

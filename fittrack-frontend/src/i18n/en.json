@@ -147,12 +147,20 @@
     "refresh": "Refresh analysis",
     "empty": "No trends have been analyzed yet.",
     "volume": "Training volume",
-    "metrics": { "CARGA": "Load", "VOLUMEN": "Training volume", "RENDIMIENTO": "Performance", "FRECUENCIA": "Weekly frequency" },
+    "metrics": {
+      "CARGA": "Load",
+      "VOLUMEN": "Training volume",
+      "RENDIMIENTO": "Performance",
+      "FRECUENCIA": "Weekly frequency"
+    },
     "updated": "Updated",
     "states": {
-      "ADHERENCIA_IRREGULAR": "Irregular adherence", "ADHERENCIA_REGULAR": "Regular frequency",
-      "PROGRESO": "Progress", "ESTABILIDAD": "Stable",
-      "POSIBLE_ESTANCAMIENTO": "Possible plateau", "DATOS_INSUFICIENTES": "Insufficient data"
+      "ADHERENCIA_IRREGULAR": "Irregular adherence",
+      "ADHERENCIA_REGULAR": "Regular frequency",
+      "PROGRESO": "Progress",
+      "ESTABILIDAD": "Stable",
+      "POSIBLE_ESTANCAMIENTO": "Possible plateau",
+      "DATOS_INSUFICIENTES": "Insufficient data"
     },
     "messages": {
       "ADHERENCIA_IRREGULAR": "Your weekly frequency varied and fell below your availability in several weeks.",
@@ -741,5 +749,40 @@
     "source": "Self-reported on the web",
     "remove": "Remove declaration",
     "save": "Save assessment"
+  },
+  "dosage": {
+    "title": "Indicative dosage",
+    "duration": "Exercise estimate: {seconds} s, including transition.",
+    "history": "History: {state}. Comparable days: {days}.",
+    "effort": "Perceived effort is not recorded: intensity is unknown and kilograms are not increased.",
+    "edited": "You adjusted the dosage. The original explanation no longer describes these values.",
+    "states": {
+      "SIN_HISTORIAL": "no records",
+      "INSUFICIENTE": "insufficient evidence",
+      "CONSISTENTE": "consistent records",
+      "CONFIGURACION_DISTINTA": "different equipment or setup",
+      "PESO_ACTUAL_DISTINTO": "different measured body weight",
+      "CONTRADICTORIO": "variable or contradictory records",
+      "CONFIGURACION_ACTUAL_DISTINTA": "different currently declared equipment"
+    },
+    "reasons": {
+      "OBJETIVO_NIVEL": "Initial range based on goal and relevant experience.",
+      "EXPERIENCIA_REGISTRADA_PRUDENTE": "Lower or missing recorded experience is considered alongside the confirmed level.",
+      "DESEMPENO_COMPARABLE_SIN_SUBIR_KG": "Sets and repetitions bounded by recent comparable sessions; no automatic load increase.",
+      "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE": "Initial starting point: not enough comparable sessions.",
+      "EJERCICIO_NO_PROBADO": "You declared this exercise untried: one initial familiarisation set is proposed. This does not imply inability or a health limitation. You can update your profile assessment.",
+      "CAPACIDAD_NO_CONFIRMADA": "Without declared ability or sufficient history: a reduced initial range.",
+      "CAPACIDAD_AUTODECLARADA_NO_CERTIFICADA": "Your declared ability was consulted; it is not certification.",
+      "INICIO_GRADUAL": "Your gradual-start preference limits sets.",
+      "EXPOSICION_RECIENTE": "Recent muscle exposure reduces sets and preserves rest.",
+      "DESCANSO_PLANIFICADO": "Your plan indicates rest: a reduced-volume alternative.",
+      "PRESUPUESTO_TIEMPO": "Sets reduced to fit available time; rest is preserved.",
+      "ORDEN_RANKING_HIBRIDO": "Order preserved from hybrid ranking: coverage, RF priorities and preferences.",
+      "NIVEL_GRUPOS_COMPATIBLES": "Exercise compatible with level and muscle groups selected by the server.",
+      "EQUIPO_DISPONIBLE": "Compatible with your declared available equipment.",
+      "DECLARACION_O_VARIANTE": "Your declarations or verified variants were considered."
+    },
+    "timeLimit": "{available} minutes is a maximum. The {selected} selected exercises and their individual dosage may produce a shorter session. Sets are not added just to fill time.",
+    "extraCandidates": "Other compatible candidates exist, but extra time does not mean all must be included. The bounded selection and your restrictions are preserved."
   }
 }

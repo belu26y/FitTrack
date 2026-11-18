@@ -45,6 +45,10 @@ const loadReference = (e: RoutineExercise) => originalReps.value[e.idEjercicio] 
   ? proposal.value?.cargasOrientativas?.[e.idEjercicio] : undefined
 const loadReview = (e: RoutineExercise) => originalReps.value[e.idEjercicio] === e.repsMax
   ? proposal.value?.revisionCargas?.[e.idEjercicio] : undefined
+const originalDose = ref<Record<number, string>>({})
+const doseSignature = (e: RoutineExercise) => JSON.stringify([e.series, e.repsMin, e.repsMax, e.descanso])
+const dosage = (e: RoutineExercise) => originalDose.value[e.idEjercicio] === doseSignature(e)
+  ? proposal.value?.dosificacion?.[e.idEjercicio] : undefined
 const loadReasons = (e: RoutineExercise) => loadReview(e)?.motivos ?? []
 function useReference(e: RoutineExercise) {
   const reference = loadReference(e)
@@ -89,6 +93,7 @@ const generate = () => perform(async () => {
   const generated = await generateIa({ objetivo: objective.value, minutos: minutes.value, nivel: experience.value })
   if (!alive) return
   originalReps.value = Object.fromEntries((generated.dias[0]?.ejercicios ?? []).map(e => [e.idEjercicio, e.repsMax]))
+  originalDose.value = Object.fromEntries((generated.dias[0]?.ejercicios ?? []).map(e => [e.idEjercicio, doseSignature(e)]))
   proposal.value = generated
   snapshot.value = JSON.stringify(generated.dias[0])
   await nextTick()
@@ -237,6 +242,12 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
             </p>
             <p>{{ t('routineIa.contextLimits') }}</p>
             <p>{{ t('routineIa.estimateBasis') }}</p>
+            <aside v-if="proposal.presupuestoTiempo" class="ia-time-explanation">
+              <p>{{ t('dosage.timeLimit', { available: minutes, selected: routine.ejercicios.length }) }}</p>
+              <p v-if="proposal.presupuestoTiempo.candidatosNoSeleccionados > 0">
+                {{ t('dosage.extraCandidates') }}
+              </p>
+            </aside>
             <dl class="ia-facts ia-result-facts">
               <div><dt>{{ t('routineIa.goal') }}</dt><dd>{{ chosenGoal ? nameOf(chosenGoal.nombre) : '—' }}</dd></div>
               <div><dt>{{ t('ex.group') }}</dt><dd>{{ chosenGroups.map(catalogName).join(", ") }}</dd></div>
@@ -285,6 +296,22 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <div><dt>{{ t('routineIa.reps') }}</dt><dd>{{ e.repsMin }}–{{ e.repsMax }}</dd></div>
                   <div><dt>{{ t('routineIa.rest') }}</dt><dd>{{ e.descanso }} s</dd></div>
                 </dl>
+                <section v-if="dosage(e)" class="ia-dosage" :aria-label="t('dosage.title')">
+                  <p>{{ t('dosage.duration', { seconds: dosage(e)?.segundos }) }}</p>
+                  <p>{{ t('dosage.history', { state: t('dosage.states.' + dosage(e)?.historial.estado), days: dosage(e)?.historial.dias }) }}</p>
+                  <p>{{ t('dosage.effort') }}</p>
+                  <ul>
+                    <li v-for="reason in dosage(e)?.seleccion" :key="reason">
+                      {{ t('dosage.reasons.' + reason) }}
+                    </li>
+                    <li v-for="reason in dosage(e)?.motivos" :key="reason">
+                      {{ t('dosage.reasons.' + reason) }}
+                    </li>
+                  </ul>
+                </section>
+                <p v-else-if="proposal.dosificacion?.[e.idEjercicio]">
+                  {{ t('dosage.edited') }}
+                </p>
                 <p v-if="loadReference(e)">
                   {{ t(loadReference(e)?.convencion ? 'loadContext.reference' : 'routineIa.loadReference',
                        { kg: loadReference(e)?.kg, days: loadReference(e)?.diasComparables, convention: loadConvention(loadReference(e)?.convencion) }) }}

@@ -102,6 +102,22 @@ final class TrazabilidadJornada {
         fisicos.put("peso",Map.of("presente",p.pesoKg()!=null,"uso","PESO_SESION_SOLO_COMPARABILIDAD_CORPORAL"));
         fisicos.put("estatura",Map.of("presente",p.estaturaCm()!=null,"uso","SIN_DIMENSIONES_VERIFICADAS_EQUIPO"));
         fisicos.put("genero",Map.of("presente",p.genero()!=null,"uso","FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD"));
+        for(var atributo:List.of("edad","peso","estatura","genero")) {
+            @SuppressWarnings("unchecked") var anterior=(Map<String,Object>)fisicos.get(atributo);
+            var auditoria=new LinkedHashMap<String,Object>(anterior);
+            auditoria.put("consultado",true);
+            auditoria.put("relevante",false);
+            auditoria.put("reglaEjecutada","CONTEXTO_SIN_INFERENCIA_DE_CAPACIDAD");
+            auditoria.put("decisionModificada",false);
+            auditoria.put("faltaEvidencia",switch(atributo) {
+                case "edad" -> "EDAD_NO_MIDE_CAPACIDAD";
+                case "peso" -> "COMPARACION_REQUIERE_MEDICION_FECHADA_Y_EJECUCION_CORPORAL";
+                case "estatura" -> "SIN_DIMENSIONES_VERIFICADAS_EQUIPO";
+                default -> "GENERO_NO_MIDE_CAPACIDAD";
+            });
+            if(atributo.equals("peso"))auditoria.put("fechaMedicion",Objects.toString(c.fechaPeso(),""));
+            fisicos.put(atributo,auditoria);
+        }
         return Map.of("version",VERSION,"instante",c.ahora().toOffsetDateTime().toString(),
                 "atributosFisicos",fisicos,"procedencia","REGLAS_SOBRE_DECLARACIONES_Y_REGISTROS",
                 "exposicionesConsideradas",c.exposiciones().stream().filter(e->exposicionValida(c,e)).toList(),

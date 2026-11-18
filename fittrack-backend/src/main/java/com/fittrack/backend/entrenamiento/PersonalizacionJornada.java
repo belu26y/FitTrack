@@ -31,7 +31,13 @@ final class PersonalizacionJornada {
     }
     record Contexto(ZonedDateTime ahora, PerfilResponse perfil, List<Exposicion> exposiciones,
                     List<Planificado> plan, List<SeriePrevia> cargas, Map<String,Long> grupos, boolean descansoHoy,
-                    boolean inicioGradual, boolean limitarEquipo) {}
+                    boolean inicioGradual, boolean limitarEquipo, OffsetDateTime fechaPeso) {
+        Contexto(ZonedDateTime ahora, PerfilResponse perfil, List<Exposicion> exposiciones,
+                List<Planificado> plan, List<SeriePrevia> cargas, Map<String,Long> grupos, boolean descansoHoy,
+                boolean inicioGradual, boolean limitarEquipo) {
+            this(ahora,perfil,exposiciones,plan,cargas,grupos,descansoHoy,inicioGradual,limitarEquipo,null);
+        }
+    }
     record Seleccion(List<Long> grupos, List<Map<String,Object>> candidatos, List<String> motivos) {}
 
     static int seriesOrientativas(Contexto contexto, int series) {
