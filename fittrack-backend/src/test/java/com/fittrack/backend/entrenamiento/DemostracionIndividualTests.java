@@ -1,0 +1,163 @@
+package com.fittrack.backend.entrenamiento;
+
+import java.nio.file.*;
+import java.sql.DriverManager;
+import java.time.Instant;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClient;
+import com.fittrack.backend.usuarios.*;
+import tools.jackson.databind.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Real Spring HTTP + local FastAPI + disposable PostgreSQL. No public account or remote DB is used. */
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT, properties={
+    "server.address=127.0.0.1", "fittrack.ml.base-url=http://127.0.0.1:58001",
+    "fittrack.auth.google-client-ids=", "spring.mail.host=127.0.0.1", "spring.mail.port=65000",
+    "fittrack.mail.brevo-api-key=", "fittrack.mail.resend-api-key="})
+@ActiveProfiles("test")
+@EnabledIfEnvironmentVariable(named="FITTRACK_PERSONALIZACION_CONTROLADA",matches="true")
+class DemostracionIndividualTests {
+    static final String URL="jdbc:postgresql://127.0.0.1:55438/postgres";
+    static final String USER="fittrack_test", PASSWORD="TEST-ONLY-DISPOSABLE";
+    static final String SCHEMA="demo_controlada_"+UUID.randomUUID().toString().replace("-","");
+    static final String MODEL="dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f";
+    static final Path OUT=Path.of("target","demostracion-controlada");
+    @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
+        if(!URL.equals(System.getenv("FITTRACK_TEST_DB_URL")))throw new IllegalStateException("Only the disposable loopback DB is allowed");
+        r.add("spring.datasource.url",()->URL);r.add("spring.datasource.username",()->USER);r.add("spring.datasource.password",()->PASSWORD);
+        r.add("spring.datasource.hikari.schema",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
+        r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.jpa.properties.hibernate.default_schema",()->SCHEMA);
+        r.add("fittrack.upload.directory",()->OUT.resolve("uploads").toAbsolutePath().toString());
+    }
+    @Autowired JdbcTemplate jdbc;
+    @Autowired UsuarioRepository usuarios;
+    @Autowired TokenService tokens;
+    @Autowired TransactionTemplate tx;
+    @LocalServerPort int port;
+    final ObjectMapper json=new ObjectMapper();
+    final Map<String,Object> cases=new LinkedHashMap<>();
+    PersonalizacionBrowserTests fixture;
+    @BeforeEach void fixture() {
+        fixture=new PersonalizacionBrowserTests();fixture.jdbc=jdbc;fixture.usuarios=usuarios;fixture.tokens=tokens;fixture.tx=tx;
+    }
+    long persona(boolean history) {
+        long id=fixture.persona(history?"historial":"nuevo");
+        jdbc.update("DELETE FROM evaluacion_entrenamiento_web WHERE id_usuario=?",id);
+        return id;
+    }
+    String bearer(long id) {return tx.execute(s->"Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now()));}
+    RestClient client(){return RestClient.create("http://127.0.0.1:"+port);}
+    JsonNode generate(long id) {
+        long goal=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM planes_entrenamiento WHERE id_usuario=?",Integer.class,id),"No planning confound");
+        var r=json.readTree(client().post().uri("/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz")
+            .header("Authorization",bearer(id)).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .body(Map.of("objetivo",goal,"minutos",45,"nivel","INTERMEDIO")).retrieve().body(String.class));
+        assertEquals(MODEL,r.path("version").asString());assertTrue(r.path("modeloAplicado").asBoolean());
+        assertEquals("dosificacion-v1",r.path("versionDosificacion").asString());assertTrue(r.path("minutosEstimados").asInt()<=45);
+        assertFalse(r.path("dosificacion").isEmpty());
+        var stored=trace(id,r);
+        assertEquals(r.path("dosificacion"),stored.path("dosificacion"));
+        var ml=json.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,r.path("id").asLong()));
+        assertEquals("evaluacion-v1",ml.path("reglasPreferencias").asString());
+        var ranking=ml.path("trazaRanking");assertFalse(ranking.isEmpty());
+        int position=0;
+        for(var e:r.path("dias").get(0).path("ejercicios")){
+            assertEquals(ranking.get(position++).path("idEjercicio").asLong(),e.path("idEjercicio").asLong(),"Spring preserves RF hybrid order");
+            assertTrue(e.path("series").asInt()>0);assertTrue(e.path("repsMin").asInt()<=e.path("repsMax").asInt());assertTrue(e.path("descanso").asInt()>0);
+        }
+        for(var d:r.path("dosificacion"))for(var x:d.path("historial").path("registros"))assertOwner(id,x.asLong());
+        for(var d:r.path("dosificacion"))for(var x:d.path("rir").path("series"))assertOwner(id,x.asLong());
+        return r;
+    }
+    void assertOwner(long id,long series){assertEquals(id,jdbc.queryForObject("SELECT s.id_usuario FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_serie=?",Long.class,series));}
+    JsonNode trace(long id,JsonNode r){return json.readTree(jdbc.queryForObject("SELECT datos_entrada::text FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,r.path("id").asLong()));}
+    String decision(JsonNode r){return fixture.decision(r);}
+    void record(String name,long id,JsonNode response,String comparedWith,String variable) {
+        var ml=json.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,response.path("id").asLong()));
+        var selected=new LinkedHashMap<String,Object>();
+        for(var exercise:response.path("dias").get(0).path("ejercicios")) {
+            long exerciseId=exercise.path("idEjercicio").asLong();
+            selected.put(Long.toString(exerciseId),Map.of(
+                "musculos",jdbc.queryForList("SELECT g.codigo,m.tipo_participacion FROM ejercicios_musculos m JOIN grupos_musculares g USING(id_grupo_muscular) WHERE m.id_ejercicio=? ORDER BY g.codigo,m.tipo_participacion",exerciseId),
+                "equipamiento",jdbc.queryForList("SELECT eq.codigo FROM ejercicios_equipamientos ee JOIN equipamientos eq USING(id_equipamiento) WHERE ee.id_ejercicio=? ORDER BY eq.codigo",exerciseId)));
+        }
+        var control=Map.of("perfil",jdbc.queryForMap("SELECT fecha_nacimiento,genero,estatura_cm,nivel_experiencia,disponibilidad_semanal FROM perfiles WHERE id_usuario=?",id),
+            "pesoFechado",jdbc.queryForList("SELECT peso_kg,fecha_medicion::date FROM mediciones_corporales WHERE id_usuario=? ORDER BY fecha_medicion",id),
+            "declaraciones",jdbc.queryForList("SELECT id_ejercicio,experiencia,evitar FROM evaluacion_entrenamiento_web WHERE id_usuario=? ORDER BY id_ejercicio",id),
+            "preferencias",jdbc.queryForList("SELECT inicio_gradual,limitar_equipo,equipos::text AS equipos FROM preferencias_entrenamiento_web WHERE id_usuario=?",id));
+        cases.put(name,Map.of("usuarioSintetico",id,"compararCon",comparedWith,"unicaVariable",variable,
+            "respuesta",response,"traza",trace(id,response),"rankingFastApi",ml,"sinPlan",true,"catalogoSeleccionado",selected,"control",control));
+    }
+    void declaration(long id,long exercise,String experience,boolean avoid) {
+        jdbc.update("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,experiencia,evitar) VALUES (?,?,?,?)",id,exercise,experience,avoid);
+    }
+    void bodyOnly(long id){jdbc.update("INSERT INTO preferencias_entrenamiento_web VALUES (?,false,true,ARRAY[]::bigint[])",id);}
+    void updateSeries(long id,String assignments,Object value){jdbc.update("UPDATE series_entrenamiento st SET "+assignments+" FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND s.id_usuario=?",value,id);}
+
+    @Test void escenariosControladosConMotorReal() throws Exception {
+        Files.createDirectories(OUT);
+        long a=persona(false);var base=generate(a);assertEquals(decision(base),decision(generate(a)),"No random outcome or proposal-history feedback");
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM evaluacion_entrenamiento_web WHERE id_usuario=?",Integer.class,a));
+        long exercise=base.path("dias").get(0).path("ejercicios").get(0).path("idEjercicio").asLong();
+        record("A_nuevo",a,base,"","Sin historial, capacidad ni preferencias declaradas; perfil estandarizado");
+        long b=persona(true);var history=generate(b);assertTrue(history.path("dosificacion").toString().contains("CONSISTENTE"));
+        record("B_historial",b,history,"A_nuevo","Historial comparable en tres fechas, sin exposicion en ultimos siete dias");
+        long c=persona(false);bodyOnly(c);var equipment=generate(c);
+        for(var e:equipment.path("dias").get(0).path("ejercicios"))assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento) WHERE q.id_ejercicio=? AND eq.codigo<>'CORPORAL'",Integer.class,e.path("idEjercicio").asLong()));
+        record("C_equipo",c,equipment,"A_nuevo","Disponibilidad limitada a peso corporal");
+        long d=persona(false);declaration(d,exercise,null,true);var exclusion=generate(d);
+        for(var e:exclusion.path("dias").get(0).path("ejercicios"))assertNotEquals(exercise,e.path("idEjercicio").asLong());
+        record("D_exclusion",d,exclusion,"A_nuevo","Exclusion explicita de un ejercicio de la propuesta base");
+        long e=persona(false);declaration(e,exercise,"PUEDO",false);var capability=generate(e);
+        record("E_capacidad",e,capability,"A_nuevo","PUEDO autodeclarado para un solo ejercicio; no certifica fuerza");
+        long f=persona(false);declaration(f,exercise,"NO_PROBADO",false);var untried=generate(f);
+        var untriedDose=untried.path("dosificacion").path(Long.toString(exercise));
+        if(!untriedDose.isMissingNode()){assertEquals(1,untriedDose.path("series").asInt());assertTrue(untriedDose.path("motivos").toString().contains("EJERCICIO_NO_PROBADO"));}
+        record("F_no_probado",f,untried,"E_capacidad","Misma declaracion salvo experiencia NO_PROBADO");
+        long g=persona(true);jdbc.update("UPDATE series_entrenamiento st SET carga=20,carga_kg_normalizada=20 FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND s.id_usuario=? AND st.carga IS NOT NULL",g);var load=generate(g);
+        assertFalse(load.path("cargasOrientativas").isEmpty());for(var ref:load.path("cargasOrientativas"))assertEquals(20,ref.path("kg").asInt());
+        record("G_carga",g,load,"B_historial","Carga historica 20 frente a 25 kg; misma configuracion, convencion y repeticiones");
+        long h=persona(true);updateSeries(h,"rir=?",0);var rir=generate(h);assertEquals(decision(history),decision(rir),"RIR never forces progression");
+        assertTrue(rir.path("dosificacion").toString().contains("REFERENCIA_REPETIDA"));
+        record("H_rir_cero",h,rir,"B_historial","Solo RIR historico repetido=0; cambia contexto, no dosis ni kg");
+        long h4=persona(true);updateSeries(h4,"rir=?",4);var rir4=generate(h4);assertEquals(decision(rir),decision(rir4));
+        record("H_rir_cuatro",h4,rir4,"H_rir_cero","Solo RIR repetido=4 frente a 0");
+        long i=persona(false);recentExposure(i);var exposure=generate(i);assertTrue(exposure.path("motivos").toString().contains("TRABAJO_RECIENTE"));
+        record("I_exposicion",i,exposure,"A_nuevo","Exposicion muscular reciente con descensos; excluida del historial comparable de series simples");
+        long j0=persona(true),j1=persona(true);bodyOnly(j0);bodyOnly(j1);jdbc.update("UPDATE mediciones_corporales SET peso_kg=80 WHERE id_usuario=?",j1);
+        var body=generate(j0);var changedBody=generate(j1);assertTrue(changedBody.path("dosificacion").toString().contains("PESO_ACTUAL_DISTINTO"));
+        record("J_peso70",j0,body,"","Historial corporal registrado con 70 kg y medicion actual fechada de 70 kg");
+        record("J_peso80",j1,changedBody,"J_peso70","Solo medicion corporal actual 80 kg; historial de ejecucion sigue en 70 kg");
+        for(String attribute:List.of("edad","estatura","genero")){
+            long id=persona(false);
+            switch(attribute){case "edad"->jdbc.update("UPDATE perfiles SET fecha_nacimiento='1960-06-15' WHERE id_usuario=?",id);case "estatura"->jdbc.update("UPDATE perfiles SET estatura_cm=190 WHERE id_usuario=?",id);case "genero"->jdbc.update("UPDATE perfiles SET genero='HOMBRE' WHERE id_usuario=?",id);}
+            var r=generate(id);assertEquals(decision(base),decision(r),attribute+" cannot imply strength or capacity");
+            record("contexto_"+attribute,id,r,"A_nuevo","Solo "+attribute+"; no debe cambiar dosis por inferencia fisica");
+        }
+        assertEquals(decision(base),decision(generate(a)),"Another user's data cannot change the baseline");
+        int foreignStatus=client().get().uri("/api/v1/sesiones/"+jdbc.queryForObject("SELECT min(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=?",Long.class,b))
+            .header("Authorization",bearer(a)).exchange((req,res)->res.getStatusCode().value());assertEquals(404,foreignStatus);
+        Files.writeString(OUT.resolve("matriz-real.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of(
+            "entorno","LOCAL_AISLADO","commitBase","1b21f56354cf68ecc2ac4c07abe02add17041ecb","solicitudComun",Map.of("objetivo","GANAR_MASA_MUSCULAR","minutos",45,"nivel","INTERMEDIO"),
+            "modeloSha256",MODEL,"planificacion","Sin planes en todos los pares","casos",cases,"aislamientoHttp404",true,"baselineRepetible",true)));
+    }
+    void recentExposure(long id) {
+        long s=jdbc.queryForObject("INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,nombre_rutina_snapshot) VALUES (?,CURRENT_DATE,CURRENT_TIMESTAMP-interval '2 hours',CURRENT_TIMESTAMP-interval '1 hour','COMPLETADO','Exposicion sintetica controlada') RETURNING id_sesion",Long.class,id);
+        long e=jdbc.queryForObject("INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas) SELECT ?,id_ejercicio,1,nombre,6 FROM ejercicios WHERE codigo='FT001' RETURNING id_sesion_ejercicio",Long.class,s);
+        jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones) SELECT ?,n,10 FROM generate_series(1,6) n",e);
+        jdbc.update("INSERT INTO serie_segmentos(id_serie,orden,repeticiones) SELECT id_serie,2,5 FROM series_entrenamiento WHERE id_sesion_ejercicio=?",e);
+    }
+    @AfterAll static void cleanup() throws Exception {
+        if(!SCHEMA.matches("demo_controlada_[a-f0-9]{32}"))throw new IllegalArgumentException("Unsafe test schema");
+        try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var s=c.createStatement()){s.execute("DROP SCHEMA IF EXISTS "+SCHEMA+" CASCADE");}
+    }
+}
