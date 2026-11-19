@@ -763,7 +763,8 @@
       "CONFIGURACION_DISTINTA": "different equipment or setup",
       "PESO_ACTUAL_DISTINTO": "different measured body weight",
       "CONTRADICTORIO": "variable or contradictory records",
-      "CONFIGURACION_ACTUAL_DISTINTA": "different currently declared equipment"
+      "CONFIGURACION_ACTUAL_DISTINTA": "different currently declared equipment",
+      "PESO_ACTUAL_NO_VERIFICABLE": "current body weight unverified"
     },
     "reasons": {
       "OBJETIVO_NIVEL": "Initial range based on goal and relevant experience.",
@@ -780,7 +781,8 @@
       "ORDEN_RANKING_HIBRIDO": "Order preserved from hybrid ranking: coverage, RF priorities and preferences.",
       "NIVEL_GRUPOS_COMPATIBLES": "Exercise compatible with level and muscle groups selected by the server.",
       "EQUIPO_DISPONIBLE": "Compatible with your declared available equipment.",
-      "DECLARACION_O_VARIANTE": "Your declarations or verified variants were considered."
+      "DECLARACION_O_VARIANTE": "Your declarations or verified variants were considered.",
+      "PESO_ACTUAL_NO_VERIFICABLE": "Without valid dated current weight, previous bodyweight dosage is not transferred."
     },
     "timeLimit": "{available} minutes is a maximum. The {selected} selected exercises and their individual dosage may produce a shorter session. Sets are not added just to fill time.",
     "extraCandidates": "Other compatible candidates exist, but extra time does not mean all must be included. The bounded selection and your restrictions are preserved."
@@ -793,5 +795,61 @@
     "notRecorded": "RIR not recorded",
     "reference": "Repeated subjective reference: you reported RIR {min}–{max} on {days} comparable days. Use it to review your effort; RIR does not automatically change sets, repetitions or kilograms.",
     "insufficient": "RIR was recorded, but repeated answers or comparable conditions are insufficient. No RIR adjustment is made."
+  },
+  "physicalContext": {
+    "phase": "Evaluated before exercise selection and dosage. Spring applies these rules; physical attributes are not Random Forest predictors.",
+    "values": {
+      "edad": "{value} years",
+      "peso": "{value} kg",
+      "estatura": "{value} cm"
+    },
+    "genders": {
+      "HOMBRE": "Man",
+      "MUJER": "Woman",
+      "NO_BINARIO": "Non-binary",
+      "OTRO": "Other",
+      "NO_ESPECIFICADO": "Not specified"
+    },
+    "states": {
+      "VALIDO": "Valid for this evaluation.",
+      "AUSENTE": "Not declared; no value is inferred.",
+      "INVALIDO": "Outside profile validation; omitted for this adjustment.",
+      "SIN_FECHA": "Body weight has no verifiable date.",
+      "FECHA_FUTURA": "Future measurement date; not used for comparison.",
+      "ANTIGUO": "Measurement outside the 42-day comparability window."
+    },
+    "rules": {
+      "EXPERIENCIA_CAPACIDAD_NO_EDAD": "Age is calculated in your time zone. Individual experience and ability guide dosage; age alone does not justify reducing or increasing it.",
+      "PESO_SOLO_COMPARABILIDAD": "Weight is evaluated for comparison with your own bodyweight exercise records; it does not calculate strength or external load.",
+      "PESO_CORPORAL_DISTINTO": "Current body weight differs from the recorded bodyweight execution. That dosage is not transferred automatically.",
+      "PESO_ACTUAL_NO_VERIFICABLE": "Without valid, dated current body weight, bodyweight comparability cannot be confirmed. Use the starting point based on experience and ability; no kilograms are inferred.",
+      "SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO": "Height is validated. Without verified equipment dimensions, no height cutoffs are invented; your declared fit and restrictions take precedence.",
+      "GENERO_NO_DETERMINA_CAPACIDAD": "Declared gender was evaluated. It does not imply strength, ability or restrictions; recommendations remain based on individual evidence."
+    },
+    "measuredAt": "Measured: {date}",
+    "evidenceChanged": "Bodyweight comparability decision changed for: {exercises}. Applied dosage appears with each exercise.",
+    "noChange": "This attribute alone did not produce an individual adjustment.",
+    "experience": "Recorded experience: {registered}. Confirmed level: {confirmed}.",
+    "limitedEquipment": "Selection is restricted to declared available equipment.",
+    "unrestrictedEquipment": "No equipment restriction declared; availability is not inferred from age, height or gender.",
+    "history": "Consulted {sets} historical sets and {exposures} muscular exposure records. Consultation does not mean all records are comparable.",
+    "noCapability": "No applicable ability declarations for the selected exercises; certified ability is not assumed.",
+    "dosageRules": "Rules actually applied to the original dosage:",
+    "exerciseId": "Exercise {id}",
+    "capabilities": {
+      "PUEDO": "Can perform it (self-reported)",
+      "NO_PROBADO": "Not tried yet",
+      "VARIANTE": "Variant requested",
+      "DESCONOCIDA": "No experience declared"
+    },
+    "declarations": {
+      "DECLARADO_NO_CERTIFICADO": "Self-report, not certified ability",
+      "FECHA_FUTURA": "Future declaration: no positive preference"
+    },
+    "exclusions": {
+      "EVITAR_DECLARADO": "Explicit exclusion",
+      "AJUSTE_INCOMPATIBLE_DECLARADO": "Equipment declared incompatible; not inferred from height",
+      "ADAPTACION_SOLICITADA": "A verified variant was requested"
+    }
   }
 }

@@ -72,7 +72,19 @@ export interface IaDosage {
   rir?: { estado: string; minimo: number | null; maximo: number | null; dias: number; respuestas: number; series: number[]; uso: string }
   historial: { estado: string; dias: number; registros: number[]; series: number; reps: number }
 }
+export interface PhysicalAttributeEvaluation {
+  valor?: string | number; estado: string; regla: string; fecha?: string
+  decisionModificada: boolean; decisionEvaluada: string; ejerciciosAfectados: number[]
+}
+export interface PhysicalEvaluation {
+  version: string; fase: string; atributos: Record<string, PhysicalAttributeEvaluation>
+  experienciaRegistrada: string; nivelConfirmado: string; equipoLimitado: boolean
+  declaraciones: Array<{ ejercicio: number; experiencia: string; estado: string; ajuste: string }>
+  exclusiones: Record<number, string[]>; seriesHistoricasConsultadas: number; exposicionesConsultadas: number
+  reglasDosificacion: string[]
+}
 export interface AutomaticIaProposal extends IaProposal {
+  evaluacionFisica?: PhysicalEvaluation
   presupuestoTiempo?: { criterio: string; disponibles: number; estimados: number; candidatosCompatibles: number; candidatosNoSeleccionados: number; limiteMotor: number; motivo: string }
   dosificacion?: Record<number, IaDosage>
   versionDosificacion?: string

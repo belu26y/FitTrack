@@ -1,0 +1,74 @@
+package com.fittrack.backend.entrenamiento;
+
+import java.math.BigDecimal;
+import java.time.Period;
+import java.util.*;
+import com.fittrack.backend.perfiles.PerfilResponse;
+import static com.fittrack.backend.entrenamiento.PersonalizacionJornada.*;
+
+/** Validates the physical context before selection; no age/sex strength estimates or anthropometric cutoffs. */
+final class ContextoFisicoJornada {
+    static final String VERSION="contexto-fisico-v1";
+    record Evaluacion(Contexto contexto, Map<String,Object> atributos, Map<String,Object> declaraciones, String nivel) {
+        Map<String,Object> respuesta(DosificacionJornada.Resultado dosis) {
+            var evaluados=new LinkedHashMap<String,Object>();
+            atributos.forEach((nombre,valor)->{
+                @SuppressWarnings("unchecked") var atributo=new LinkedHashMap<>((Map<String,Object>)valor);
+                var afectados=new ArrayList<Long>();
+                if(nombre.equals("peso") && dosis!=null)dosis.detalle().forEach((id,d)->{
+                    if(Set.of("PESO_ACTUAL_DISTINTO","PESO_ACTUAL_NO_VERIFICABLE").contains(d.historial().estado()))afectados.add(id);
+                });
+                atributo.put("decisionEvaluada",nombre.equals("peso")?"COMPARABILIDAD_CORPORAL":"INFERENCIA_DE_CAPACIDAD");
+                atributo.put("decisionModificada",!afectados.isEmpty());atributo.put("ejerciciosAfectados",afectados);
+                if(nombre.equals("peso") && !afectados.isEmpty())atributo.put("regla",pesoVerificable(contexto)?"PESO_CORPORAL_DISTINTO":"PESO_ACTUAL_NO_VERIFICABLE");
+                evaluados.put(nombre,atributo);
+            });
+            var reglas=new LinkedHashSet<String>();
+            if(dosis!=null)dosis.detalle().values().forEach(d->reglas.addAll(d.motivos()));
+            var resultado=new LinkedHashMap<String,Object>();
+            resultado.put("version",VERSION);resultado.put("fase","ANTES_SELECCION_Y_DOSIFICACION");resultado.put("atributos",evaluados);
+            resultado.put("experienciaRegistrada",Objects.toString(contexto.perfil().nivelExperiencia(),"DESCONOCIDA"));
+            resultado.put("nivelConfirmado",nivel);resultado.put("declaraciones",declaraciones.getOrDefault("declaraciones",List.of()));
+            resultado.put("exclusiones",declaraciones.getOrDefault("motivosExclusion",Map.of()));
+            resultado.put("equipoLimitado",contexto.limitarEquipo());resultado.put("seriesHistoricasConsultadas",contexto.cargas().size());
+            resultado.put("exposicionesConsultadas",contexto.exposiciones().stream().filter(e->exposicionValida(contexto,e)).count());
+            resultado.put("reglasDosificacion",reglas);
+            return resultado;
+        }
+        Map<String,Object> traza(DosificacionJornada.Resultado dosis) {
+            var resultado=respuesta(dosis);var anonimos=new LinkedHashMap<String,Object>();
+            @SuppressWarnings("unchecked") var fisicos=(Map<String,Object>)resultado.get("atributos");
+            fisicos.forEach((k,v)->{ @SuppressWarnings("unchecked") var copia=new LinkedHashMap<>((Map<String,Object>)v);copia.remove("valor");anonimos.put(k,copia); });
+            resultado.put("atributos",anonimos);return resultado; // Values remain in the authenticated response, not duplicated in the request audit.
+        }
+    }
+    static Evaluacion evaluar(Contexto original,Map<String,Object> declaraciones,String nivel) {
+        var p=original.perfil();var hoy=original.ahora().toLocalDate();
+        boolean nacimiento=p.fechaNacimiento()!=null && !p.fechaNacimiento().isAfter(hoy) && !p.fechaNacimiento().isBefore(hoy.minusYears(120));
+        Integer edad=nacimiento?Period.between(p.fechaNacimiento(),hoy).getYears():null;
+        boolean peso=numeroValido(p.pesoKg(),"1","500"),talla=numeroValido(p.estaturaCm(),"50","300");
+        boolean genero=p.genero()!=null && Set.of("HOMBRE","MUJER","NO_BINARIO","OTRO","NO_ESPECIFICADO").contains(p.genero());
+        String experiencia=Set.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").contains(Objects.toString(p.nivelExperiencia(),""))?p.nivelExperiencia():null;
+        var validado=new PerfilResponse(p.identidad(),p.nombre(),p.apellidos(),p.nombreUsuario(),nacimiento?p.fechaNacimiento():null,edad,
+            talla?p.estaturaCm():null,peso?p.pesoKg():null,experiencia,p.disponibilidadSemanal(),p.objetivos(),genero?p.genero():null,p.perfilCompleto());
+        var c=new Contexto(original.ahora(),validado,original.exposiciones(),original.plan(),original.cargas(),original.grupos(),
+            original.descansoHoy(),original.inicioGradual(),original.limitarEquipo(),original.fechaPeso());
+        var atributos=new LinkedHashMap<String,Object>();
+        atributos.put("edad",atributo(edad,p.fechaNacimiento()==null?"AUSENTE":nacimiento?"VALIDO":"INVALIDO","EXPERIENCIA_CAPACIDAD_NO_EDAD"));
+        var masa=atributo(peso?p.pesoKg():null,p.pesoKg()==null?"AUSENTE":!peso?"INVALIDO":original.fechaPeso()==null?"SIN_FECHA":
+            original.fechaPeso().toInstant().isAfter(original.ahora().toInstant())?"FECHA_FUTURA":pesoVerificable(c)?"VALIDO":"ANTIGUO","PESO_SOLO_COMPARABILIDAD");
+        if(original.fechaPeso()!=null)masa.put("fecha",original.fechaPeso().toString());atributos.put("peso",masa);
+        atributos.put("estatura",atributo(talla?p.estaturaCm():null,p.estaturaCm()==null?"AUSENTE":talla?"VALIDO":"INVALIDO","SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO"));
+        atributos.put("genero",atributo(genero?p.genero():null,p.genero()==null || "NO_ESPECIFICADO".equals(p.genero())?"AUSENTE":genero?"VALIDO":"INVALIDO","GENERO_NO_DETERMINA_CAPACIDAD"));
+        return new Evaluacion(c,atributos,declaraciones,nivel);
+    }
+    private static Map<String,Object> atributo(Object valor,String estado,String regla) {
+        var r=new LinkedHashMap<String,Object>();if(valor!=null)r.put("valor",valor);r.put("estado",estado);r.put("regla",regla);return r;
+    }
+    private static boolean numeroValido(BigDecimal n,String min,String max){return n!=null && n.compareTo(new BigDecimal(min))>=0 && n.compareTo(new BigDecimal(max))<=0;}
+    static boolean pesoVerificable(Contexto c) {
+        return numeroValido(c.perfil().pesoKg(),"1","500") && c.fechaPeso()!=null
+            && !c.fechaPeso().toInstant().isAfter(c.ahora().toInstant()) && !c.fechaPeso().toInstant().isBefore(c.ahora().minusDays(42).toInstant());
+    }
+    private ContextoFisicoJornada() {}
+}

@@ -1,3 +1,15 @@
+## Cambio local preparado: dosificacion-v2 y contexto-fisico-v1
+
+El contexto físico se valida y normaliza en memoria antes de seleccionar y dosificar. Edad se recalcula desde nacimiento en la fecha local de la solicitud; se evalúan peso y fecha, estatura y género según las validaciones existentes del perfil, sin reescribir datos. No se crean cortes de volumen por edad ni límites ergonómicos por estatura; se conservan las restricciones y capacidades declaradas. Esta decisión es compatible con la individualización por experiencia/capacidad, sin tomar edad cronológica como sustituto de ellas (NSCA: https://doi.org/10.1519/JSC.0000000000003230).
+
+Cambio efectivo: sin un peso actual válido y fechado dentro de la ventana de comparabilidad existente, las series corporales históricas ya no respaldan automáticamente la dosificación actual. PESO_ACTUAL_NO_VERIFICABLE conserva los identificadores históricos pero utiliza el punto de partida según experiencia/capacidad. No calcula cargas externas ni altera los registros. La ventana de 42 días es una política existente de calidad de datos, no un umbral fisiológico validado.
+
+La respuesta autenticada añade evaluacionFisica con valores evaluados, estados y decisión de comparabilidad por ejercicio. La traza persistida conserva decisiones sin duplicar esos valores físicos. Vue muestra reglas de la dosificación original, experiencia, declaraciones, equipo, historia y exclusiones; mantiene el fallback para respuestas anteriores y las tres entradas explícitas. RIR sigue siendo subjetivo y no progresa kg. Los endpoints móviles anteriores y los nueve predictores del RF quedan intactos.
+
+Pruebas locales: 128 Spring/PostgreSQL, 20 escenarios controlados, 274 Vue, 7 Python, TypeScript, lint focalizado, build y Chrome con cuatro perfiles. En la comparación corporal controlada: peso válido fechado, 3 series/31 min; peso ausente, antiguo o futuro, 2 series/23 min. Experiencia inicial cambia descanso de 90 a 120 s; ajuste incompatible excluye el ejercicio sin inferirlo de la talla. Edad/estatura/género solos no fuerzan diferencias.
+
+Preparado para publicar únicamente backend y frontend con variables existentes; no hay migraciones ni cambios de modelo/FastAPI. La interfaz nueva acepta el backend anterior durante la transición. Los artefactos locales se compilaron solo para loopback y no deben subirse como frontend productivo: Vercel debe compilar desde Git con sus variables existentes. No se hizo push ni despliegue.
+
 # Dosificación orientativa v1
 
 Spring aplica dosificacion-v1 después del ranking híbrido de FastAPI y solo en jornada-automatica. Los endpoints anteriores y el modelo RF no cambian. La salida previa de FastAPI se conserva como evidencia; sus series genéricas son reemplazadas por la política individual. No se predice fuerza, esfuerzo ni seguridad.

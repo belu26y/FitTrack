@@ -121,7 +121,7 @@ class PersonalizacionBrowserTests {
             var resultado=mapper.readTree(cliente.post().uri("/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz")
                 .header("Authorization","Bearer "+identity(id).get("accessToken"))
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(entrada).retrieve().body(String.class));
-            assertEquals("dosificacion-v1",resultado.path("versionDosificacion").asString());
+            assertEquals("dosificacion-v2",resultado.path("versionDosificacion").asString());
             assertEquals("LIMITE_MAXIMO",resultado.path("presupuestoTiempo").path("criterio").asString());
             assertEquals(45,resultado.path("presupuestoTiempo").path("disponibles").asInt());
             assertTrue(resultado.path("presupuestoTiempo").path("candidatosCompatibles").asInt()>=resultado.path("cantidadGenerada").asInt());

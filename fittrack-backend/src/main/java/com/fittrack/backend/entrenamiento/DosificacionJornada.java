@@ -8,7 +8,7 @@ import static com.fittrack.backend.entrenamiento.PersonalizacionJornada.*;
 
 /** Versioned product heuristics, not load prescriptions. See DOSIFICACION.md for provenance. */
 final class DosificacionJornada {
-    static final String VERSION = "dosificacion-v1";
+    static final String VERSION = "dosificacion-v2";
     record Historial(String estado, int dias, int series, int reps, List<Long> registros) {}
     record Dosis(int orden, int series, int repsMin, int repsMax, int descanso, int segundos,
                  List<String> motivos, List<String> seleccion, Historial historial, String esfuerzo, EvidenciaRir.Referencia rir) {}
@@ -55,6 +55,7 @@ final class DosificacionJornada {
             } else {
                 series=Math.min(series,2); motivos.add("PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE");
             }
+            if("PESO_ACTUAL_NO_VERIFICABLE".equals(h.estado()))motivos.add("PESO_ACTUAL_NO_VERIFICABLE");
             if(nuevo) { series=1; max=Math.min(max,8);min=Math.min(min,6);motivos.add("EJERCICIO_NO_PROBADO"); }
             else if(!conocido && !"CONSISTENTE".equals(h.estado())) {
                 max=Math.min(max,10);min=Math.min(min,8);motivos.add("CAPACIDAD_NO_CONFIRMADA");
@@ -125,6 +126,8 @@ final class DosificacionJornada {
         var rep=series.stream().mapToInt(SeriePrevia::reps).summaryStatistics();
         if(rep.getMax()-rep.getMin()>4 || !corporal && series.stream().map(s->s.kg().stripTrailingZeros()).distinct().count()>1)
             return new Historial("CONTRADICTORIO",dias,0,0,ids);
+        if(corporal && !ContextoFisicoJornada.pesoVerificable(c))
+            return new Historial("PESO_ACTUAL_NO_VERIFICABLE",dias,0,0,ids);
         if(corporal && c.fechaPeso()!=null && !c.fechaPeso().toInstant().isAfter(c.ahora().toInstant())
                 && !c.fechaPeso().toInstant().isBefore(c.ahora().minusDays(42).toInstant()) && c.perfil().pesoKg()!=null && validas.stream()
                 .anyMatch(s->s.pesoCorporalKg().compareTo(c.perfil().pesoKg())!=0))

@@ -12,7 +12,7 @@ class DosificacionJornadaTests {
         return new PerfilResponse(null,null,null,null,null,edad,new BigDecimal(talla),new BigDecimal(peso),experiencia,3,List.of(),genero,false);
     }
     Contexto ctx(List<SeriePrevia> h,boolean gradual) {
-        return new Contexto(NOW,perfil(25,"MUJER","70","165","INTERMEDIO"),List.of(),List.of(),h,Map.of("PECHO",1L),false,gradual,false);
+        return new Contexto(NOW,perfil(25,"MUJER","70","165","INTERMEDIO"),List.of(),List.of(),h,Map.of("PECHO",1L),false,gradual,false,NOW.toOffsetDateTime());
     }
     List<SeriePrevia> historia(boolean corporal,int reps) {
         var h=new ArrayList<SeriePrevia>();
@@ -75,7 +75,8 @@ class DosificacionJornadaTests {
         var peso=new Contexto(NOW,perfil(25,"MUJER","80","165","INTERMEDIO"),List.of(),List.of(),c.cargas(),c.grupos(),false,false,false,NOW.toOffsetDateTime());
         var d=dose(peso,"PUEDO",true);assertEquals("PESO_ACTUAL_DISTINTO",d.historial().estado());assertEquals(2,d.series());assertEquals(9,d.historial().registros().size());
         var sinFecha=new Contexto(NOW,peso.perfil(),List.of(),List.of(),c.cargas(),c.grupos(),false,false,false);
-        assertEquals(3,dose(sinFecha,"PUEDO",true).series());
+        assertEquals(2,dose(sinFecha,"PUEDO",true).series());
+        assertEquals("PESO_ACTUAL_NO_VERIFICABLE",dose(sinFecha,"PUEDO",true).historial().estado());
     }
     @Test void edadEstaturaGeneroYPesoSinEvidenciaNoFuerzanDiferencias() {
         var c=ctx(historia(false,10),false);var base=dose(c,"PUEDO",false);

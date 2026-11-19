@@ -721,3 +721,38 @@ it.each(['REFERENCIA_REPETIDA', 'INSUFICIENTE'])('shows server RIR context %s wi
   } else expect(view.get('.rir-abstention').text()).toContain('No se realiza un ajuste')
   expect(view.get('.ia-exercise .ia-facts').text()).toContain('8–12')
 })
+
+
+it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and abstentions in %s', async locale => {
+  const base = network('RUTINA', false, false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (new URL(url).pathname.endsWith('/propuestas-ia/jornada-automatica')) return response({
+      id: 42, dias: [structuredClone(routine)], motivos: [], cargasOrientativas: {},
+      modeloAplicado: true, minutosEstimados: 23, gruposSinCobertura: [], version: 'test', cantidadGenerada: 1, cantidadSolicitada: 1,
+      evaluacionFisica: { version: 'contexto-fisico-v1', fase: 'ANTES_SELECCION_Y_DOSIFICACION',
+        atributos: {
+          edad: { valor: 66, estado: 'VALIDO', regla: 'EXPERIENCIA_CAPACIDAD_NO_EDAD', decisionModificada: false, ejerciciosAfectados: [] },
+          peso: { valor: 70, estado: 'SIN_FECHA', regla: 'PESO_ACTUAL_NO_VERIFICABLE', decisionModificada: true, ejerciciosAfectados: [2] },
+          estatura: { valor: 165, estado: 'VALIDO', regla: 'SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO', decisionModificada: false, ejerciciosAfectados: [] },
+          genero: { valor: 'MUJER', estado: 'VALIDO', regla: 'GENERO_NO_DETERMINA_CAPACIDAD', decisionModificada: false, ejerciciosAfectados: [] }
+        }, experienciaRegistrada: 'PRINCIPIANTE', nivelConfirmado: 'INTERMEDIO', equipoLimitado: true,
+        declaraciones: [{ ejercicio: 2, experiencia: 'NO_PROBADO', estado: 'DECLARADO_NO_CERTIFICADO', ajuste: 'DESCONOCIDO' }],
+        exclusiones: { 99: ['AJUSTE_INCOMPATIBLE_DECLARADO'] }, seriesHistoricasConsultadas: 9, exposicionesConsultadas: 0,
+        reglasDosificacion: ['PESO_ACTUAL_NO_VERIFICABLE'] }
+    })
+    return base(url, init)
+  })
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  i18n.global.locale.value = locale
+  expect(view.findAll('.ia-grid select')).toHaveLength(3)
+  await view.get('form').trigger('submit'); await flushPromises()
+  const text = view.get('.ia-physical-evaluation').text()
+  expect(text).toContain(locale === 'es' ? '66 años' : '66 years')
+  expect(text).toContain('70 kg'); expect(text).toContain('165 cm')
+  expect(text).toContain(locale === 'es' ? 'Mujer' : 'Woman')
+  expect(text).toContain(locale === 'es' ? 'fecha verificable' : 'verifiable date')
+  expect(text).toContain(locale === 'es' ? 'comparabilidad corporal en: Press banca' : 'comparability decision changed for: Press banca')
+  expect(text).toContain(locale === 'es' ? 'no se inventan límites' : 'no height cutoffs')
+  expect(text).not.toMatch(/physicalContext\.|dosage\.reasons\./)
+  expect(view.findAll('.ia-physical-attribute')).toHaveLength(4)
+})

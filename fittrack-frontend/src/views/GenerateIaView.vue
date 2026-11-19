@@ -8,7 +8,7 @@ import ExerciseVisual from '../components/ExerciseVisual.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { ApiError } from '../api/client'
 import { useMlReadiness } from '../api/mlReadiness'
-import { discardIa, generateIa, routineValid, saveIa, type AutomaticIaProposal, type RoutineExercise } from '../api/training'
+import { discardIa, generateIa, routineValid, saveIa, type AutomaticIaProposal, type RoutineExercise, type PhysicalAttributeEvaluation } from '../api/training'
 import { getExercise, metadata, type Exercise, type Metadata } from '../api/exercises'
 import { getGoals, getProfile } from '../api/profile'
 import { useToastStore } from '../stores/toast'
@@ -50,6 +50,13 @@ const doseSignature = (e: RoutineExercise) => JSON.stringify([e.series, e.repsMi
 const dosage = (e: RoutineExercise) => originalDose.value[e.idEjercicio] === doseSignature(e)
   ? proposal.value?.dosificacion?.[e.idEjercicio] : undefined
 const loadReasons = (e: RoutineExercise) => loadReview(e)?.motivos ?? []
+const contextExerciseName = (id: number) => routine.value?.ejercicios.find(e => e.idEjercicio === Number(id))?.nombre || t('physicalContext.exerciseId', { id })
+const usedDeclarations = computed(() => proposal.value?.evaluacionFisica?.declaraciones.filter(d => routine.value?.ejercicios.some(e => e.idEjercicio === d.ejercicio)) ?? [])
+function physicalValue(name: string, attribute: PhysicalAttributeEvaluation) {
+  if (attribute.valor === undefined) return t('routineIa.attributeMissing')
+  return name === 'genero' ? t('physicalContext.genders.' + attribute.valor) : t('physicalContext.values.' + name, { value: attribute.valor })
+}
+
 function useReference(e: RoutineExercise) {
   const reference = loadReference(e)
   if (reference) { e.notas = t(reference.convencion ? 'loadContext.referenceNote' : 'routineIa.referenceNote', { kg: reference.kg, convention: loadConvention(reference.convencion) }); editing.value = e.idEjercicio }
@@ -220,11 +227,49 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               </div>
               <span class="ia-chip">{{ t(partial ? 'routineIa.partial' : 'routineIa.complete') }}</span>
             </header>
-            <details v-if="proposal.contextoIndividual" class="ia-context">
+            <details v-if="proposal.contextoIndividual || proposal.evaluacionFisica" class="ia-context">
               <summary>{{ t('routineIa.contextTitle') }}</summary>
               <p>{{ t('routineIa.contextOrigin') }}</p>
-              <ul>
-                <li v-for="(attribute, name) in proposal.contextoIndividual.atributosFisicos" :key="name">
+              <section v-if="proposal.evaluacionFisica" class="ia-physical-evaluation">
+                <p>{{ t('physicalContext.phase') }}</p>
+                <ul>
+                  <li v-for="(attribute, name) in proposal.evaluacionFisica.atributos" :key="name" class="ia-physical-attribute">
+                    <strong>{{ t('routineIa.attributes.' + name) }}: {{ physicalValue(String(name), attribute) }}</strong>
+                    <p>{{ t('physicalContext.states.' + attribute.estado) }}<span v-if="attribute.fecha"> · {{ t('physicalContext.measuredAt', { date: new Date(attribute.fecha).toLocaleDateString(locale) }) }}</span></p>
+                    <p>{{ t('physicalContext.rules.' + attribute.regla) }}</p>
+                    <p v-if="attribute.decisionModificada">
+                      {{ t('physicalContext.evidenceChanged', { exercises: attribute.ejerciciosAfectados.map(contextExerciseName).join(', ') }) }}
+                    </p>
+                    <p v-else>
+                      {{ t('physicalContext.noChange') }}
+                    </p>
+                  </li>
+                </ul>
+                <p>{{ t('physicalContext.experience', { registered: proposal.evaluacionFisica.experienciaRegistrada === 'DESCONOCIDA' ? t('routineIa.attributeMissing') : t('ex.levels.' + proposal.evaluacionFisica.experienciaRegistrada), confirmed: t('ex.levels.' + proposal.evaluacionFisica.nivelConfirmado) }) }}</p>
+                <p>{{ t(proposal.evaluacionFisica.equipoLimitado ? 'physicalContext.limitedEquipment' : 'physicalContext.unrestrictedEquipment') }}</p>
+                <p>{{ t('physicalContext.history', { sets: proposal.evaluacionFisica.seriesHistoricasConsultadas, exposures: proposal.evaluacionFisica.exposicionesConsultadas }) }}</p>
+                <ul v-if="usedDeclarations.length">
+                  <li v-for="declaration in usedDeclarations" :key="declaration.ejercicio">
+                    {{ contextExerciseName(declaration.ejercicio) }}: {{ t('physicalContext.capabilities.' + declaration.experiencia) }} · {{ t('physicalContext.declarations.' + declaration.estado) }}
+                  </li>
+                </ul>
+                <p v-else>
+                  {{ t('physicalContext.noCapability') }}
+                </p>
+                <ul v-if="Object.keys(proposal.evaluacionFisica.exclusiones).length">
+                  <li v-for="(reasons, id) in proposal.evaluacionFisica.exclusiones" :key="id">
+                    {{ contextExerciseName(Number(id)) }}: {{ reasons.map(reason => t('physicalContext.exclusions.' + reason)).join('; ') }}
+                  </li>
+                </ul>
+                <p>{{ t('physicalContext.dosageRules') }}</p>
+                <ul>
+                  <li v-for="rule in proposal.evaluacionFisica.reglasDosificacion" :key="rule">
+                    {{ t('dosage.reasons.' + rule) }}
+                  </li>
+                </ul>
+              </section>
+              <ul v-else>
+                <li v-for="(attribute, name) in proposal.contextoIndividual?.atributosFisicos" :key="name">
                   {{ t('routineIa.attributes.' + name) }}:
                   {{ t('routineIa.attributeUse.' + attribute.uso) }}
                   <span v-if="!attribute.presente"> {{ t('routineIa.attributeMissing') }}</span>

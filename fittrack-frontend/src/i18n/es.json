@@ -763,7 +763,8 @@
       "CONFIGURACION_DISTINTA": "equipo o configuración distintos",
       "PESO_ACTUAL_DISTINTO": "peso corporal medido distinto",
       "CONTRADICTORIO": "registros variables o contradictorios",
-      "CONFIGURACION_ACTUAL_DISTINTA": "equipo actual declarado distinto"
+      "CONFIGURACION_ACTUAL_DISTINTA": "equipo actual declarado distinto",
+      "PESO_ACTUAL_NO_VERIFICABLE": "peso actual sin verificar"
     },
     "reasons": {
       "OBJETIVO_NIVEL": "Rango inicial según objetivo y experiencia pertinente.",
@@ -780,7 +781,8 @@
       "ORDEN_RANKING_HIBRIDO": "Orden conservado del ranking híbrido: cobertura, prioridades RF y preferencias.",
       "NIVEL_GRUPOS_COMPATIBLES": "Ejercicio compatible con el nivel y los grupos seleccionados por el servidor.",
       "EQUIPO_DISPONIBLE": "Compatible con el equipamiento que declaraste disponible.",
-      "DECLARACION_O_VARIANTE": "Se consideraron tus declaraciones o variantes verificadas."
+      "DECLARACION_O_VARIANTE": "Se consideraron tus declaraciones o variantes verificadas.",
+      "PESO_ACTUAL_NO_VERIFICABLE": "Sin peso actual fechado y válido: no se traslada la dosificación corporal previa."
     },
     "timeLimit": "Los {available} minutos son un límite máximo. Se seleccionaron {selected} ejercicios y su dosificación individual puede dar una sesión más corta. No se añaden series para llenar tiempo.",
     "extraCandidates": "Hay otros candidatos compatibles, pero no se incluyen todos por disponer de más tiempo. Se conserva la selección acotada del motor y tus restricciones."
@@ -793,5 +795,61 @@
     "notRecorded": "RIR no registrado",
     "reference": "Referencia subjetiva repetida: declaraste RIR {min}–{max} en {days} días comparables. Sirve para revisar tu esfuerzo; RIR no cambia automáticamente series, repeticiones ni kilogramos.",
     "insufficient": "Hay RIR registrados, pero faltan respuestas repetidas suficientes o condiciones comparables. No se realiza un ajuste por RIR."
+  },
+  "physicalContext": {
+    "phase": "Evaluación realizada antes de seleccionar ejercicios y dosificar. Las reglas pertenecen a Spring; estos datos físicos no son predictores del Random Forest.",
+    "values": {
+      "edad": "{value} años",
+      "peso": "{value} kg",
+      "estatura": "{value} cm"
+    },
+    "genders": {
+      "HOMBRE": "Hombre",
+      "MUJER": "Mujer",
+      "NO_BINARIO": "No binario",
+      "OTRO": "Otro",
+      "NO_ESPECIFICADO": "No especificado"
+    },
+    "states": {
+      "VALIDO": "Dato válido para la evaluación.",
+      "AUSENTE": "Dato no declarado; no se inventa.",
+      "INVALIDO": "Dato fuera de la validación del perfil; se omite para este ajuste.",
+      "SIN_FECHA": "Peso sin fecha verificable.",
+      "FECHA_FUTURA": "Fecha de medición futura; no se usa para comparar.",
+      "ANTIGUO": "Medición fuera de la ventana de comparabilidad de 42 días."
+    },
+    "rules": {
+      "EXPERIENCIA_CAPACIDAD_NO_EDAD": "La edad se calcula en tu zona horaria. La experiencia y capacidad individual orientan la dosis; la edad sola no justifica reducirla ni aumentarla.",
+      "PESO_SOLO_COMPARABILIDAD": "El peso se evalúa para comparar ejercicios corporales con registros propios; no calcula fuerza ni carga externa.",
+      "PESO_CORPORAL_DISTINTO": "El peso actual difiere del registrado en la ejecución corporal. No se traslada automáticamente esa dosificación.",
+      "PESO_ACTUAL_NO_VERIFICABLE": "Sin un peso actual válido y fechado no se confirma la comparabilidad corporal. Se aplica el punto de partida según experiencia y capacidad, sin inventar kilos.",
+      "SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO": "La estatura se valida. Sin dimensiones verificadas del equipo no se inventan límites por talla; prevalecen el ajuste y las restricciones que declaraste.",
+      "GENERO_NO_DETERMINA_CAPACIDAD": "El género declarado se evaluó. No se usa para inferir fuerza, capacidad ni restricciones; se conserva la recomendación basada en evidencia individual."
+    },
+    "measuredAt": "Medición: {date}",
+    "evidenceChanged": "Cambió la decisión de comparabilidad corporal en: {exercises}. La dosificación aplicada se muestra en cada ejercicio.",
+    "noChange": "Este dato no produjo un ajuste individual por sí solo.",
+    "experience": "Experiencia registrada: {registered}. Nivel confirmado: {confirmed}.",
+    "limitedEquipment": "Selección limitada al equipo disponible declarado.",
+    "unrestrictedEquipment": "Sin una limitación de equipo declarada; no se infiere disponibilidad por edad, talla o género.",
+    "history": "Se consultaron {sets} series históricas y {exposures} registros de exposición muscular. Consultar no significa que todos sean comparables.",
+    "noCapability": "Sin declaraciones de capacidad aplicables a los ejercicios seleccionados; no se asume capacidad certificada.",
+    "dosageRules": "Reglas realmente aplicadas a la dosificación original:",
+    "exerciseId": "Ejercicio {id}",
+    "capabilities": {
+      "PUEDO": "Puedo realizarlo (autodeclarado)",
+      "NO_PROBADO": "Todavía no lo he probado",
+      "VARIANTE": "Variante solicitada",
+      "DESCONOCIDA": "Sin experiencia declarada"
+    },
+    "declarations": {
+      "DECLARADO_NO_CERTIFICADO": "Declaración, no certificación de capacidad",
+      "FECHA_FUTURA": "Declaración futura: no aporta preferencia positiva"
+    },
+    "exclusions": {
+      "EVITAR_DECLARADO": "Exclusión explícita",
+      "AJUSTE_INCOMPATIBLE_DECLARADO": "Equipo declarado incompatible; no se deduce de la estatura",
+      "ADAPTACION_SOLICITADA": "Se solicitó una variante verificada"
+    }
   }
 }

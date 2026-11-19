@@ -49,9 +49,9 @@ La compilación local separada está en `target/demo-generador/dist`, con API 12
 - No confundir una declaración PUEDO con una prueba objetiva de fuerza.
 - No mostrar una carga histórica como progresión prescrita.
 - Google OAuth/vinculación y entrega de correo reales siguen pendientes; las pruebas automatizadas de esos contratos usan dobles locales.
-- No se publicaron cambios adicionales, no se alteró Neon y no se modificó Flutter ni el modelo.
+- No se publicaron los cambios locales de evaluación física; no se alteró Neon y no se modificó Flutter ni el modelo.
 
 
 ## Única intervención externa pendiente
 
-Con una cuenta de prueba Google y un buzón de prueba que controles, completar en la web pública el ingreso/vinculación Google y el recorrido de registro, recepción/verificación, reenvío y recuperación/restablecimiento. Esta intervención requiere acceso personal a Google y correo; los contratos locales ya aprobaron. No utilizar cuentas reales ajenas, no cambiar credenciales de las cuentas existentes y no presentar esos recorridos externos como aprobados hasta completarlos. No hace falta publicar este commit de pruebas/documentación para demostrar la IA actual.
+Con una cuenta de prueba Google y un buzón de prueba que controles, completar en la web pública el ingreso/vinculación Google y el recorrido de registro, recepción/verificación, reenvío y recuperación/restablecimiento. Esta intervención requiere acceso personal a Google y correo; los contratos locales ya aprobaron. No utilizar cuentas reales ajenas, no cambiar credenciales de las cuentas existentes y no presentar esos recorridos externos como aprobados hasta completarlos. El cambio posterior contexto-fisico-v1/dosificacion-v2 está disponible en la demo local; necesita autorización de publicación backend/frontend para aparecer en la web pública.

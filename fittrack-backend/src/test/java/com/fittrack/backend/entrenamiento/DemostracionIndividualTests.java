@@ -62,9 +62,12 @@ class DemostracionIndividualTests {
             .header("Authorization",bearer(id)).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
             .body(Map.of("objetivo",goal,"minutos",45,"nivel","INTERMEDIO")).retrieve().body(String.class));
         assertEquals(MODEL,r.path("version").asString());assertTrue(r.path("modeloAplicado").asBoolean());
-        assertEquals("dosificacion-v1",r.path("versionDosificacion").asString());assertTrue(r.path("minutosEstimados").asInt()<=45);
+        assertEquals("dosificacion-v2",r.path("versionDosificacion").asString());assertTrue(r.path("minutosEstimados").asInt()<=45);
         assertFalse(r.path("dosificacion").isEmpty());
         var stored=trace(id,r);
+        assertEquals("contexto-fisico-v1",r.path("evaluacionFisica").path("version").asString());
+        assertEquals("ANTES_SELECCION_Y_DOSIFICACION",r.path("evaluacionFisica").path("fase").asString());
+        assertFalse(stored.path("evaluacionFisica").path("atributos").path("edad").has("valor"));
         assertEquals(r.path("dosificacion"),stored.path("dosificacion"));
         var ml=json.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,r.path("id").asLong()));
         assertEquals("evaluacion-v1",ml.path("reglasPreferencias").asString());
@@ -143,6 +146,23 @@ class DemostracionIndividualTests {
             var r=generate(id);assertEquals(decision(base),decision(r),attribute+" cannot imply strength or capacity");
             record("contexto_"+attribute,id,r,"A_nuevo","Solo "+attribute+"; no debe cambiar dosis por inferencia fisica");
         }
+        for(String state:List.of("sin_peso","antiguo","futuro")) {
+            long id=persona(true);bodyOnly(id);
+            if(state.equals("sin_peso"))jdbc.update("DELETE FROM mediciones_corporales WHERE id_usuario=?",id);
+            else jdbc.update("UPDATE mediciones_corporales SET fecha_medicion=CURRENT_TIMESTAMP+make_interval(days=>?) WHERE id_usuario=?",state.equals("antiguo")?-43:1,id);
+            var result=generate(id);assertTrue(result.path("dosificacion").toString().contains("PESO_ACTUAL_NO_VERIFICABLE"));
+            assertEquals(23,result.path("minutosEstimados").asInt());
+            assertTrue(result.path("evaluacionFisica").path("atributos").path("peso").path("decisionModificada").asBoolean());
+            record("fisico_"+state,id,result,"J_peso70","Solo disponibilidad/fecha de la medicion actual; historial corporal intacto");
+        }
+        long initial=persona(false);jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",initial);
+        var experienced=generate(initial);assertEquals(120,experienced.path("dias").get(0).path("ejercicios").get(0).path("descanso").asInt());
+        record("experiencia_inicial",initial,experienced,"A_nuevo","Solo nivel registrado; solicitud confirmada sigue INTERMEDIO");
+        long ergonomic=persona(false);
+        jdbc.update("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT ?,?,id_equipamiento,'Equipo QA','INCOMPATIBLE' FROM ejercicios_equipamientos WHERE id_ejercicio=? ORDER BY id_equipamiento LIMIT 1",ergonomic,exercise,exercise);
+        var fitted=generate(ergonomic);for(var x:fitted.path("dias").get(0).path("ejercicios"))assertNotEquals(exercise,x.path("idEjercicio").asLong());
+        assertTrue(fitted.path("evaluacionFisica").path("exclusiones").toString().contains("AJUSTE_INCOMPATIBLE_DECLARADO"));
+        record("ergonomia_declarada",ergonomic,fitted,"A_nuevo","Solo ajuste declarado incompatible; no se inventan limites por estatura");
         assertEquals(decision(base),decision(generate(a)),"Another user's data cannot change the baseline");
         int foreignStatus=client().get().uri("/api/v1/sesiones/"+jdbc.queryForObject("SELECT min(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=?",Long.class,b))
             .header("Authorization",bearer(a)).exchange((req,res)->res.getStatusCode().value());assertEquals(404,foreignStatus);

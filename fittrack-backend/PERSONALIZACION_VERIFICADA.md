@@ -1,6 +1,6 @@
 # FITTRACK: personalización verificada y límites
 
-Validación del 19 de noviembre de 2026. Código funcional de referencia: `1b21f56354cf68ecc2ac4c07abe02add17041ecb`. Las adiciones de este cierre son pruebas y documentación; no cambian el generador publicado.
+Validación del 19 de noviembre de 2026. Código funcional de referencia: `1b21f56354cf68ecc2ac4c07abe02add17041ecb`. El cierre inicial añadió pruebas y documentación. El cambio local posterior contexto-fisico-v1/dosificacion-v2 modifica ahora el generador automático y Vue, está probado y todavía NO está publicado; véase DOSIFICACION.md. La matriz local actual contiene 20 escenarios y pertenece a ese cambio posterior.
 
 ## Qué recibió cada componente
 

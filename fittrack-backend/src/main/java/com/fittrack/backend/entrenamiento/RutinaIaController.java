@@ -107,6 +107,8 @@ public class RutinaIaController {
                 """,Long.class,user.idUsuario()) : List.<Long>of();
         var evaluacion = contexto == null ? null : EvaluacionJornada.aplicar(db,user.idUsuario(),catalogo,contexto.ahora());
         if(evaluacion!=null)catalogo=evaluacion.candidatos();
+        var fisica = contexto == null ? null : ContextoFisicoJornada.evaluar(contexto,evaluacion.traza(),nivel);
+        if(fisica!=null)contexto=fisica.contexto();
         var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos());
         if(seleccion!=null) {
             var motivos=new ArrayList<>(seleccion.motivos());
@@ -207,6 +209,7 @@ public class RutinaIaController {
                 dosis=DosificacionJornada.aplicar(contexto,objetivos,nivel,solicitud.minutos(),ejercicios,porId,evaluacion.traza());
                 ejercicios=new ArrayList<>(dosis.ejercicios());segundosAdaptados=dosis.segundos();
                 if(ejercicios.isEmpty())throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"No hay una propuesta compatible con el tiempo disponible.");
+                traza.put("evaluacionFisica",fisica.traza(dosis));
                 traza.put("dosificacion",dosis.detalle());traza.put("versionDosificacion",DosificacionJornada.VERSION);
                 traza.put("omitidosPorTiempo",dosis.omitidos());
             }
@@ -233,8 +236,7 @@ public class RutinaIaController {
                 @SuppressWarnings("unchecked") var peso=new LinkedHashMap<String,Object>((Map<String,Object>)fisicos.get("peso"));
                 boolean cambioPeso=dosis.detalle().values().stream().anyMatch(d->d.historial().estado().equals("PESO_ACTUAL_DISTINTO"));
                 boolean corporalConsultado=ejercicios.stream().anyMatch(e->Boolean.TRUE.equals(porId.get(((Number)e.get("idEjercicio")).longValue()).get("corporal")));
-                boolean pesoFechado=contexto.fechaPeso()!=null && !contexto.fechaPeso().toInstant().isAfter(contexto.ahora().toInstant())
-                    && !contexto.fechaPeso().toInstant().isBefore(contexto.ahora().minusDays(42).toInstant());
+                boolean pesoFechado=ContextoFisicoJornada.pesoVerificable(contexto);
                 peso.put("relevante",corporalConsultado && pesoFechado);
                 peso.put("decisionEvaluada","COMPARABILIDAD_PARA_DOSIFICACION");
                 peso.put("reglaEjecutada",corporalConsultado?"COMPARABILIDAD_CORPORAL_FECHADA":"SIN_EJERCICIO_CORPORAL");
@@ -265,6 +267,7 @@ public class RutinaIaController {
                     "cantidadSolicitada",solicitados,"cantidadGenerada",ejercicios.size(),"minutosEstimados",(segundosAdaptados+59)/60,
                     "modeloAplicado",salida.path("modeloAplicado").asBoolean(),"gruposSinCobertura",salida.path("gruposSinCobertura")));
             if (seleccion != null) {
+                respuesta.put("evaluacionFisica",fisica.respuesta(dosis));
                 respuesta.put("presupuestoTiempo",traza.get("presupuestoTiempo"));
                 respuesta.put("dosificacion",dosis.detalle());
                 respuesta.put("versionDosificacion",DosificacionJornada.VERSION);
