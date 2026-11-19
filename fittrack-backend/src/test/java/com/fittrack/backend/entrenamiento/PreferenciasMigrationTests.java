@@ -81,6 +81,17 @@ class PreferenciasMigrationTests {
                     assertTrue(rows.getBoolean(1));
                     assertTrue(rows.getBoolean(2));
                 }
+                var previoV24=snapshot(connection,schema);
+                var v24=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("24").load();
+                assertEquals(1,v24.migrate().migrationsExecuted);v24.validate();
+                assertEquals(0,v24.migrate().migrationsExecuted);
+                assertEquals(previoV24,snapshot(connection,schema));
+                try(var rows=statement.executeQuery("SELECT count(*),count(rir) FROM series_entrenamiento")) {
+                    assertTrue(rows.next());assertEquals(1,rows.getInt(1));assertEquals(0,rows.getInt(2));
+                }
+                try(var rows=statement.executeQuery("SELECT count(*),bool_and(success) FROM flyway_schema_history WHERE version IS NOT NULL")) {
+                    assertTrue(rows.next());assertEquals(24,rows.getInt(1));assertTrue(rows.getBoolean(2));
+                }
                 assertThrows(SQLException.class,()->statement.execute("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT u.id_usuario,e.id_ejercicio,q.id_equipamiento,NULL,'INCOMPATIBLE' FROM usuarios u CROSS JOIN ejercicios e CROSS JOIN equipamientos q LIMIT 1"));
 
 
@@ -100,6 +111,7 @@ class PreferenciasMigrationTests {
         for(String name:names) {
             if(!name.matches("[a-z_]+"))throw new IllegalStateException("Unexpected table");
             String valores=switch(name) {
+                case "series_entrenamiento" -> "(to_jsonb(t)-'rir')";
                 case "sesiones_entrenamiento" -> "(to_jsonb(t)-'zona_entrenamiento')";
                 case "notificaciones" -> "(to_jsonb(t)-'inicio_racha_recuperacion')";
                 default -> "to_jsonb(t)";
