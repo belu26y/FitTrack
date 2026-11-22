@@ -52,6 +52,7 @@ final class DosificacionJornada {
                 series=Math.min(series,Math.max(1,Math.min(3,h.series())));
                 max=Math.min(max,h.reps()); min=Math.min(min,Math.max(1,max-2));
                 motivos.add("DESEMPENO_COMPARABLE_SIN_SUBIR_KG");
+                if(corporal) motivos.add("PESO_CORPORAL_COMPATIBLE");
             } else {
                 series=Math.min(series,2); motivos.add("PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE");
             }
@@ -68,7 +69,6 @@ final class DosificacionJornada {
                 .filter(x->x.fin()!=null && Duration.between(x.fin().toInstant(),c.ahora().toInstant()).toHours()<48)
                 .mapToDouble(x->x.series()*(x.principal()?1:.5)).sum();
             if(trabajo>=4) { series=Math.max(1,series-1);descanso=Math.min(180,Math.max(120,descanso+30));motivos.add("EXPOSICION_RECIENTE"); }
-            if(c.descansoHoy()) { series=1;motivos.add("DESCANSO_PLANIFICADO"); }
             var seleccion=new ArrayList<String>(List.of("ORDEN_RANKING_HIBRIDO","NIVEL_GRUPOS_COMPATIBLES"));
             if(c.limitarEquipo()) seleccion.add("EQUIPO_DISPONIBLE");
             if(item.containsKey("preferencia")) seleccion.add("DECLARACION_O_VARIANTE");
@@ -128,10 +128,8 @@ final class DosificacionJornada {
             return new Historial("CONTRADICTORIO",dias,0,0,ids);
         if(corporal && !ContextoFisicoJornada.pesoVerificable(c))
             return new Historial("PESO_ACTUAL_NO_VERIFICABLE",dias,0,0,ids);
-        if(corporal && c.fechaPeso()!=null && !c.fechaPeso().toInstant().isAfter(c.ahora().toInstant())
-                && !c.fechaPeso().toInstant().isBefore(c.ahora().minusDays(42).toInstant()) && c.perfil().pesoKg()!=null && validas.stream()
-                .anyMatch(s->s.pesoCorporalKg().compareTo(c.perfil().pesoKg())!=0))
-            return new Historial("PESO_ACTUAL_DISTINTO",0,0,0,ids);
+        if(corporal && validas.stream().anyMatch(s->s.pesoCorporalKg().compareTo(c.perfil().pesoKg())!=0))
+            return new Historial("PESO_ACTUAL_DISTINTO",dias,0,0,ids);
         return new Historial("CONSISTENTE",dias,recientes.stream().mapToInt(List::size).min().orElse(1),rep.getMin(),ids);
     }
     private static String configuracion(SeriePrevia s,boolean corporal) {

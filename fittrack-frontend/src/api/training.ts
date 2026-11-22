@@ -33,7 +33,7 @@ export const getRoutine = (id: string) => api<Routine>(`rutinas/${encodeURICompo
 export const saveRoutine = (r: Routine) => api<Routine>(`rutinas${r.id ? `/${r.id}` : ''}`, r.id ? 'PUT' : 'POST', r)
 export const archiveRoutine = (id: number) => api<void>(`rutinas/${id}`, 'DELETE')
 export const getPlan = () => api<Plan>('plan-actual')
-export const savePlan = (p: Plan) => api<Plan>('plan-actual', 'PUT', p)
+export const savePlan = (p: Plan) => api<Plan>(`plan-actual?${zone()}`, 'PUT', p)
 export const emptyDays = (): PlanDay[] => days.map(dia => ({ dia, idRutina: null, descanso: true }))
 export const getToday = () => api<Today>(`entrenamiento-hoy?${zone()}`)
 export const currentSession = () => api<Session>('sesiones/actual')
@@ -95,7 +95,14 @@ export interface AutomaticIaProposal extends IaProposal {
   revisionCargas?: Record<number, { estado: string; motivos: string[]; diasConRepeticiones: number; diasNecesarios: number; diasEjecucion?: number | null }>
   contextoIndividual?: { version: string; atributosFisicos: Record<string, { presente: boolean; uso: string }> }
 }
-export const generateIa = (input: { objetivo: number; minutos: number; nivel: string }) =>
+export interface YesterdayNotice {
+  estado: 'COMPLETADO' | 'PROGRAMADO' | 'INCOMPLETO'
+  sesion: number | null
+  grupos: number[]
+}
+export const getYesterdayNotices = (groups: number[]) =>
+  api<YesterdayNotice[]>(`rutinas/propuestas-ia/avisos-ayer?${zone()}&grupos=${groups.join(',')}`)
+export const generateIa = (input: { objetivo: number; minutos: number; nivel: string; grupos?: number[]; sesionesReconocidas?: number[] }) =>
   api<AutomaticIaProposal>(`rutinas/propuestas-ia/jornada-automatica?${zone()}`, 'POST', input)
 export const saveIa = (id: number, routine: Routine) => api<Routine>(`rutinas/propuestas-ia/${id}/guardar`, 'POST', routine)
 export const discardIa = (id: number) => api<void>(`rutinas/propuestas-ia/${id}/descartar`, 'POST')

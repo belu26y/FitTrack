@@ -50,6 +50,10 @@ final class PersonalizacionJornada {
     }
 
     static Seleccion seleccionar(Contexto contexto, List<Map<String,Object>> catalogo, String nivel, int minutos) {
+        return seleccionar(contexto,catalogo,nivel,minutos,List.of());
+    }
+
+    static Seleccion seleccionar(Contexto contexto, List<Map<String,Object>> catalogo, String nivel, int minutos, List<Long> solicitados) {
         var elegibles = catalogo.stream()
                 .filter(e -> NIVELES.contains(e.get("dificultad")) && NIVELES.indexOf(e.get("dificultad")) <= NIVELES.indexOf(nivel))
                 .filter(e -> !grupos(e,"principales",contexto).isEmpty()).toList();
@@ -74,9 +78,11 @@ final class PersonalizacionJornada {
                         .thenComparingInt(g -> BASE.contains(codigos.get(g)) ? BASE.indexOf(codigos.get(g)) : BASE.size())
                         .thenComparingLong(Long::longValue)).toList();
         Integer dias = contexto.perfil().disponibilidadSemanal();
-        int limite = contexto.descansoHoy() ? 1 : minutos <= 30 || (dias != null && dias >= 4) ? 2 : 3;
+        int limite = minutos <= 30 || (dias != null && dias >= 4) ? 2 : 3;
         var elegidos = new LinkedHashSet<Long>();
-        if (!posibles.isEmpty()) {
+        if (!solicitados.isEmpty()) {
+            elegidos.addAll(solicitados);
+        } else if (!posibles.isEmpty()) {
             long primero = posibles.getFirst();
             elegidos.add(primero);
             if (limite > 1 && (dias == null || dias <= 3) && hoy.isEmpty()) {
@@ -103,7 +109,7 @@ final class PersonalizacionJornada {
         if (!riesgo.isEmpty()) motivos.add("TRABAJO_RECIENTE");
         if (riesgo.isEmpty() && hoy.isEmpty() && proximos.isEmpty()) motivos.add("PUNTO_DE_PARTIDA");
         if (contexto.descansoHoy()) motivos.add("DESCANSO_PLANIFICADO");
-        if (!contexto.descansoHoy() && dias != null && minutos > 30 && hoy.isEmpty()) motivos.add(dias >= 4 ? "FOCO_SEMANAL" : "DISTRIBUCION_SEMANAL");
+        if (solicitados.isEmpty() && dias != null && minutos > 30 && hoy.isEmpty()) motivos.add(dias >= 4 ? "FOCO_SEMANAL" : "DISTRIBUCION_SEMANAL");
         if (elegidos.stream().anyMatch(g -> riesgo.getOrDefault(g,0.0) >= 4 || proximos.contains(g))
                 || (preferidos.isEmpty() && !compatibles.isEmpty())) motivos.add("SOLAPAMIENTO");
         motivos.add("NIVEL_TIEMPO");

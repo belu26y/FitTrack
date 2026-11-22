@@ -10,9 +10,9 @@ Pruebas locales: 128 Spring/PostgreSQL, 20 escenarios controlados, 274 Vue, 7 Py
 
 Preparado para publicar únicamente backend y frontend con variables existentes; no hay migraciones ni cambios de modelo/FastAPI. La interfaz nueva acepta el backend anterior durante la transición. Los artefactos locales se compilaron solo para loopback y no deben subirse como frontend productivo: Vercel debe compilar desde Git con sus variables existentes. No se hizo push ni despliegue.
 
-# Dosificación orientativa v1
+# Dosificación orientativa v2
 
-Spring aplica dosificacion-v1 después del ranking híbrido de FastAPI y solo en jornada-automatica. Los endpoints anteriores y el modelo RF no cambian. La salida previa de FastAPI se conserva como evidencia; sus series genéricas son reemplazadas por la política individual. No se predice fuerza, esfuerzo ni seguridad.
+Spring aplica `dosificacion-v2` después del ranking híbrido de FastAPI en `jornada-automatica`. Sustituye las series genéricas por la dosis individual y conserva la respuesta del servicio de IA para auditoría.
 
 Procedencia: ACSM 2009 (https://pubmed.ncbi.nlm.nih.gov/19204579/) y su actualización 2026 (https://doi.org/10.1249/MSS.0000000000003897) orientan la diferenciación por objetivo, experiencia y volumen. No validan los umbrales concretos de esta implementación. Los rangos aquí son repeticiones orientativas, NO RM ni porcentajes de 1RM. La evidencia de estudios poblacionales no certifica resultados individuales.
 
@@ -21,7 +21,7 @@ Política de producto explícita:
 - Fuerza con experiencia: 6–8 repeticiones y 180 s; fuerza inicial e hipertrofia: 8–12; otros objetivos: 10–15. Descanso inicial 120 s y experimentado 90 s. Sin capacidad o historial suficientes, máximo inicial diez repeticiones. Declarar NO_PROBADO propone una serie de 6–8 o menor según objetivo/evidencia. PUEDO no certifica capacidad.
 - Historial: últimas tres sesiones de días distintos, al menos dos series simples válidas cada una y dentro de 42 días. Se requieren tres días en principiantes y dos en los demás. Configuración, convención y normalización deben ser verificables. Variaciones de configuración, masa/asistencia corporal, cargas o dispersión de repeticiones mayor a cuatro impiden trasladar automáticamente el desempeño. Los registros se conservan como evidencia, no se borran.
 - Con consistencia, se acotan series por las efectivamente observadas (máximo tres) y repeticiones por el mínimo observado reciente, sin subir kilogramos. No se interpreta completar una sesión como esfuerzo fácil. No hay progresión automática de carga: falta esfuerzo percibido y confirmación técnica.
-- Inicio gradual: máximo dos series. Exposición válida de las últimas 48 h: si suma cuatro series principales equivalentes (secundarias cuentan 0,5), reducir una serie y preservar/aumentar descanso hasta 180 s. Es un indicador de exposición, NO una medición de recuperación. Descanso planificado: una serie alternativa.
+- Inicio gradual: máximo dos series. Exposición válida de las últimas 48 h: si suma cuatro series principales equivalentes (secundarias cuentan 0,5), reducir una serie y preservar/aumentar descanso hasta 180 s. Es un indicador de exposición, NO una medición de recuperación. Un día de descanso aparece como aviso en la propuesta y usa los criterios habituales de selección y volumen.
 - Tiempo: 300 s generales + cuatro segundos por repetición + descansos entre series + 90 s de transición por ejercicio. Son supuestos estimativos heredados, no tiempos de ejecución medidos. Se reduce volumen desde el final del ranking; después se omiten ejercicios si es necesario. No se acortan descansos ni se rellenan minutos. La cobertura faltante y omisiones se vuelven a informar.
 
 Los umbrales 42 días, tres/dos sesiones, dos series, cuatro repeticiones de dispersión, 48 h/cuatro series y topes iniciales son heurísticas conservadoras del producto, sin eficacia clínica demostrada. La captura opcional de RIR y V24 se describen en RIR.md; no se añade un cuestionario ni se automatiza intensidad.
@@ -38,4 +38,17 @@ Con cuatro ejercicios: 300 + 4×(1×8×4 + 90) = 788 s → 14 min; 300 + 4×(2×
 
 NO_PROBADO representa falta de experiencia autodeclarada en ese ejercicio, no incapacidad física ni salud limitada. La serie inicial es una heurística de familiarización explícita; la declaración sigue editable en la evaluación del perfil. La prueba real de navegador actualiza declaraciones y las vuelve a consultar. No se infieren restricciones de salud.
 
-RIR ya dispone de captura opcional y referencia subjetiva repetida, documentadas en RIR.md. V24 añade un campo nullable sin inferir valores históricos. No se transforma en RPE ni cambia automáticamente la dosificación v1 o los kilogramos. Las notas libres siguen sin interpretarse como esfuerzo.
+RIR dispone de captura opcional y una referencia subjetiva cuando hay registros repetidos. V24 permite dejar el campo vacío. Los registros de RIR se muestran como contexto y las series, repeticiones y cargas siguen las reglas descritas arriba. Véase [RIR.md](RIR.md).
+
+## Fase 1 · Comparación local sobre 2fff6f7
+
+`DemostracionIndividualTests` genera 21 casos con Spring, FastAPI, el modelo entrenado y PostgreSQL local. El JSON de evidencia se guarda en `target/demostracion-controlada/matriz-real.json`. Las instrucciones de ejecución están en [PERSONALIZACION_VERIFICADA.md](PERSONALIZACION_VERIFICADA.md#reproducción-de-la-matriz).
+
+- Cambiar por separado edad, estatura o género conservó las prioridades, los ejercicios y la dosis. El ajuste de equipo declarado incompatible sí cambió la selección.
+- Con historial corporal registrado a 70 kg, el peso actual de 70 kg permitió 3 series y 31 minutos. Con 80 kg se propusieron 2 series y 23 minutos. Se conservaron cuatro ejercicios, sus prioridades, 8–10 repeticiones y 90 segundos de descanso.
+- Una fila futura dejó de ocultar la medición anterior válida. Spring lee peso y fecha de la misma fila y aplica la ventana de 42 días. Con solo una fila futura, un peso antiguo o sin peso, propuso 2 series y 23 minutos.
+- Vue explica en español e inglés qué datos se usaron, qué datos faltan y cuándo un dato quedó sin ajuste. Los identificadores de reglas y la evidencia del modelo se conservan en la traza técnica.
+
+## Perfil requerido y avisos de ayer
+
+El perfil debe incluir nacimiento, peso, estatura, género declarado y nivel. Edad, estatura y género dan contexto. El peso solo condiciona la comparación de ejercicios corporales con historial propio. La selección automática admite elegir grupos. Para esos grupos se cruzan los registros de ayer con el plan del usuario y se avisa si hubo una sesión completada, una sesión pendiente o una asignación sin registro. El usuario puede retomar la sesión pendiente o continuar con una propuesta. Continuar conserva la sesión y sus series.

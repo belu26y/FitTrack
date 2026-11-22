@@ -91,6 +91,51 @@ class EntrenamientoPostgresTests {
         return "{\"nombre\":\"Plan\",\"dias\":["+Arrays.stream(EntrenamientoDto.Dia.values()).map(d -> "{\"dia\":\""+d+"\",\"idRutina\":"+(rest?"null":routine)+",\"descanso\":"+rest+"}").collect(java.util.stream.Collectors.joining(","))+"]}";
     }
     long start() throws Exception { long r=routine(); write("PUT","/api/v1/plan-actual",plan(r,false)).andExpect(status().isOk()); return id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk())); }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void planVigenteDesdeLaFechaLocalAunquePostgresYaEsteEnOtroDia() throws Exception {
+        jdbc.queryForObject("SELECT set_config('TimeZone','Pacific/Kiritimati',true)",String.class);
+        String zona = "?zona=Pacific/Pago_Pago";
+        long rutina = routine();
+        var hoy = java.time.LocalDate.now(java.time.ZoneId.of("Pacific/Pago_Pago"));
+        var ayer = hoy.minusDays(1);
+        var manana = hoy.plusDays(1);
+        var dias = EntrenamientoDto.Dia.values();
+        assertTrue(jdbc.queryForObject("SELECT CURRENT_DATE",java.time.LocalDate.class).isAfter(hoy));
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        java.util.function.Function<java.time.LocalDate,EntrenamientoDto.Plan> planPara = fecha ->
+                new EntrenamientoDto.Plan("Semana",Arrays.stream(dias).map(dia ->
+                        dia == dias[fecha.getDayOfWeek().getValue()-1]
+                                ? new EntrenamientoDto.DiaPlan(dia,rutina,false)
+                                : new EntrenamientoDto.DiaPlan(dia,null,true)).toList());
+        String planManana = mapper.writeValueAsString(planPara.apply(manana));
+        write("PUT","/api/v1/plan-actual"+zona,planManana).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/entrenamiento-hoy"+zona).header("Authorization",bearer))
+                .andExpect(jsonPath("$.estado").value("DESCANSO"));
+        String planHoy = mapper.writeValueAsString(planPara.apply(hoy));
+        write("PUT","/api/v1/plan-actual"+zona,planHoy).andExpect(status().isOk());
+        assertEquals(hoy,jdbc.queryForObject("SELECT fecha_inicio FROM planes_entrenamiento WHERE id_usuario=? AND estado='ACTIVO'",java.time.LocalDate.class,user));
+        var repo = context.getBean(EntrenamientoRepository.class);
+        assertEquals("SIN_PLAN",repo.today(user,ayer).get("estado"));
+        assertEquals("RUTINA",repo.today(user,hoy.plusWeeks(1)).get("estado"));
+        mvc.perform(get("/api/v1/entrenamiento-hoy"+zona).header("Authorization",bearer))
+                .andExpect(jsonPath("$.rutina.id").value(rutina));
+        mvc.perform(get("/api/v1/entrenamiento-hoy"+zona).header("Authorization",bearer(createUser())))
+                .andExpect(jsonPath("$.estado").value("SIN_PLAN"));
+        long sesion = id(write("POST","/api/v1/sesiones"+zona,"{}").andExpect(status().isOk()));
+        write("PUT",seriesPath(sesion,exercise(sesion),1),set()).andExpect(status().isOk());
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/entrenamiento-hoy"+zona).header("Authorization",bearer))
+                .andExpect(jsonPath("$.rutina.id").value(rutina));
+
+        var inicio = java.time.LocalDate.of(2026,11,30);
+        repo.savePlan(user,planPara.apply(inicio),inicio);
+        assertEquals("SIN_PLAN",repo.today(user,inicio.minusDays(1)).get("estado"));
+        assertEquals("RUTINA",repo.today(user,inicio).get("estado"));
+        assertEquals("DESCANSO",repo.today(user,inicio.plusDays(1)).get("estado"));
+        assertEquals("RUTINA",repo.today(user,inicio.plusWeeks(1)).get("estado"));
+    }
     long exercise(long session) { return jdbc.queryForObject("SELECT id_sesion_ejercicio FROM sesion_ejercicios WHERE id_sesion=?",Long.class,session); }
     String seriesPath(long s,long e,int number) { return "/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series/"+number; }
     String set() { return "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"LB\",\"duracion\":null}"; }

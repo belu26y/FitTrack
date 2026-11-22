@@ -94,6 +94,8 @@
   "profileGoalsHelp": "Selecciona uno o más objetivos. Puedes cambiarlos después.",
   "profileGoalsRequired": "Selecciona al menos un objetivo.",
   "profileSavedToast": "Cambios guardados correctamente",
+  "iaProfileRequired": "Completa estos datos del perfil para generar tu rutina.",
+  "iaDeclaredGender": "Género declarado",
   "profilefields_nombre": "Nombres",
   "profilefields_apellidos": "Apellidos",
   "profilefields_nombreUsuario": "Nombre de usuario",

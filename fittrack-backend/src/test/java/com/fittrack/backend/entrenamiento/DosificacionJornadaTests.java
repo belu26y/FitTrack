@@ -48,6 +48,12 @@ class DosificacionJornadaTests {
     @Test void gradualModificaCuandoHayVolumenRespaldado() {
         assertEquals(3,dose(ctx(historia(false,10),false),"PUEDO",false).series());assertEquals(2,dose(ctx(historia(false,10),true),"PUEDO",false).series());
     }
+    @Test void descansoEnElPlanNoReduceLaDosisDeLaPropuesta() {
+        var normal = ctx(historia(false,10),false);
+        var descanso = new Contexto(normal.ahora(),normal.perfil(),normal.exposiciones(),normal.plan(),
+                normal.cargas(),normal.grupos(),true,false,false);
+        assertEquals(dose(normal,"PUEDO",false),dose(descanso,"PUEDO",false));
+    }
     @Test void exposicionPrincipalYSecundariaModificaDosificacion() {
         var c=ctx(historia(false,10),false);
         for(boolean principal:List.of(true,false)) {

@@ -94,6 +94,8 @@
   "profileGoalsHelp": "Select one or more goals. You can change them later.",
   "profileGoalsRequired": "Select at least one goal.",
   "profileSavedToast": "Changes saved successfully",
+  "iaProfileRequired": "Complete these profile details to generate a routine.",
+  "iaDeclaredGender": "Declared gender",
   "profilefields_nombre": "First names",
   "profilefields_apellidos": "Last names",
   "profilefields_nombreUsuario": "Username",

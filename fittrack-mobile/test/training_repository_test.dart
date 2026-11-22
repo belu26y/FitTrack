@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fittrack_mobile/features/auth/auth_repository.dart';
 import 'package:fittrack_mobile/features/auth/session_view_model.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,8 +13,12 @@ http.Response json(Object data, [int status = 200]) =>
     http.Response(jsonEncode(data), status);
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
   test('Rutinas, plan y sesión usan contratos autenticados', () async {
+    const device = MethodChannel('fittrack/device');
+    final messenger = binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(device, (_) async => 'America/La_Paz');
+    addTearDown(() => messenger.setMockMethodCallHandler(device, null));
     const storage = FlutterSecureStorage();
     FlutterSecureStorage.setMockInitialValues({});
     const user = {
@@ -61,6 +66,7 @@ void main() {
           expect(body, routine);
           return json({...routine, 'id': 2});
         case 'plan-actual':
+          expect(request.url.queryParameters['zona'], 'America/La_Paz');
           final days = body['dias'] as List;
           expect(days.length, 7);
           expect(days.first, {
@@ -72,6 +78,7 @@ void main() {
           return json(body);
         case 'sesiones':
           expect(request.url.queryParameters['idioma'], 'es');
+          expect(request.url.queryParameters['zona'], 'America/La_Paz');
           return json({'id': 3, 'estado': 'EN_PROGRESO'});
         case 'sesiones/actual':
           return json({'id': 3, 'estado': 'EN_PROGRESO'});

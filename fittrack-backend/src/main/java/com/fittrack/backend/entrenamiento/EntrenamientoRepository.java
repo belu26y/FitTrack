@@ -81,15 +81,15 @@ public class EntrenamientoRepository {
         p.put("dias",db.queryForList("SELECT dia_semana AS dia,id_rutina AS \"idRutina\",es_descanso AS descanso FROM plan_dias WHERE id_plan=? ORDER BY CASE dia_semana WHEN 'LUNES' THEN 1 WHEN 'MARTES' THEN 2 WHEN 'MIERCOLES' THEN 3 WHEN 'JUEVES' THEN 4 WHEN 'VIERNES' THEN 5 WHEN 'SABADO' THEN 6 ELSE 7 END",p.get("id")));
         return p;
     }
-    public Map<String,Object> savePlan(long user,Plan p) {
+    public Map<String,Object> savePlan(long user,Plan p,LocalDate date) {
         lock(user); var days=new HashSet<Dia>();
         for(var d:p.dias()) {
             if(!days.add(d.dia()) || d.descanso()!=(d.idRutina()==null)) throw invalid();
             if(d.idRutina()!=null) routine(user,d.idRutina());
         }
         // Archivar el plan conserva referencias desde sesiones históricas.
-        db.update("UPDATE planes_entrenamiento SET estado='ARCHIVADO',fecha_fin=GREATEST(fecha_inicio,CURRENT_DATE) WHERE id_usuario=? AND estado='ACTIVO'",user);
-        long id=db.queryForObject("INSERT INTO planes_entrenamiento(id_usuario,nombre) VALUES (?,?) RETURNING id_plan",Long.class,user,p.nombre().strip());
+        db.update("UPDATE planes_entrenamiento SET estado='ARCHIVADO',fecha_fin=GREATEST(fecha_inicio,?) WHERE id_usuario=? AND estado='ACTIVO'",date,user);
+        long id=db.queryForObject("INSERT INTO planes_entrenamiento(id_usuario,nombre,fecha_inicio) VALUES (?,?,?) RETURNING id_plan",Long.class,user,p.nombre().strip(),date);
         for(var d:p.dias()) db.update("INSERT INTO plan_dias(id_plan,dia_semana,id_rutina,es_descanso) VALUES (?,?,?,?)",id,d.dia().name(),d.idRutina(),d.descanso());
         return plan(user);
     }
@@ -271,6 +271,46 @@ public class EntrenamientoRepository {
         db.update("UPDATE sesiones_entrenamiento SET estado=?,hora_fin=COALESCE(hora_fin,CURRENT_TIMESTAMP),duracion_segundos=COALESCE(duracion_segundos,GREATEST(0,EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP-hora_inicio))::int)),fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_sesion=?",state.name(),id);
         return new CierreGuardado(session(user,id),state==Estado.COMPLETADO);
     }
+    record AvisoAyer(String estado, Long sesion, List<Long> grupos) {}
+
+    List<AvisoAyer> avisosAyer(long usuario, LocalDate ayer, List<Long> grupos) {
+        if (grupos.isEmpty()) return List.of();
+        var coincidencias = db.query("""
+                WITH ayer AS (SELECT CAST(? AS bigint) usuario, CAST(? AS date) fecha, CAST(? AS varchar) dia)
+                SELECT CASE WHEN s.estado='COMPLETADO' THEN 'COMPLETADO' ELSE 'INCOMPLETO' END estado,
+                       s.id_sesion, m.id_grupo_muscular
+                FROM ayer a JOIN sesiones_entrenamiento s ON s.id_usuario=a.usuario AND s.fecha_entrenamiento=a.fecha
+                JOIN sesion_ejercicios e USING(id_sesion)
+                JOIN ejercicios_musculos m ON m.id_ejercicio=e.id_ejercicio_realizado
+                WHERE s.estado IN ('COMPLETADO','EN_PROGRESO','PENDIENTE_COMPLETAR')
+                  AND (s.estado<>'COMPLETADO' OR EXISTS (
+                      SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio))
+                UNION ALL
+                SELECT 'PROGRAMADO',NULL,m.id_grupo_muscular
+                FROM ayer a JOIN planes_entrenamiento p ON p.id_usuario=a.usuario
+                JOIN plan_dias d ON d.id_plan=p.id_plan AND d.dia_semana=a.dia AND NOT d.es_descanso
+                JOIN rutina_ejercicios e ON e.id_rutina=d.id_rutina
+                JOIN ejercicios_musculos m USING(id_ejercicio)
+                WHERE p.estado IN ('ACTIVO','ARCHIVADO') AND p.fecha_inicio<=a.fecha
+                  AND (p.fecha_fin IS NULL OR (p.estado='ARCHIVADO' AND p.fecha_fin>a.fecha)
+                       OR (p.estado='ACTIVO' AND p.fecha_fin>=a.fecha))
+                  AND NOT EXISTS (SELECT 1 FROM sesiones_entrenamiento s WHERE s.id_usuario=a.usuario
+                      AND s.fecha_entrenamiento=a.fecha AND s.id_plan_dia_origen=d.id_plan_dia)
+                """, (r,i) -> new AvisoAyer(r.getString(1),r.getObject(2,Long.class),List.of(r.getLong(3))),
+                usuario,ayer,Dia.values()[ayer.getDayOfWeek().getValue()-1].name());
+        var resultado = new LinkedHashMap<AvisoAyer,Set<Long>>();
+        var registrados = new HashSet<Long>();
+        for (var aviso : coincidencias) if (!"PROGRAMADO".equals(aviso.estado())) registrados.addAll(aviso.grupos());
+        for (var aviso : coincidencias) {
+            long grupo = aviso.grupos().getFirst();
+            if (!grupos.contains(grupo) || "PROGRAMADO".equals(aviso.estado()) && registrados.contains(grupo)) continue;
+            var clave = new AvisoAyer(aviso.estado(),"INCOMPLETO".equals(aviso.estado())?aviso.sesion():null,List.of());
+            resultado.computeIfAbsent(clave,k->new TreeSet<>()).add(grupo);
+        }
+        return resultado.entrySet().stream().map(e->new AvisoAyer(e.getKey().estado(),e.getKey().sesion(),List.copyOf(e.getValue())))
+                .sorted(Comparator.comparing(AvisoAyer::estado).thenComparing(a->Objects.requireNonNullElse(a.sesion(),0L))).toList();
+    }
+
     PersonalizacionJornada.Contexto contextoAutomatico(long usuario,
             com.fittrack.backend.perfiles.PerfilResponse perfil, java.time.ZonedDateTime ahora) {
         var hoy = ahora.toLocalDate();
@@ -332,10 +372,19 @@ public class EntrenamientoRepository {
                 SELECT inicio_gradual,limitar_equipo FROM preferencias_entrenamiento_web WHERE id_usuario=?
                 """,(r,i) -> List.of(r.getBoolean(1),r.getBoolean(2)),usuario)
                 .stream().findFirst().orElse(List.of(false,false));
-        var fechaPeso = db.query("SELECT fecha_medicion FROM mediciones_corporales WHERE id_usuario=? ORDER BY fecha_medicion DESC,id_medicion DESC LIMIT 1",
-                (r,i)->r.getObject(1,OffsetDateTime.class),usuario).stream().findFirst().orElse(null);
-        return new PersonalizacionJornada.Contexto(ahora,perfil,exposiciones,plan,cargas,codigos,descansoHoy,
-                preferencias.get(0),preferencias.get(1),fechaPeso);
+        record Medicion(BigDecimal peso, OffsetDateTime fecha) {}
+        var medicion = db.query("""
+                SELECT peso_kg,fecha_medicion FROM mediciones_corporales WHERE id_usuario=?
+                ORDER BY (peso_kg BETWEEN 1 AND 500 AND fecha_medicion<=?) DESC,
+                         fecha_medicion DESC,id_medicion DESC LIMIT 1
+                """, (r,i) -> new Medicion(r.getBigDecimal(1),r.getObject(2,OffsetDateTime.class)),
+                usuario,ahora.toOffsetDateTime()).stream().findFirst().orElse(new Medicion(null,null));
+        var perfilJornada = new com.fittrack.backend.perfiles.PerfilResponse(
+                perfil.identidad(),perfil.nombre(),perfil.apellidos(),perfil.nombreUsuario(),perfil.fechaNacimiento(),
+                perfil.edad(),perfil.estaturaCm(),medicion.peso(),perfil.nivelExperiencia(),perfil.disponibilidadSemanal(),
+                perfil.objetivos(),perfil.genero(),perfil.perfilCompleto());
+        return new PersonalizacionJornada.Contexto(ahora,perfilJornada,exposiciones,plan,cargas,codigos,descansoHoy,
+                preferencias.get(0),preferencias.get(1),medicion.fecha());
     }
 
     public Map<String,Object> progress(long user,LocalDate date) {

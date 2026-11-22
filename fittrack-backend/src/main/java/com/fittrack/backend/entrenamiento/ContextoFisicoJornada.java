@@ -21,6 +21,9 @@ final class ContextoFisicoJornada {
                 atributo.put("decisionEvaluada",nombre.equals("peso")?"COMPARABILIDAD_CORPORAL":"INFERENCIA_DE_CAPACIDAD");
                 atributo.put("decisionModificada",!afectados.isEmpty());atributo.put("ejerciciosAfectados",afectados);
                 if(nombre.equals("peso") && !afectados.isEmpty())atributo.put("regla",pesoVerificable(contexto)?"PESO_CORPORAL_DISTINTO":"PESO_ACTUAL_NO_VERIFICABLE");
+                if(nombre.equals("peso") && afectados.isEmpty() && dosis!=null
+                        && dosis.detalle().values().stream().anyMatch(d->d.motivos().contains("PESO_CORPORAL_COMPATIBLE")))
+                    atributo.put("regla","PESO_CORPORAL_COMPATIBLE");
                 evaluados.put(nombre,atributo);
             });
             var reglas=new LinkedHashSet<String>();
@@ -44,7 +47,7 @@ final class ContextoFisicoJornada {
     }
     static Evaluacion evaluar(Contexto original,Map<String,Object> declaraciones,String nivel) {
         var p=original.perfil();var hoy=original.ahora().toLocalDate();
-        boolean nacimiento=p.fechaNacimiento()!=null && !p.fechaNacimiento().isAfter(hoy) && !p.fechaNacimiento().isBefore(hoy.minusYears(120));
+        boolean nacimiento=nacimientoValido(p.fechaNacimiento(),hoy);
         Integer edad=nacimiento?Period.between(p.fechaNacimiento(),hoy).getYears():null;
         boolean peso=numeroValido(p.pesoKg(),"1","500"),talla=numeroValido(p.estaturaCm(),"50","300");
         boolean genero=p.genero()!=null && Set.of("HOMBRE","MUJER","NO_BINARIO","OTRO","NO_ESPECIFICADO").contains(p.genero());
@@ -66,6 +69,25 @@ final class ContextoFisicoJornada {
         var r=new LinkedHashMap<String,Object>();if(valor!=null)r.put("valor",valor);r.put("estado",estado);r.put("regla",regla);return r;
     }
     private static boolean numeroValido(BigDecimal n,String min,String max){return n!=null && n.compareTo(new BigDecimal(min))>=0 && n.compareTo(new BigDecimal(max))<=0;}
+    private static boolean nacimientoValido(java.time.LocalDate fecha,java.time.LocalDate hoy) {
+        return fecha!=null && !fecha.isAfter(hoy) && !fecha.isBefore(hoy.minusYears(120));
+    }
+    static void exigirPerfil(Contexto contexto) {
+        exigirPerfil(faltantesPerfil(contexto.perfil(),contexto.ahora().toLocalDate()));
+    }
+    static List<String> faltantesPerfil(PerfilResponse datos,java.time.LocalDate hoy) {
+        var faltantes = new ArrayList<String>();
+        if (!nacimientoValido(datos.fechaNacimiento(),hoy)) faltantes.add("fechaNacimiento");
+        if (!numeroValido(datos.pesoKg(),"1","500")) faltantes.add("pesoKg");
+        if (!numeroValido(datos.estaturaCm(),"50","300")) faltantes.add("estaturaCm");
+        if (!List.of("HOMBRE","MUJER","NO_BINARIO","OTRO").contains(Objects.toString(datos.genero(),""))) faltantes.add("genero");
+        if (!List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").contains(Objects.toString(datos.nivelExperiencia(),""))) faltantes.add("nivelExperiencia");
+        return List.copyOf(faltantes);
+    }
+    static void exigirPerfil(List<String> faltantes) {
+        if (!faltantes.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.PRECONDITION_REQUIRED,String.join(",",faltantes));
+    }
     static boolean pesoVerificable(Contexto c) {
         return numeroValido(c.perfil().pesoKg(),"1","500") && c.fechaPeso()!=null
             && !c.fechaPeso().toInstant().isAfter(c.ahora().toInstant()) && !c.fechaPeso().toInstant().isBefore(c.ahora().minusDays(42).toInstant());

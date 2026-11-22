@@ -40,19 +40,36 @@ public class RutinaIaController {
     @PostMapping("/jornada")
     public Map<String,Object> jornada(@AuthenticationPrincipal UsuarioResumen user,@Valid @RequestBody Jornada solicitud) {
         var perfil = training.contextoIa(user);
+        ContextoFisicoJornada.exigirPerfil(perfil.faltantes());
         if (perfil.experiencia() == null)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Completa el nivel de tu perfil.");
         return construirJornada(user, solicitud, perfil.experiencia(), null);
     }
 
     public record JornadaAutomatica(@Positive long objetivo, @Min(20) @Max(180) int minutos,
-            @NotBlank @Pattern(regexp="PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivel) {}
+            @NotBlank @Pattern(regexp="PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivel,
+            @Size(max=15) List<@NotNull @Positive Long> grupos,
+            @Size(max=100) List<@NotNull @Positive Long> sesionesReconocidas) {}
+
+    @GetMapping("/avisos-ayer")
+    public List<EntrenamientoRepository.AvisoAyer> avisosAyer(@AuthenticationPrincipal UsuarioResumen user,
+            @RequestParam String zona,@RequestParam List<Long> grupos) {
+        if (grupos.size()>15 || grupos.stream().anyMatch(id->id<=0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Grupos inválidos.");
+        return training.avisosAyer(user.idUsuario(),zona,grupos);
+    }
 
     @PostMapping("/jornada-automatica")
     public Map<String,Object> jornadaAutomatica(@AuthenticationPrincipal UsuarioResumen user,
             @Valid @RequestBody JornadaAutomatica solicitud, @RequestParam String zona) {
         var contexto = training.contextoAutomatico(user, zona);
-        return construirJornada(user, new Jornada(List.of(solicitud.objetivo()), List.of(), solicitud.minutos()),
+        ContextoFisicoJornada.exigirPerfil(contexto);
+        var grupos = solicitud.grupos()==null?List.<Long>of():solicitud.grupos();
+        var reconocidas = solicitud.sesionesReconocidas()==null?List.<Long>of():solicitud.sesionesReconocidas();
+        if (training.avisosAyer(user.idUsuario(),zona,grupos).stream()
+                .anyMatch(aviso->aviso.sesion()!=null && !reconocidas.contains(aviso.sesion())))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Revisa tus entrenamientos pendientes de ayer.");
+        return construirJornada(user, new Jornada(List.of(solicitud.objetivo()), grupos, solicitud.minutos()),
                 solicitud.nivel(), contexto);
     }
 
@@ -109,7 +126,7 @@ public class RutinaIaController {
         if(evaluacion!=null)catalogo=evaluacion.candidatos();
         var fisica = contexto == null ? null : ContextoFisicoJornada.evaluar(contexto,evaluacion.traza(),nivel);
         if(fisica!=null)contexto=fisica.contexto();
-        var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos());
+        var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos(),solicitud.grupos());
         if(seleccion!=null) {
             var motivos=new ArrayList<>(seleccion.motivos());
             motivos.addAll(evaluacion.motivos());
@@ -297,6 +314,7 @@ public class RutinaIaController {
     public Map<String,Object> generar(@AuthenticationPrincipal UsuarioResumen user,
                                       @Valid @RequestBody Preferencias preferencias) {
         var perfil = training.contextoIa(user);
+        ContextoFisicoJornada.exigirPerfil(perfil.faltantes());
         var objetivo = perfil.objetivos().stream().filter(o -> o.idObjetivo() == preferencias.objetivo())
                 .findFirst().map(o -> CatalogoRutinaIa.objetivo(o.nombre())).orElse("");
         if (objetivo.isEmpty() || perfil.experiencia() == null || perfil.disponibilidad() == null

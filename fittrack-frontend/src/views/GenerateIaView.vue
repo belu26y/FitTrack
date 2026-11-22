@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import BackLink from '../components/common/BackLink.vue'
@@ -8,13 +8,15 @@ import ExerciseVisual from '../components/ExerciseVisual.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { ApiError } from '../api/client'
 import { useMlReadiness } from '../api/mlReadiness'
-import { discardIa, generateIa, routineValid, saveIa, type AutomaticIaProposal, type RoutineExercise, type PhysicalAttributeEvaluation } from '../api/training'
+import { discardIa, generateIa, getYesterdayNotices, routineValid, saveIa, type AutomaticIaProposal, type RoutineExercise, type PhysicalAttributeEvaluation, type YesterdayNotice } from '../api/training'
 import { getExercise, metadata, type Exercise, type Metadata } from '../api/exercises'
-import { getGoals, getProfile } from '../api/profile'
+import { getGoals, getProfile, profileErrors } from '../api/profile'
+import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
 
 const { t, te, locale } = useI18n()
 const router = useRouter(), toast = useToastStore()
+const draftKey = `fittrack.routine-draft.${useAuthStore().user?.idUsuario}`
 const { state: mlState, start: prepareMl } = useMlReadiness()
 const options = ref<Metadata>(), proposal = ref<AutomaticIaProposal>()
 const loading = ref(true), error = ref(false)
@@ -22,6 +24,16 @@ const busy = ref(false), actionError = ref(''), canRetry = ref(false)
 const objective = ref(0), duration = ref<number | string>(45), customMinutes = ref<number | string>(45)
 const levels = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO']
 const experience = ref('')
+const requestedGroups = ref<number[]>([])
+const missingFields = ref<string[]>([])
+const notices = ref<YesterdayNotice[]>([])
+const reviewed = ref(false)
+const acknowledgedSessions = ref<number[]>([])
+const pendingNotice = computed(() => notices.value.some(notice =>
+  notice.sesion !== null && !acknowledgedSessions.value.includes(notice.sesion)))
+watch([objective, duration, customMinutes, experience, requestedGroups], () => {
+  notices.value = []; reviewed.value = false; acknowledgedSessions.value = []
+})
 const minutes = computed(() => duration.value === 'custom' ? Number(customMinutes.value) : Number(duration.value))
 const editing = ref<number>(), replacing = ref<number>(), confirmDiscard = ref(false)
 const title = ref<HTMLElement>(), generateButton = ref<HTMLButtonElement>(), nameInput = ref<HTMLInputElement>()
@@ -31,7 +43,7 @@ const chosenGoal = computed(() => goals.value.find(g => g.idObjetivo === objecti
 const routine = computed(() => proposal.value?.dias[0])
 const groups = computed(() => routine.value?.grupos ?? [])
 const chosenGroups = computed(() => options.value?.grupos.filter(g => groups.value.includes(g.id)) ?? [])
-const validPreferences = computed(() => !!chosenGoal.value && levels.includes(experience.value)
+const validPreferences = computed(() => !missingFields.value.length && !!chosenGoal.value && levels.includes(experience.value)
   && Number.isInteger(minutes.value) && minutes.value >= 20 && minutes.value <= 180)
 const replacementGroup = ref(0)
 const partial = computed(() => !!proposal.value && proposal.value.cantidadGenerada < proposal.value.cantidadSolicitada)
@@ -70,6 +82,10 @@ function coverageName(code: string) {
 const snapshot = ref('')
 const edited = computed(() => JSON.stringify(routine.value) !== snapshot.value)
 let alive = true
+function rememberDraft() {
+  sessionStorage.setItem(draftKey, JSON.stringify({ goal: objective.value, duration: duration.value,
+    custom: customMinutes.value, experience: experience.value, groups: requestedGroups.value }))
+}
 async function load() {
   loading.value = true; error.value = false
   try {
@@ -77,8 +93,24 @@ async function load() {
     if (alive) {
       options.value = catalog
       goals.value = activeGoals
-      objective.value = profile.objetivos.find(g => activeGoals.some(a => a.idObjetivo === g.idObjetivo))?.idObjetivo ?? 0
-      experience.value = profile.nivelExperiencia ?? ''
+      const validation = profileErrors({ ...profile, nombre: profile.nombre ?? '', apellidos: profile.apellidos ?? '',
+        nombreUsuario: profile.nombreUsuario ?? '', fechaNacimiento: profile.fechaNacimiento ?? '',
+        idsObjetivos: profile.objetivos.map(goal => goal.idObjetivo) })
+      missingFields.value = (['fechaNacimiento', 'pesoKg', 'estaturaCm', 'nivelExperiencia'] as const).filter(field => validation[field])
+      if (!['HOMBRE', 'MUJER', 'NO_BINARIO', 'OTRO'].includes(profile.genero ?? '')) missingFields.value.push('genero')
+      const draft = sessionStorage.getItem(draftKey)
+      if (draft) {
+        sessionStorage.removeItem(draftKey)
+        const saved = JSON.parse(draft)
+        objective.value = activeGoals.some(goal => goal.idObjetivo === saved.goal) ? saved.goal : 0
+        duration.value = saved.duration
+        customMinutes.value = saved.custom
+        experience.value = saved.experience || profile.nivelExperiencia || ''
+        requestedGroups.value = catalog.grupos.filter(group => saved.groups.includes(group.id)).map(group => group.id)
+      } else {
+        objective.value ||= profile.objetivos.find(g => activeGoals.some(a => a.idObjetivo === g.idObjetivo))?.idObjetivo ?? 0
+        experience.value ||= profile.nivelExperiencia ?? ''
+      }
     }
   } catch {
     if (alive) error.value = true
@@ -90,14 +122,23 @@ async function perform(action: () => Promise<void>, generation = false) {
   try { await action() }
   catch (e) {
     const status = e instanceof ApiError ? e.status : 0
-    actionError.value = !generation ? 'actionError' : status === 503 ? 'unavailable' : status === 502 ? 'invalid' : status === 422 ? 'noProposal' : 'actionError'
+    actionError.value = !generation ? 'actionError' : status === 503 ? 'unavailable' : status === 502 ? 'invalid' : status === 422 ? 'noProposal' : status === 428 ? 'profileRequired' : status === 409 ? 'reviewYesterday' : 'actionError'
+    if (generation && status === 409) { reviewed.value = false; acknowledgedSessions.value = [] }
+    if (generation && status === 428) await load()
     canRetry.value = generation && (status === 0 || status === 503 || status === 504)
     if (canRetry.value) prepareMl()
   } finally { busy.value = false }
 }
 const generate = () => perform(async () => {
   if (!validPreferences.value || routine.value || mlState.value !== 'ready') return
-  const generated = await generateIa({ objetivo: objective.value, minutos: minutes.value, nivel: experience.value })
+  if (requestedGroups.value.length && !reviewed.value) {
+    notices.value = await getYesterdayNotices(requestedGroups.value)
+    reviewed.value = true
+    if (notices.value.length) return
+  }
+  if (pendingNotice.value) return
+  const generated = await generateIa({ objetivo: objective.value, minutos: minutes.value, nivel: experience.value,
+    ...(requestedGroups.value.length ? { grupos: requestedGroups.value, sesionesReconocidas: acknowledgedSessions.value } : {}) })
   if (!alive) return
   originalReps.value = Object.fromEntries((generated.dias[0]?.ejercicios ?? []).map(e => [e.idEjercicio, e.repsMax]))
   originalDose.value = Object.fromEntries((generated.dias[0]?.ejercicios ?? []).map(e => [e.idEjercicio, doseSignature(e)]))
@@ -112,6 +153,10 @@ const generate = () => perform(async () => {
     } catch { /* The proposal already carries a catalog name and group fallback. */ }
   }))
 }, true)
+function continueWithoutTraining(session: number) {
+  acknowledgedSessions.value = [...acknowledgedSessions.value, session]
+  if (!pendingNotice.value) void generate()
+}
 const save = () => perform(async () => {
   if (!proposal.value || !routine.value || !canSave.value) return
   await saveIa(proposal.value.id, routine.value)
@@ -167,6 +212,17 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
         </button>
       </section>
       <template v-else>
+        <section v-if="missingFields.length" class="ia-panel ia-notice">
+          <p role="status">
+            {{ t('routineIa.profileRequired') }}
+          </p>
+          <ul>
+            <li v-for="field in missingFields" :key="field">
+              {{ t('profile.fields.' + field) }}
+            </li>
+          </ul>
+          <RouterLink class="primary" to="/app/perfil" @click="rememberDraft">{{ t('round.goProfile') }}</RouterLink>
+        </section>
         <section v-if="actionError && (!canRetry || mlState === 'ready')" class="ia-panel ia-notice ia-error">
           <p role="alert">
             {{ t(`routineIa.${actionError}`) }}
@@ -207,10 +263,36 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 </select>
               </label>
             </div>
+            <fieldset class="ia-choice">
+              <legend>{{ t('routineIa.optionalGroups') }}</legend>
+              <div class="ia-chips">
+                <label v-for="group in options.grupos" :key="group.id" class="ia-chip">
+                  <input v-model="requestedGroups" type="checkbox" :value="group.id" :disabled="requestedGroups.length >= 15 && !requestedGroups.includes(group.id)">
+                  {{ catalogName(group) }}
+                </label>
+              </div>
+            </fieldset>
+            <aside v-for="notice in notices" :key="notice.estado + (notice.sesion ?? '')" class="ia-notice">
+              <p role="status">
+                {{ t('routineIa.yesterday.' + notice.estado, { groups: notice.grupos.map(id => catalogName(options?.grupos.find(group => group.id === id))).join(', ') }) }}
+              </p>
+              <button v-if="notice.estado === 'PROGRAMADO'" type="button" class="text-button" :aria-label="t('routineIa.dismissNotice')" @click="notices = notices.filter(item => item !== notice)">
+                ×
+              </button>
+              <RouterLink v-if="notice.sesion !== null" :to="{ name: 'session-complete', params: { id: notice.sesion } }" @click="rememberDraft">
+                {{ t('routineIa.completeYesterday') }}
+              </RouterLink>
+              <button
+                v-if="notice.sesion !== null && !acknowledgedSessions.includes(notice.sesion)" type="button"
+                class="secondary" :disabled="busy || !validPreferences || mlState !== 'ready'" @click="continueWithoutTraining(notice.sesion)"
+              >
+                {{ t('routineIa.skipYesterday') }}
+              </button>
+            </aside>
             <div class="ia-actions">
-              <button ref="generateButton" class="primary" :disabled="busy || !validPreferences || mlState !== 'ready'">
+              <button v-if="!pendingNotice" ref="generateButton" class="primary" :disabled="busy || !validPreferences || mlState !== 'ready'">
                 <span v-if="busy" class="ia-spinner" aria-hidden="true" />
-                {{ t(busy ? 'routineIa.generating' : 'routineIa.generate') }}
+                {{ t(busy ? 'routineIa.generating' : notices.length ? 'routineIa.generateAnyway' : 'routineIa.generate') }}
               </button>
               <span v-if="busy" class="sr-only" role="status">{{ t('routineIa.generating') }}</span>
             </div>
@@ -223,24 +305,25 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               <div>
                 <h2 ref="title" tabindex="-1">
                   {{ t('routineIa.result') }}
-                </h2><p>{{ t(proposal.modeloAplicado ? 'routineIa.modelDescription' : 'routineIa.domainDescription') }}</p>
+                </h2><p>{{ t('routineIa.proposalDescription') }}</p>
               </div>
               <span class="ia-chip">{{ t(partial ? 'routineIa.partial' : 'routineIa.complete') }}</span>
             </header>
             <details v-if="proposal.contextoIndividual || proposal.evaluacionFisica" class="ia-context">
               <summary>{{ t('routineIa.contextTitle') }}</summary>
-              <p>{{ t('routineIa.contextOrigin') }}</p>
               <section v-if="proposal.evaluacionFisica" class="ia-physical-evaluation">
-                <p>{{ t('physicalContext.phase') }}</p>
                 <ul>
                   <li v-for="(attribute, name) in proposal.evaluacionFisica.atributos" :key="name" class="ia-physical-attribute">
                     <strong>{{ t('routineIa.attributes.' + name) }}: {{ physicalValue(String(name), attribute) }}</strong>
-                    <p>{{ t('physicalContext.states.' + attribute.estado) }}<span v-if="attribute.fecha"> · {{ t('physicalContext.measuredAt', { date: new Date(attribute.fecha).toLocaleDateString(locale) }) }}</span></p>
+                    <p v-if="attribute.fecha || !['VALIDO', 'AUSENTE'].includes(attribute.estado)">
+                      <span v-if="!['VALIDO', 'AUSENTE'].includes(attribute.estado)">{{ t('physicalContext.states.' + attribute.estado) }} </span>
+                      <span v-if="attribute.fecha">{{ t('physicalContext.measuredAt', { date: new Date(attribute.fecha).toLocaleDateString(locale) }) }}</span>
+                    </p>
                     <p>{{ t('physicalContext.rules.' + attribute.regla) }}</p>
                     <p v-if="attribute.decisionModificada">
                       {{ t('physicalContext.evidenceChanged', { exercises: attribute.ejerciciosAfectados.map(contextExerciseName).join(', ') }) }}
                     </p>
-                    <p v-else>
+                    <p v-else-if="attribute.regla !== 'PESO_CORPORAL_COMPATIBLE'">
                       {{ t('physicalContext.noChange') }}
                     </p>
                   </li>
@@ -261,12 +344,6 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                     {{ contextExerciseName(Number(id)) }}: {{ reasons.map(reason => t('physicalContext.exclusions.' + reason)).join('; ') }}
                   </li>
                 </ul>
-                <p>{{ t('physicalContext.dosageRules') }}</p>
-                <ul>
-                  <li v-for="rule in proposal.evaluacionFisica.reglasDosificacion" :key="rule">
-                    {{ t('dosage.reasons.' + rule) }}
-                  </li>
-                </ul>
               </section>
               <ul v-else>
                 <li v-for="(attribute, name) in proposal.contextoIndividual?.atributosFisicos" :key="name">
@@ -275,7 +352,6 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <span v-if="!attribute.presente"> {{ t('routineIa.attributeMissing') }}</span>
                 </li>
               </ul>
-              <p>{{ t('routineIa.rulesOrigin') }}</p>
             </details>
             <ul v-if="proposal.motivos?.length" class="ia-motivos">
               <li v-for="reason in proposal.motivos" :key="reason">
@@ -289,9 +365,6 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
             <p>{{ t('routineIa.estimateBasis') }}</p>
             <aside v-if="proposal.presupuestoTiempo" class="ia-time-explanation">
               <p>{{ t('dosage.timeLimit', { available: minutes, selected: routine.ejercicios.length }) }}</p>
-              <p v-if="proposal.presupuestoTiempo.candidatosNoSeleccionados > 0">
-                {{ t('dosage.extraCandidates') }}
-              </p>
             </aside>
             <dl class="ia-facts ia-result-facts">
               <div><dt>{{ t('routineIa.goal') }}</dt><dd>{{ chosenGoal ? nameOf(chosenGoal.nombre) : '—' }}</dd></div>
@@ -341,7 +414,7 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <div><dt>{{ t('routineIa.reps') }}</dt><dd>{{ e.repsMin }}–{{ e.repsMax }}</dd></div>
                   <div><dt>{{ t('routineIa.rest') }}</dt><dd>{{ e.descanso }} s</dd></div>
                 </dl>
-                <section v-if="dosage(e)" class="ia-dosage" :aria-label="t('dosage.title')">
+                <div v-if="dosage(e)" class="ia-dosage">
                   <p>{{ t('dosage.duration', { seconds: dosage(e)?.segundos }) }}</p>
                   <p>{{ t('dosage.history', { state: t('dosage.states.' + dosage(e)?.historial.estado), days: dosage(e)?.historial.dias }) }}</p>
                   <p v-if="dosage(e)?.rir?.estado === 'REFERENCIA_REPETIDA'" class="rir-reference">
@@ -353,15 +426,18 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <p v-else>
                     {{ t('dosage.effort') }}
                   </p>
-                  <ul>
-                    <li v-for="reason in dosage(e)?.seleccion" :key="reason">
-                      {{ t('dosage.reasons.' + reason) }}
-                    </li>
-                    <li v-for="reason in dosage(e)?.motivos" :key="reason">
-                      {{ t('dosage.reasons.' + reason) }}
-                    </li>
-                  </ul>
-                </section>
+                  <details v-if="dosage(e)?.seleccion.length || dosage(e)?.motivos.length">
+                    <summary>{{ t('dosage.title') }}</summary>
+                    <ul>
+                      <li v-for="reason in dosage(e)?.seleccion.filter(reason => te('dosage.reasons.' + reason))" :key="reason">
+                        {{ t('dosage.reasons.' + reason) }}
+                      </li>
+                      <li v-for="reason in dosage(e)?.motivos" :key="reason">
+                        {{ t('dosage.reasons.' + reason) }}
+                      </li>
+                    </ul>
+                  </details>
+                </div>
                 <p v-else-if="proposal.dosificacion?.[e.idEjercicio]">
                   {{ t('dosage.edited') }}
                 </p>

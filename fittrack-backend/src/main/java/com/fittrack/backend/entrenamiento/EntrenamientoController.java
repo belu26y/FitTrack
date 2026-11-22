@@ -28,7 +28,7 @@ public class EntrenamientoController {
     @PutMapping("/rutinas/{id}") public ResponseEntity<?> update(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@Valid @RequestBody Rutina r) { return ok(service.saveRoutine(u.idUsuario(),id,r)); }
     @DeleteMapping("/rutinas/{id}") public ResponseEntity<?> archive(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { service.archive(u.idUsuario(),id); return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build(); }
     @GetMapping("/plan-actual") public ResponseEntity<?> plan(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.plan(u.idUsuario())); }
-    @PutMapping("/plan-actual") public ResponseEntity<?> plan(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody Plan p) { return ok(service.savePlan(u.idUsuario(),p)); }
+    @PutMapping("/plan-actual") public ResponseEntity<?> plan(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody Plan p,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.savePlan(u.idUsuario(),p,zona)); }
     @GetMapping("/entrenamiento-hoy") public ResponseEntity<?> today(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.today(u.idUsuario(),zona)); }
     @GetMapping("/sesiones/actual") public ResponseEntity<?> current(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.current(u.idUsuario())); }
     @PostMapping("/sesiones") public ResponseEntity<?> start(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona,@RequestParam(defaultValue="es") String idioma) { return ok(service.start(u.idUsuario(),zona,idioma)); }

@@ -86,11 +86,12 @@ class PersonalizacionJornadaTests {
         assertFalse(propuestaJoven.motivos().contains("PROGRESION_MAYORES"));
     }
 
-    @Test void descansoPlanificadoGeneraAlternativaFocalizada() {
+    @Test void descansoPlanificadoInformaSinReducirGrupos() {
         var ctx = new PersonalizacionJornada.Contexto(AHORA,perfil(null,null,null,null,3),
                 List.of(),List.of(),List.of(),GRUPOS,true,false,false);
         var resultado = PersonalizacionJornada.seleccionar(ctx,CATALOGO,"INTERMEDIO",60);
-        assertEquals(1,resultado.grupos().size());
+        var diaNormal = new PersonalizacionJornada.Contexto(AHORA,ctx.perfil(),List.of(),List.of(),List.of(),GRUPOS,false,false,false);
+        assertEquals(PersonalizacionJornada.seleccionar(diaNormal,CATALOGO,"INTERMEDIO",60).grupos(),resultado.grupos());
         assertTrue(resultado.motivos().contains("DESCANSO_PLANIFICADO"));
     }
 

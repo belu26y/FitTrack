@@ -158,7 +158,21 @@ class _MainShellState extends State<MainShell> {
                       MaterialPageRoute(
                         builder: (_) => AiRoutineScreen(
                           training,
-                          onProfile: () => select(4),
+                          onProfile: () async {
+                            await Navigator.of(context).push<void>(
+                              MaterialPageRoute(
+                                builder: (profileContext) => Scaffold(
+                                  body: SafeArea(
+                                    child: ProfileScreen(
+                                      profile,
+                                      onBack: () => Navigator.pop(profileContext),
+                                      onSaved: (_) => Navigator.pop(profileContext),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),

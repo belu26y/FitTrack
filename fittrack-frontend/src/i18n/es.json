@@ -22,11 +22,22 @@
     }
   },
   "routineIa": {
+    "profileRequired": "Completa estos datos del perfil para generar tu rutina.",
+    "optionalGroups": "Músculos que quieres entrenar (opcional)",
+    "dismissNotice": "Cerrar aviso",
+    "completeYesterday": "Completar entrenamiento",
+    "skipYesterday": "No entrené · Generar rutina",
+    "generateAnyway": "Generar de todos modos",
+    "reviewYesterday": "Revisa tus entrenamientos pendientes de ayer y vuelve a intentarlo.",
+    "yesterday": {
+      "COMPLETADO": "Ayer entrenaste {groups}. Te recomendamos elegir otros músculos hoy para darles tiempo de recuperarse.",
+      "PROGRAMADO": "Ayer tenías programado entrenar {groups}. Puedes elegirlos hoy si no los trabajaste. Si entrenaste fuera de FITTRACK, considera cómo te has recuperado.",
+      "INCOMPLETO": "Ayer comenzaste a entrenar {groups}, pero quedaron resultados pendientes. ¿Llegaste a realizarlo?"
+    },
     "bodyweightHistory": "Registraste este ejercicio en {days} día(s). El historial confirma la ejecución, pero no permite comparar el rendimiento en las mismas condiciones.",
     "bodyweightEvidence": "Hay ejecución comparable en {days} días para este ejercicio corporal, con igual peso medido, asistencia y variante. La comparación no estima fuerza ni una carga externa.",
     "contextTitle": "Qué información influyó y qué falta",
-    "contextOrigin": "Las capacidades y el ajuste de equipos son declaraciones tuyas, no certificaciones. El historial procede de tus entrenamientos registrados.",
-    "attributeMissing": "No declarado.",
+    "attributeMissing": "No declarado",
     "attributes": {
       "edad": "Edad",
       "peso": "Peso corporal",
@@ -38,9 +49,8 @@
       "CONTEXTO_SIN_AJUSTE_AUTOMATICO": "es contexto; no cambia por sí sola ejercicios, series o cargas.",
       "SIN_MEDICION_FECHADA_VARIANTE_ASISTENCIA": "no se usa para calcular cargas: faltan mediciones fechadas, variante y asistencia.",
       "SIN_DIMENSIONES_VERIFICADAS_EQUIPO": "no determina el ajuste: faltan dimensiones verificadas del equipo y comprobación individual.",
-      "FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD": "se conserva en el perfil; no se usa para inferir fuerza ni como predictor del modelo."
+      "FUERA_DEL_MODELO_NO_INFIERE_CAPACIDAD": "Se guarda en tu perfil y no se usa para inferir fuerza."
     },
-    "rulesOrigin": "Las reglas seleccionan grupos, aplican restricciones y estiman tiempo. Random Forest prioriza ejercicios cuando dispone de sus nueve variables; no utiliza tus cuatro atributos físicos. La recuperación es orientativa, no una medición fisiológica.",
     "loadReasons": {
       "CORPORAL_PESO_INSUFICIENTE": "Falta el peso corporal medido en la fecha del entrenamiento.",
       "CORPORAL_ASISTENCIA_DESCONOCIDA": "Falta confirmar si hubo asistencia. Registra cero si entrenaste sin ella.",
@@ -61,8 +71,8 @@
       "CONFIGURACION_INCOMPATIBLE": "El historial reciente mezcla configuraciones o no repite la última en suficientes sesiones."
     },
     "loadEvidence": "Referencia del {date}, con al menos {reps} repeticiones por serie comparable.",
-    "contextLimits": "La capacidad y el ajuste de equipos no se estiman a partir del género, peso corporal o estatura.",
-    "estimateBasis": "La duración estima series, repeticiones, descansos, transiciones y preparación.",
+    "contextLimits": "La rutina es orientativa. Ajusta los ejercicios a tu comodidad y al equipo que tengas.",
+    "estimateBasis": "El tiempo estimado incluye las series, las pausas, la preparación y los cambios de ejercicio.",
     "customDuration": "Minutos personalizados (20–180)",
     "uncovered": "Grupos sin cobertura en la propuesta inicial: {groups}.",
     "loadReference": "Referencia orientativa: {kg} kg, a partir de {days} días comparables del mismo ejercicio. Ajusta según tu esfuerzo actual.",
@@ -75,7 +85,7 @@
       "EQUIPO_DISPONIBLE": "Se filtraron los ejercicios según el equipo que declaraste.",
       "INICIO_GRADUAL": "Tu preferencia de inicio gradual limita la propuesta a dos series por ejercicio.",
       "PROGRESION_MAYORES": "En el inicio gradual, aumenta la actividad a medida que toleres las sesiones y usa variantes estables que puedas realizar con control.",
-      "DESCANSO_PLANIFICADO": "Hoy figura como descanso en tu plan. Si decides entrenar, considera esta alternativa de un solo grupo.",
+      "DESCANSO_PLANIFICADO": "Hoy figura como descanso en tu plan. Si decides entrenar, empieza con un esfuerzo que puedas controlar.",
       "PLAN_HOY": "Se priorizó la asignación pendiente de hoy.",
       "PLAN_PROXIMO": "Se tuvieron en cuenta las próximas asignaciones del plan.",
       "TRABAJO_RECIENTE": "El orden de los grupos tuvo en cuenta el trabajo muscular reciente.",
@@ -88,7 +98,7 @@
       "EQUIPO_INCOMPATIBLE": "Se excluyeron ejercicios asociados al equipo concreto que declaraste incompatible.",
       "VARIANTE_SIN_RELACION": "Se omitió un ejercicio para el que necesitas una variante; no hay una relación verificada en el catálogo.",
       "VARIANTE_SOLICITADA": "Se consideraron variantes relacionadas en el catálogo, respetando las demás restricciones.",
-      "EXPERIENCIA_DECLARADA": "Tu experiencia autodeclarada se usa para desempatar opciones comparables; no certifica técnica ni fuerza."
+      "EXPERIENCIA_DECLARADA": "Tus respuestas sobre qué ejercicios has probado ayudan a elegir entre opciones similares."
     },
     "preparing": "Preparando el generador inteligente de rutinas…",
     "starting": "El servicio se está iniciando. Puedes seguir completando el formulario.",
@@ -97,8 +107,7 @@
     "secondary": "Secundarios",
     "groups": "Grupos musculares",
     "estimated": "{estimated} min estimados de {available} disponibles",
-    "modelDescription": "FitTrack combinó la priorización del modelo con reglas de cobertura y duración.",
-    "domainDescription": "FitTrack usó reglas de catálogo, nivel y duración para esta propuesta.",
+    "proposalDescription": "Elegimos ejercicios según tu objetivo, experiencia, grupos musculares y tiempo disponible.",
     "missingGroups": "Sin cobertura con estas preferencias: {groups}.",
     "subtitle": "Crea una propuesta orientativa basada en tus objetivos, nivel y preferencias.",
     "profile": "Datos del perfil",
@@ -120,7 +129,7 @@
     "partialDescription": "Encontramos {found} de {requested} ejercicios compatibles. Puedes continuar con esta propuesta o ajustar tus preferencias.",
     "continue": "Continuar",
     "adjust": "Ajustar preferencias",
-    "guidance": "Esta rutina es una propuesta orientativa generada con asistencia de IA. Puedes modificarla antes de guardarla.",
+    "guidance": "Empieza con una carga que puedas controlar y aumenta de forma gradual. Puedes editar la rutina antes de guardarla.",
     "name": "Nombre de la rutina",
     "sets": "Series",
     "reps": "Repeticiones",
@@ -751,11 +760,11 @@
     "save": "Guardar evaluación"
   },
   "dosage": {
-    "title": "Dosificación orientativa",
+    "title": "Detalles de la propuesta",
     "duration": "Estimación por ejercicio: {seconds} s, incluida la transición.",
     "history": "Historial: {state}. Días comparables: {days}.",
-    "effort": "No hay RIR histórico elegible para este ejercicio. No se infiere esfuerzo ni se aumentan kilogramos.",
-    "edited": "Has ajustado la dosificación. La explicación inicial ya no describe estos valores.",
+    "effort": "Empieza con un esfuerzo que puedas controlar.",
+    "edited": "Editaste esta parte de la rutina. Los motivos describen la propuesta inicial.",
     "states": {
       "SIN_HISTORIAL": "sin registros",
       "INSUFICIENTE": "evidencia insuficiente",
@@ -764,7 +773,7 @@
       "PESO_ACTUAL_DISTINTO": "peso corporal medido distinto",
       "CONTRADICTORIO": "registros variables o contradictorios",
       "CONFIGURACION_ACTUAL_DISTINTA": "equipo actual declarado distinto",
-      "PESO_ACTUAL_NO_VERIFICABLE": "peso actual sin verificar"
+      "PESO_ACTUAL_NO_VERIFICABLE": "falta un peso reciente con fecha"
     },
     "reasons": {
       "OBJETIVO_NIVEL": "Rango inicial según objetivo y experiencia pertinente.",
@@ -773,19 +782,17 @@
       "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE": "Punto de partida inicial: faltan sesiones comparables suficientes.",
       "EJERCICIO_NO_PROBADO": "Declaraste que no has probado este ejercicio: se propone una serie inicial de familiarización. No implica incapacidad ni una limitación de salud. Puedes actualizarlo en tu evaluación del perfil.",
       "CAPACIDAD_NO_CONFIRMADA": "Sin capacidad declarada o historial suficiente: rango inicial reducido.",
-      "CAPACIDAD_AUTODECLARADA_NO_CERTIFICADA": "Se consultó tu capacidad declarada; no es una certificación.",
+      "CAPACIDAD_AUTODECLARADA_NO_CERTIFICADA": "Tuvimos en cuenta que ya has realizado este ejercicio.",
       "INICIO_GRADUAL": "Tu preferencia de inicio gradual limita las series.",
       "EXPOSICION_RECIENTE": "El trabajo muscular reciente reduce series y conserva descanso.",
       "DESCANSO_PLANIFICADO": "Tu planificación indica descanso: alternativa de volumen reducido.",
       "PRESUPUESTO_TIEMPO": "Series reducidas para respetar el tiempo; no se acorta el descanso.",
-      "ORDEN_RANKING_HIBRIDO": "Orden conservado del ranking híbrido: cobertura, prioridades RF y preferencias.",
-      "NIVEL_GRUPOS_COMPATIBLES": "Ejercicio compatible con el nivel y los grupos seleccionados por el servidor.",
       "EQUIPO_DISPONIBLE": "Compatible con el equipamiento que declaraste disponible.",
       "DECLARACION_O_VARIANTE": "Se consideraron tus declaraciones o variantes verificadas.",
-      "PESO_ACTUAL_NO_VERIFICABLE": "Sin peso actual fechado y válido: no se traslada la dosificación corporal previa."
+      "PESO_ACTUAL_NO_VERIFICABLE": "Falta un peso reciente con fecha verificable para comparar tus sesiones de peso corporal.",
+      "PESO_CORPORAL_COMPATIBLE": "Tu peso actual permitió usar sesiones anteriores como referencia para este ejercicio."
     },
-    "timeLimit": "Los {available} minutos son un límite máximo. Se seleccionaron {selected} ejercicios y su dosificación individual puede dar una sesión más corta. No se añaden series para llenar tiempo.",
-    "extraCandidates": "Hay otros candidatos compatibles, pero no se incluyen todos por disponer de más tiempo. Se conserva la selección acotada del motor y tus restricciones."
+    "timeLimit": "Tu límite máximo es de {available} minutos. La sesión puede durar menos con los {selected} ejercicios propuestos."
   },
   "rir": {
     "label": "Repeticiones en reserva (RIR), opcional",
@@ -797,7 +804,6 @@
     "insufficient": "Hay RIR registrados, pero faltan respuestas repetidas suficientes o condiciones comparables. No se realiza un ajuste por RIR."
   },
   "physicalContext": {
-    "phase": "Evaluación realizada antes de seleccionar ejercicios y dosificar. Las reglas pertenecen a Spring; estos datos físicos no son predictores del Random Forest.",
     "values": {
       "edad": "{value} años",
       "peso": "{value} kg",
@@ -811,30 +817,28 @@
       "NO_ESPECIFICADO": "No especificado"
     },
     "states": {
-      "VALIDO": "Dato válido para la evaluación.",
-      "AUSENTE": "Dato no declarado; no se inventa.",
-      "INVALIDO": "Dato fuera de la validación del perfil; se omite para este ajuste.",
+      "INVALIDO": "Revisa este dato en tu perfil.",
       "SIN_FECHA": "Peso sin fecha verificable.",
       "FECHA_FUTURA": "Fecha de medición futura; no se usa para comparar.",
-      "ANTIGUO": "Medición fuera de la ventana de comparabilidad de 42 días."
+      "ANTIGUO": "La medición tiene más de 42 días."
     },
     "rules": {
-      "EXPERIENCIA_CAPACIDAD_NO_EDAD": "La edad se calcula en tu zona horaria. La experiencia y capacidad individual orientan la dosis; la edad sola no justifica reducirla ni aumentarla.",
-      "PESO_SOLO_COMPARABILIDAD": "El peso se evalúa para comparar ejercicios corporales con registros propios; no calcula fuerza ni carga externa.",
-      "PESO_CORPORAL_DISTINTO": "El peso actual difiere del registrado en la ejecución corporal. No se traslada automáticamente esa dosificación.",
-      "PESO_ACTUAL_NO_VERIFICABLE": "Sin un peso actual válido y fechado no se confirma la comparabilidad corporal. Se aplica el punto de partida según experiencia y capacidad, sin inventar kilos.",
-      "SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO": "La estatura se valida. Sin dimensiones verificadas del equipo no se inventan límites por talla; prevalecen el ajuste y las restricciones que declaraste.",
-      "GENERO_NO_DETERMINA_CAPACIDAD": "El género declarado se evaluó. No se usa para inferir fuerza, capacidad ni restricciones; se conserva la recomendación basada en evidencia individual."
+      "EXPERIENCIA_CAPACIDAD_NO_EDAD": "Usamos tu experiencia y tus registros de entrenamiento para ajustar el esfuerzo inicial.",
+      "PESO_SOLO_COMPARABILIDAD": "Tu peso sirve para comparar registros del mismo ejercicio de peso corporal.",
+      "PESO_CORPORAL_COMPATIBLE": "Tu peso actual coincide con el de sesiones que usamos como referencia.",
+      "PESO_CORPORAL_DISTINTO": "Tu peso actual difiere del que registraste en esas sesiones.",
+      "PESO_ACTUAL_NO_VERIFICABLE": "Falta un peso reciente con fecha verificable para comparar tus sesiones de peso corporal.",
+      "SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO": "Para el equipo, usamos lo que indicaste sobre si puedes ajustarlo a tu medida.",
+      "GENERO_NO_DETERMINA_CAPACIDAD": "El género se guarda en tu perfil. Los ajustes se basan en tu experiencia y tus entrenamientos registrados."
     },
     "measuredAt": "Medición: {date}",
-    "evidenceChanged": "Cambió la decisión de comparabilidad corporal en: {exercises}. La dosificación aplicada se muestra en cada ejercicio.",
-    "noChange": "Este dato no produjo un ajuste individual por sí solo.",
+    "evidenceChanged": "El historial no sirvió para repetir las series y repeticiones anteriores en {exercises}.",
+    "noChange": "Sin ajuste por este dato.",
     "experience": "Experiencia registrada: {registered}. Nivel confirmado: {confirmed}.",
     "limitedEquipment": "Selección limitada al equipo disponible declarado.",
     "unrestrictedEquipment": "Sin una limitación de equipo declarada; no se infiere disponibilidad por edad, talla o género.",
-    "history": "Se consultaron {sets} series históricas y {exposures} registros de exposición muscular. Consultar no significa que todos sean comparables.",
-    "noCapability": "Sin declaraciones de capacidad aplicables a los ejercicios seleccionados; no se asume capacidad certificada.",
-    "dosageRules": "Reglas realmente aplicadas a la dosificación original:",
+    "history": "Revisamos {sets} series y {exposures} registros de trabajo muscular reciente.",
+    "noCapability": "Puedes indicar en tu perfil qué ejercicios has probado para ajustar el punto de partida.",
     "exerciseId": "Ejercicio {id}",
     "capabilities": {
       "PUEDO": "Puedo realizarlo (autodeclarado)",
@@ -843,7 +847,7 @@
       "DESCONOCIDA": "Sin experiencia declarada"
     },
     "declarations": {
-      "DECLARADO_NO_CERTIFICADO": "Declaración, no certificación de capacidad",
+      "DECLARADO_NO_CERTIFICADO": "Según tu respuesta",
       "FECHA_FUTURA": "Declaración futura: no aporta preferencia positiva"
     },
     "exclusions": {

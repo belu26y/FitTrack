@@ -21,6 +21,9 @@ class ContextoFisicoJornadaTests {
     @Test void edadSeRecalculaEnFechaLocalSinConfiarEnEdadDerivadaAnterior() {
         var e=evaluate(contexto("2000-11-19","70","165","MUJER",NOW.toOffsetDateTime()));
         assertEquals(25,e.contexto().perfil().edad());assertEquals("ANTES_SELECCION_Y_DOSIFICACION",e.respuesta(null).get("fase"));
+        var cumpleHoy=NOW.toLocalDate().minusYears(26);
+        assertEquals(26,evaluate(contexto(cumpleHoy.toString(),"70","165","MUJER",NOW.toOffsetDateTime())).contexto().perfil().edad());
+        assertEquals(25,evaluate(contexto(cumpleHoy.plusDays(1).toString(),"70","165","MUJER",NOW.toOffsetDateTime())).contexto().perfil().edad());
     }
     @Test void datosInvalidosSeOmitenEnMemoriaSinBloquearLaGeneracionNiInventarValores(){
         var original=contexto("2027-01-01","900","400","DESCONOCIDO",NOW.plusDays(1).toOffsetDateTime());var e=evaluate(original);
@@ -29,7 +32,10 @@ class ContextoFisicoJornadaTests {
         assertEquals(new BigDecimal("900"),original.perfil().pesoKg(),"Stored source is never rewritten");
     }
     @Test void pesoSinFechaAntiguoFuturoOAusenteNoTrasladaLaDosisCorporal(){
-        var fresh=contexto("1995-01-01","70","165","MUJER",NOW.toOffsetDateTime());assertEquals(3,f.dose(fresh,"PUEDO",true).series());
+        var fresh=evaluate(contexto("1995-01-01","70","165","MUJER",NOW.toOffsetDateTime()));
+        var withReference=f.run(fresh.contexto(),"PUEDO",true,45,1);
+        assertEquals(3,withReference.detalle().get(1L).series());
+        assertEquals("PESO_CORPORAL_COMPATIBLE",attribute(fresh.respuesta(withReference),"peso").get("regla"));
         for(var c:List.of(contexto("1995-01-01","70","165","MUJER",null),contexto("1995-01-01","70","165","MUJER",NOW.minusDays(43).toOffsetDateTime()),contexto("1995-01-01","70","165","MUJER",NOW.plusSeconds(1).toOffsetDateTime()),contexto("1995-01-01",null,"165","MUJER",NOW.toOffsetDateTime()))){
             var e=evaluate(c);var r=f.run(e.contexto(),"PUEDO",true,45,1);var d=r.detalle().get(1L);
             assertEquals(2,d.series());assertEquals("PESO_ACTUAL_NO_VERIFICABLE",d.historial().estado());assertEquals(9,d.historial().registros().size());

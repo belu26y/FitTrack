@@ -13,7 +13,7 @@ class AiRoutineScreen extends StatefulWidget {
   const AiRoutineScreen(this.repository, {required this.onProfile, super.key});
 
   final TrainingRepository repository;
-  final VoidCallback onProfile;
+  final Future<void> Function() onProfile;
 
   @override
   State<AiRoutineScreen> createState() => _AiRoutineScreenState();
@@ -23,6 +23,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
   Json? profile, proposal;
   List<Json> catalog = [], objectives = [];
   final groups = <int>{}, goals = <int>{};
+  List<String> missingProfile = [];
   bool busy = false, ready = false, loading = true, blocked = false;
   bool generationError = false;
   int? error;
@@ -54,12 +55,15 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         for (final goal in activeGoals) {'id': goal.id, 'nombre': goal.name},
       ];
       final initial = (context['objetivos'] as List).cast<Json>();
-      goals.addAll(
-        initial
-            .map((g) => g['idObjetivo'] as int)
-            .where((id) => objectives.any((g) => g['id'] == id)),
-      );
-      blocked = context['experiencia'] == null || initial.isEmpty;
+      missingProfile = (context['faltantes'] as List? ?? []).whereType<String>().toList();
+      if (goals.isEmpty) {
+        goals.addAll(
+          initial
+              .map((g) => g['idObjetivo'] as int)
+              .where((id) => objectives.any((g) => g['id'] == id)),
+        );
+      }
+      blocked = missingProfile.isNotEmpty || context['experiencia'] == null || initial.isEmpty;
       if (!blocked) {
         final health = await widget.repository.aiHealth();
         ready = health['estado'] == 'OK';
@@ -153,11 +157,20 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                 FittrackPanel(
                   child: Column(
                     children: [
-                      Text(s.iaGoalsRequired),
+                      Text(missingProfile.isEmpty ? s.iaGoalsRequired : s.iaProfileRequired),
+                      for (final field in missingProfile)
+                        Text(switch (field) {
+                          'fechaNacimiento' => s.profilefields_fechaNacimiento,
+                          'pesoKg' => s.profilefields_pesoKg,
+                          'estaturaCm' => s.profilefields_estaturaCm,
+                          'genero' => s.iaDeclaredGender,
+                          'nivelExperiencia' => s.profilefields_nivelExperiencia,
+                          _ => '',
+                        }),
                       TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          widget.onProfile();
+                          onPressed: () async {
+                            await widget.onProfile();
+                            if (mounted) await load();
                         },
                         child: Text(s.iaGoProfile),
                       ),

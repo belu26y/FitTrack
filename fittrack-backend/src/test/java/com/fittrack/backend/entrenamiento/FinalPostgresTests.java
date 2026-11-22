@@ -355,7 +355,57 @@ class FinalPostgresTests {
                 .andExpect(jsonPath("$.ejercicios[0].registros[0].unidad").value("LB"));
     }
 
+    void perfilIaCompleto(long usuario) {
+        jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,nivel_experiencia,estatura_cm,genero) VALUES (?,'Fixture avanzada','1990-01-01','AVANZADO',165,'MUJER')",usuario);
+        jdbc.update("INSERT INTO mediciones_corporales(id_usuario,peso_kg) VALUES (?,70)",usuario);
+    }
+
+    @Test void generacionRechazaPerfilIncompletoAntesDeCrearSolicitud() throws Exception {
+        long goal=jdbc.queryForObject("SELECT min(id_objetivo) FROM objetivos",Long.class);
+        write("POST","/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz",
+                "{\"objetivo\":"+goal+",\"minutos\":45,\"nivel\":\"INTERMEDIO\"}")
+                .andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.detail").value("fechaNacimiento,pesoKg,estaturaCm,genero,nivelExperiencia"));
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM solicitudes_rutina_ia WHERE id_usuario=?",Integer.class,user));
+    }
+
+    @Test @EnabledIfEnvironmentVariable(named="FITTRACK_JORNADA_QA",matches="true")
+    void ayerDistingueProgramadoIncompletoCompletadoYCoincidenciaParcial() throws Exception {
+        perfilIaCompleto(user);
+        long rutina=id(write("POST","/api/v1/rutinas",routineBody()).andExpect(status().isCreated()));
+        write("PUT","/api/v1/plan-actual",plan(rutina,false)).andExpect(status().isOk());
+        var ayer=LocalDate.now(ZoneId.of("America/La_Paz")).minusDays(1);
+        jdbc.update("UPDATE planes_entrenamiento SET fecha_inicio=? WHERE id_usuario=?",ayer,user);
+        long ajeno=jdbc.queryForObject("SELECT id_grupo_muscular FROM grupos_musculares WHERE codigo='GLUTEOS'",Long.class);
+        String avisos="/api/v1/rutinas/propuestas-ia/avisos-ayer?zona=America/La_Paz&grupos="+group+","+ajeno;
+        mvc.perform(get(avisos).header("Authorization",bearer)).andExpect(jsonPath("$[0].estado").value("PROGRAMADO"))
+                .andExpect(jsonPath("$[0].grupos.length()").value(1));
+        long sesion=id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk()));
+        write("PUT",seriesPath(sesion,exercise(sesion),1),set()).andExpect(status().isOk());
+        jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=?,id_plan_dia_origen=(SELECT d.id_plan_dia FROM plan_dias d JOIN planes_entrenamiento p USING(id_plan) WHERE p.id_usuario=? AND p.estado='ACTIVO' AND d.dia_semana=?) WHERE id_sesion=?",
+                ayer,user,EntrenamientoDto.Dia.values()[ayer.getDayOfWeek().getValue()-1].name(),sesion);
+        mvc.perform(get(avisos).header("Authorization",bearer)).andExpect(jsonPath("$[0].estado").value("INCOMPLETO"))
+                .andExpect(jsonPath("$[0].sesion").value(sesion));
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"PENDIENTE_COMPLETAR\"}").andExpect(status().isOk());
+        mvc.perform(get(avisos).header("Authorization",bearer)).andExpect(jsonPath("$[0].sesion").value(sesion));
+        long goal=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
+        write("POST","/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz",
+                "{\"objetivo\":"+goal+",\"minutos\":45,\"nivel\":\"INTERMEDIO\",\"grupos\":["+group+"]}")
+                .andExpect(status().isConflict());
+        write("POST","/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz",
+                "{\"objetivo\":"+goal+",\"minutos\":45,\"nivel\":\"INTERMEDIO\",\"grupos\":["+group+"],\"sesionesReconocidas\":["+sesion+"]}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.dias[0].grupos[0]").value(group));
+        assertEquals("PENDIENTE_COMPLETAR",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,sesion));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM series_entrenamiento WHERE id_sesion_ejercicio=?",Integer.class,exercise(sesion)));
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        mvc.perform(get(avisos).header("Authorization",bearer)).andExpect(jsonPath("$[0].estado").value("COMPLETADO"));
+        mvc.perform(get(avisos).header("Authorization",bearer(createUser()))).andExpect(jsonPath("$.length()").value(0));
+        jdbc.update("UPDATE sesiones_entrenamiento SET estado='CANCELADO' WHERE id_sesion=?",sesion);
+        mvc.perform(get(avisos).header("Authorization",bearer)).andExpect(jsonPath("$.length()").value(0));
+    }
+
     @Test void jornadaCorporalUsaPesoDeLaSesionYAislaElHistorial() throws Exception {
+        perfilIaCompleto(user);
         long ejercicio=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT006'",Long.class);
         long objetivo=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
         for(int dias : List.of(9,7)) {
@@ -378,7 +428,7 @@ class FinalPostgresTests {
              "ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":8,"repsMax":12,"descanso":90}]}
             """.formatted("a".repeat(64),ejercicio)));
         var controller=new RutinaIaController(context.getBean(EntrenamientoService.class),ml,jdbc,mapper);
-        var request=new RutinaIaController.JornadaAutomatica(objetivo,90,"AVANZADO");
+        var request=new RutinaIaController.JornadaAutomatica(objetivo,90,"AVANZADO",null,null);
         var identidad=new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
         var respuesta=mapper.valueToTree(controller.jornadaAutomatica(identidad,request,"America/La_Paz"));
         var revision=respuesta.path("revisionCargas").path(Long.toString(ejercicio));
@@ -400,14 +450,16 @@ class FinalPostgresTests {
         assertEquals("CONTEXTO_CORPORAL_DISTINTO",sinEvidencia.path("estado").asString());
         assertEquals(2,sinEvidencia.path("diasEjecucion").asInt());
         assertTrue(sinEvidencia.path("motivos").toString().contains("CORPORAL_PESO_DISTINTO"));
+        long otro = createUser();
+        perfilIaCompleto(otro);
         var nueva=mapper.valueToTree(controller.jornadaAutomatica(
-            new LoginResponse.UsuarioResumen(createUser(),"other@example.test","USUARIO"),request,"America/La_Paz"));
+            new LoginResponse.UsuarioResumen(otro,"other@example.test","USUARIO"),request,"America/La_Paz"));
         assertTrue(nueva.path("revisionCargas").path(Long.toString(ejercicio)).path("registrosEvaluados").isEmpty());
     }
 
     @Test void jornadaAutomaticaPersisteSoloReferenciasComparablesYManejaFallos() throws Exception {
         // Keep this load-reference scenario at the intended strength repetition range.
-        jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,nivel_experiencia) VALUES (?,'Fixture avanzada','1990-01-01','AVANZADO')",user);
+        perfilIaCompleto(user);
         long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
         long ejercicio = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
         for (int dias : List.of(8, 10)) {
@@ -421,7 +473,7 @@ class FinalPostgresTests {
         var mapper = new tools.jackson.databind.ObjectMapper();
         var controller = new RutinaIaController(context.getBean(EntrenamientoService.class),proveedor,jdbc,mapper);
         var usuario = new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
-        var solicitud = new RutinaIaController.JornadaAutomatica(goal,90,"AVANZADO");
+        var solicitud = new RutinaIaController.JornadaAutomatica(goal,90,"AVANZADO",null,null);
         org.mockito.Mockito.when(proveedor.generarJornada(org.mockito.ArgumentMatchers.anyMap())).thenAnswer(invocacion -> {
             Map<String,Object> payload = invocacion.getArgument(0);
             assertEquals(Set.of("objetivos","grupos","nivel","minutos","candidatos"),payload.keySet());
@@ -470,6 +522,7 @@ class FinalPostgresTests {
             """,Boolean.class,Long.toString(ejercicio),compatible.path("id").asLong()));
 
         long otro=createUser();
+        perfilIaCompleto(otro);
         var ajena=mapper.valueToTree(controller.jornadaAutomatica(
             new LoginResponse.UsuarioResumen(otro,"other@example.test","USUARIO"),solicitud,"America/La_Paz"));
         assertTrue(ajena.path("revisionCargas").path(Long.toString(ejercicio)).path("registrosEvaluados").isEmpty());
@@ -513,6 +566,7 @@ class FinalPostgresTests {
 
     @Test @EnabledIfEnvironmentVariable(named = "FITTRACK_JORNADA_QA", matches = "true")
     void preferenciasDePerfilCambianEquipoYVolumenSinCambiarElContratoAnterior() throws Exception {
+        perfilIaCompleto(user);
         String ruta = "/api/v1/perfil/web/entrenamiento";
         mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.limitarEquipo").value(false));
@@ -553,7 +607,7 @@ class FinalPostgresTests {
         write("PUT",ruta,prefs.replace("[]","["+barra+"]")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.equipos[0]").value(barra));
         String perfil = "{\"nombre\":\"Prueba\",\"fechaNacimiento\":\"1981-01-01\",\"estaturaCm\":%d,"
-                + "\"pesoKg\":70,\"disponibilidadSemanal\":3,\"genero\":\"MUJER\"}";
+                + "\"pesoKg\":70,\"nivelExperiencia\":\"AVANZADO\",\"disponibilidadSemanal\":3,\"genero\":\"MUJER\"}";
         write("PUT","/api/v1/perfil/web",perfil.formatted(155)).andExpect(status().isOk());
         var personaBaja = mapper.readTree(write("POST",generar,entrada).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
@@ -571,6 +625,7 @@ class FinalPostgresTests {
 
     @Test @EnabledIfEnvironmentVariable(named = "FITTRACK_JORNADA_QA", matches = "true")
     void jornadaAutomaticaConModeloRealRespetaHistorialTiempoYAislamiento() throws Exception {
+        perfilIaCompleto(user);
         long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
         String auto = "/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz";
         String solicitud = "{\"objetivo\":" + goal + ",\"minutos\":30,\"nivel\":\"PRINCIPIANTE\"}";
@@ -599,8 +654,13 @@ class FinalPostgresTests {
         assertTrue(larga.get("cantidadGenerada").asInt() > corta.get("cantidadGenerada").asInt());
         assertEquals("GENERADA",jdbc.queryForObject("SELECT estado FROM solicitudes_rutina_ia WHERE id_solicitud=?",String.class,larga.get("id").asLong()));
         assertNull(jdbc.queryForObject("SELECT id_grupo_muscular_solicitado FROM solicitudes_rutina_ia WHERE id_solicitud=?",Long.class,larga.get("id").asLong()));
-        write("POST","/api/v1/rutinas/propuestas-ia/"+larga.get("id").asLong()+"/guardar",
-                larga.get("dias").get(0).toString()).andExpect(status().isOk());
+        long rutinaIa = id(write("POST","/api/v1/rutinas/propuestas-ia/"+larga.get("id").asLong()+"/guardar",
+                larga.get("dias").get(0).toString()).andExpect(status().isOk()));
+        mvc.perform(get("/api/v1/entrenamiento-hoy").header("Authorization",bearer))
+                .andExpect(jsonPath("$.estado").value("SIN_PLAN"));
+        write("PUT","/api/v1/plan-actual",plan(rutinaIa,false)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/entrenamiento-hoy").header("Authorization",bearer))
+                .andExpect(jsonPath("$.rutina.id").value(rutinaIa));
 
         long rutinaReciente = id(write("POST","/api/v1/rutinas",routineBody().replace("\"series\":3","\"series\":6"))
                 .andExpect(status().isCreated()));
@@ -855,6 +915,7 @@ class FinalPostgresTests {
 
     @Test @EnabledIfEnvironmentVariable(named="FITTRACK_JORNADA_QA",matches="true")
     void evaluacionCambiaRutinaRealYNoSeOmiteSiNoQuedanCandidatos() throws Exception {
+        perfilIaCompleto(user);
         String ruta="/api/v1/perfil/web/evaluacion";
         long goal=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
         String generar="/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz";
@@ -875,7 +936,7 @@ class FinalPostgresTests {
             .map(id->"{\"idEjercicio\":"+id+",\"experiencia\":null,\"evitar\":true,\"equipo\":null}").toList();
         write("PUT",ruta,"{\"ejercicios\":["+String.join(",",todas)+"]}").andExpect(status().isOk());
         write("POST",generar,entrada).andExpect(status().isUnprocessableEntity());
-        write("PUT","/api/v1/perfil","{\"nombre\":\"QA\",\"fechaNacimiento\":\"1990-01-01\",\"nivelExperiencia\":\"AVANZADO\",\"idsObjetivos\":["+goal+"]}")
+        write("PUT","/api/v1/perfil","{\"nombre\":\"QA\",\"fechaNacimiento\":\"1990-01-01\",\"nivelExperiencia\":\"AVANZADO\",\"estaturaCm\":165,\"pesoKg\":70,\"genero\":\"MUJER\",\"idsObjetivos\":["+goal+"]}")
             .andExpect(status().isOk());
         // Android still uses its explicit groups and does not consume optional web declarations.
         write("POST","/api/v1/rutinas/propuestas-ia/jornada","{\"objetivos\":["+goal+"],\"grupos\":["+group+"],\"minutos\":90}")

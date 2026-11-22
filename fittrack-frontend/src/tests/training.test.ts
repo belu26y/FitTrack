@@ -36,7 +36,7 @@ function network(state: Today['estado'] = 'RUTINA', running = false, progress = 
     if (path.endsWith('/ml/salud')) return response({ estado: 'OK' })
     if (path.endsWith('/no-leidas')) return response({ noLeidas: 0 })
     if (path.endsWith('/resumen')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600 })
-    if (path.endsWith('/perfil')) return response({ identidad: { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }, nombre: 'Yara', nombreUsuario: 'yara', perfilCompleto: true, nivelExperiencia: goals ? 'PRINCIPIANTE' : null, objetivos: goals ? [{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }] : [] })
+    if (path.endsWith('/perfil')) return response({ identidad: { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }, nombre: 'Yara', nombreUsuario: 'yara', perfilCompleto: true, fechaNacimiento: '1995-06-15', pesoKg: 70, estaturaCm: 165, genero: 'MUJER', nivelExperiencia: goals ? 'PRINCIPIANTE' : 'INTERMEDIO', objetivos: goals ? [{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }] : [] })
     if (path.endsWith('/objetivos')) return response([{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }, { idObjetivo: 2, nombre: 'MANTENER_ACTIVIDAD' }])
     if (path.endsWith('/propuestas-ia/jornada-automatica')) return response({ id: 42, dias: [structuredClone(routine)], motivos: ['TRABAJO_RECIENTE'], cargasOrientativas: { 2: { kg: 20, diasComparables: 3 } }, modeloAplicado: true, minutosEstimados: 25, gruposSinCobertura: [], version: 'test', cantidadGenerada: 1, cantidadSolicitada: 4 })
     if (path.endsWith('/42/guardar')) return response({ ...JSON.parse(init!.body as string), id: 3 })
@@ -80,6 +80,51 @@ async function page(path: string, fetch = network(), authenticated = true) {
   return { view: wrapper, router, fetch, auth }
 }
 const button = (view: VueWrapper, text: string) => view.findAll('button').find(b => b.text() === text)!
+
+it('requires the physical profile and restores selections after visiting it', async () => {
+  const fallback = network('RUTINA', false, false, true)
+  let complete = false
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/perfil') && !complete) {
+      const profile = await (await fallback(url, init)).json()
+      return response({ ...profile, pesoKg: null, estaturaCm: null })
+    }
+    return fallback(url, init)
+  })
+  const { view, router } = await page('/app/rutinas/generar-ia', fetch)
+  expect(button(view, 'Generar propuesta').attributes('disabled')).toBeDefined()
+  await view.get('#ia-duration').setValue('60')
+  await view.get('.ia-choice input').setValue(true)
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.some(([url]) => url.includes('jornada-automatica'))).toBe(false)
+  await view.get('.ia-notice a[href="/app/perfil"]').trigger('click'); await flushPromises()
+  await router.push('/app/perfil')
+  complete = true
+  await router.push('/app/rutinas/generar-ia'); await flushPromises()
+  expect((view.get('#ia-duration').element as HTMLSelectElement).value).toBe('60')
+  expect((view.get('.ia-choice input').element as HTMLInputElement).checked).toBe(true)
+  await vi.waitFor(() => expect(button(view, 'Generar propuesta').attributes('disabled')).toBeUndefined())
+})
+
+it.each(['COMPLETADO', 'PROGRAMADO', 'INCOMPLETO'])('shows the actual status of yesterday before generating: %s', async estado => {
+  const fallback = network('RUTINA', false, false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => url.includes('/avisos-ayer')
+    ? response([{ estado, sesion: estado === 'INCOMPLETO' ? 19 : null, grupos: [1] }])
+    : fallback(url, init))
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  await view.get('.ia-choice input').setValue(true)
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.some(([url]) => url.includes('jornada-automatica'))).toBe(false)
+  expect(view.get('aside.ia-notice').text()).toContain('Pecho')
+  if (estado === 'PROGRAMADO') await view.get('[aria-label="Cerrar aviso"]').trigger('click')
+  if (estado === 'INCOMPLETO') {
+    expect(view.get('a[href="/app/entrenamientos/19/completar"]').text()).toContain('Completar')
+    await button(view, 'No entrené · Generar rutina').trigger('click')
+  } else await view.get('form').trigger('submit')
+  await flushPromises()
+  const call = fetch.mock.calls.find(([url]) => url.includes('jornada-automatica'))!
+  expect(JSON.parse(call[1]!.body as string).sesionesReconocidas).toEqual(estado === 'INCOMPLETO' ? [19] : [])
+})
 
 it('renders real notifications and updates the badge after reading one and all', async () => {
   let unread = 2
@@ -125,6 +170,7 @@ it('lists routines and edits the weekly schedule', async () => {
   expect(view.text()).toContain('Rutina A'); expect(view.text()).toContain('Martes')
   await view.get('.week-grid select').setValue(3); await view.get('form').trigger('submit'); await flushPromises()
   const call = fetch.mock.calls.find(c => c[1]?.method === 'PUT')!
+  expect(new URL(call[0]).searchParams.get('zona')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
   expect(JSON.parse(call[1]!.body as string).dias[0]).toEqual({ dia: 'LUNES', idRutina: 3, descanso: false })
   expect(view.text()).toContain('Cambios guardados')
 })
@@ -665,17 +711,18 @@ it('shows server dosage in both languages and withdraws its explanation after a 
   })
   const { view } = await page('/app/rutinas/generar-ia', fetch)
   await view.get('form').trigger('submit'); await flushPromises()
-  expect(view.get('.ia-dosage').text()).toContain('No hay RIR histórico elegible')
+  expect(view.get('.ia-dosage').text()).toContain('Empieza con un esfuerzo que puedas controlar')
   expect(view.get('.ia-dosage').text()).toContain('Días comparables: 0')
   expect(view.get('.ia-time-explanation').text()).toContain('límite máximo')
-  expect(view.get('.ia-time-explanation').text()).toContain('otros candidatos compatibles')
+  expect(view.get('.ia-time-explanation').text()).toContain('La sesión puede durar menos')
+  expect(view.get('.ia-dosage summary').text()).toBe('Detalles de la propuesta')
   i18n.global.locale.value = 'en'; await flushPromises()
-  expect(view.get('.ia-dosage').text()).toContain('No eligible RIR history')
+  expect(view.get('.ia-dosage').text()).toContain('Start at an effort you can control')
   i18n.global.locale.value = 'es'; await flushPromises()
   await button(view, 'Editar').trigger('click')
   await view.get('.ia-edit input[min="1"][max="50"]').setValue(3)
   expect(view.find('.ia-dosage').exists()).toBe(false)
-  expect(view.text()).toContain('Has ajustado la dosificación')
+  expect(view.text()).toContain('Editaste esta parte de la rutina')
 })
 
 it('records optional RIR zero, restores it and explicitly clears it without treating blank as zero', async () => {
@@ -751,8 +798,9 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   expect(text).toContain('70 kg'); expect(text).toContain('165 cm')
   expect(text).toContain(locale === 'es' ? 'Mujer' : 'Woman')
   expect(text).toContain(locale === 'es' ? 'fecha verificable' : 'verifiable date')
-  expect(text).toContain(locale === 'es' ? 'comparabilidad corporal en: Press banca' : 'comparability decision changed for: Press banca')
-  expect(text).toContain(locale === 'es' ? 'no se inventan límites' : 'no height cutoffs')
-  expect(text).not.toMatch(/physicalContext\.|dosage\.reasons\./)
+  expect(text).toContain(locale === 'es' ? 'series y repeticiones anteriores en Press banca' : 'previous sets and reps for Press banca')
+  expect(text).toContain(locale === 'es' ? 'ajustarlo a tu medida' : 'adjust to fit')
+  expect(text).toContain(locale === 'es' ? 'Sin ajuste por este dato' : 'No adjustment for this detail')
+  expect(view.text()).not.toMatch(/Random Forest|Spring Boot|dosificacion-v2|certificaci[oó]n|certificat|ranking|physicalContext\.|dosage\.reasons\./i)
   expect(view.findAll('.ia-physical-attribute')).toHaveLength(4)
 })

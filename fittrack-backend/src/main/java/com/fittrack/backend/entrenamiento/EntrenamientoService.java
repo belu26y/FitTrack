@@ -11,7 +11,7 @@ import static com.fittrack.backend.entrenamiento.EntrenamientoDto.*;
 public class EntrenamientoService {
     private final EntrenamientoRepository repository;
     private final com.fittrack.backend.perfiles.PerfilService perfiles;
-    public record ContextoIa(java.util.List<com.fittrack.backend.perfiles.ObjetivoResponse> objetivos,String experiencia,Integer disponibilidad,boolean disponible,boolean orientativa) {}
+    public record ContextoIa(java.util.List<com.fittrack.backend.perfiles.ObjetivoResponse> objetivos,String experiencia,Integer disponibilidad,boolean disponible,boolean orientativa,List<String> faltantes) {}
     private final org.springframework.context.ApplicationEventPublisher eventos;
     public EntrenamientoService(EntrenamientoRepository repository,com.fittrack.backend.perfiles.PerfilService perfiles,
                                 org.springframework.context.ApplicationEventPublisher eventos) {
@@ -28,7 +28,7 @@ public class EntrenamientoService {
     @Transactional public Map<String,Object> saveRoutine(long u,Long id,Rutina r) { return repository.saveRoutine(u,id,r); }
     @Transactional public void archive(long u,long id) { repository.archiveRoutine(u,id); }
     public Map<String,Object> plan(long u) { return repository.plan(u); }
-    @Transactional public Map<String,Object> savePlan(long u,Plan p) { return repository.savePlan(u,p); }
+    @Transactional public Map<String,Object> savePlan(long u,Plan p,String zone) { return repository.savePlan(u,p,date(zone)); }
     public Map<String,Object> today(long u,String zone) { return repository.today(u,date(zone)); }
     public Map<String,Object> current(long u) { return repository.current(u); }
     @Transactional public Map<String,Object> start(long u,String zone,String idioma) { if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid(); return repository.start(u,date(zone),zone,"en".equals(idioma)); }
@@ -46,7 +46,11 @@ public class EntrenamientoService {
     public ContextoIa contextoIa(com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen u) {
         var p=perfiles.consultar(u);
         if(p.objetivos().isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Completa tus objetivos en tu perfil para generar una rutina asistida por IA.");
-        return new ContextoIa(p.objetivos(),p.nivelExperiencia(),p.disponibilidadSemanal(),false,true);
+        return new ContextoIa(p.objetivos(),p.nivelExperiencia(),p.disponibilidadSemanal(),false,true,
+                ContextoFisicoJornada.faltantesPerfil(p,date("America/La_Paz")));
+    }
+    List<EntrenamientoRepository.AvisoAyer> avisosAyer(long usuario,String zona,List<Long> grupos) {
+        return repository.avisosAyer(usuario,date(zona).minusDays(1),grupos);
     }
     public PersonalizacionJornada.Contexto contextoAutomatico(
             com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen usuario, String zona) {

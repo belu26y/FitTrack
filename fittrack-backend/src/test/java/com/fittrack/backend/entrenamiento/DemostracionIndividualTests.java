@@ -69,7 +69,7 @@ class DemostracionIndividualTests {
         assertEquals("ANTES_SELECCION_Y_DOSIFICACION",r.path("evaluacionFisica").path("fase").asString());
         assertFalse(stored.path("evaluacionFisica").path("atributos").path("edad").has("valor"));
         assertEquals(r.path("dosificacion"),stored.path("dosificacion"));
-        var ml=json.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,r.path("id").asLong()));
+        var ml=mlResult(id,r);
         assertEquals("evaluacion-v1",ml.path("reglasPreferencias").asString());
         var ranking=ml.path("trazaRanking");assertFalse(ranking.isEmpty());
         int position=0;
@@ -83,9 +83,10 @@ class DemostracionIndividualTests {
     }
     void assertOwner(long id,long series){assertEquals(id,jdbc.queryForObject("SELECT s.id_usuario FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio) JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_serie=?",Long.class,series));}
     JsonNode trace(long id,JsonNode r){return json.readTree(jdbc.queryForObject("SELECT datos_entrada::text FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,r.path("id").asLong()));}
+    JsonNode mlResult(long id,JsonNode r){return json.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,r.path("id").asLong()));}
     String decision(JsonNode r){return fixture.decision(r);}
     void record(String name,long id,JsonNode response,String comparedWith,String variable) {
-        var ml=json.readTree(jdbc.queryForObject("SELECT resultado_generado->'ml' FROM solicitudes_rutina_ia WHERE id_usuario=? AND id_solicitud=?",String.class,id,response.path("id").asLong()));
+        var ml=mlResult(id,response);
         var selected=new LinkedHashMap<String,Object>();
         for(var exercise:response.path("dias").get(0).path("ejercicios")) {
             long exerciseId=exercise.path("idEjercicio").asLong();
@@ -140,16 +141,30 @@ class DemostracionIndividualTests {
         var body=generate(j0);var changedBody=generate(j1);assertTrue(changedBody.path("dosificacion").toString().contains("PESO_ACTUAL_DISTINTO"));
         record("J_peso70",j0,body,"","Historial corporal registrado con 70 kg y medicion actual fechada de 70 kg");
         record("J_peso80",j1,changedBody,"J_peso70","Solo medicion corporal actual 80 kg; historial de ejecucion sigue en 70 kg");
+        assertEquals(31,body.path("minutosEstimados").asInt());
+        assertEquals(23,changedBody.path("minutosEstimados").asInt());
+        assertEquals(mlResult(j0,body).path("trazaRanking"),mlResult(j1,changedBody).path("trazaRanking"));
+        assertEquals("PESO_CORPORAL_COMPATIBLE",body.at("/evaluacionFisica/atributos/peso/regla").asString());
+        assertEquals("PESO_CORPORAL_DISTINTO",changedBody.at("/evaluacionFisica/atributos/peso/regla").asString());
+        jdbc.update("INSERT INTO mediciones_corporales(id_usuario,peso_kg,fecha_medicion) VALUES (?,80,CURRENT_TIMESTAMP+interval '1 day')",j0);
+        var futureWithValid = generate(j0);
+        assertEquals(decision(body),decision(futureWithValid));
+        assertEquals(70,futureWithValid.at("/evaluacionFisica/atributos/peso/valor").asInt());
+        record("J_peso_futuro_con_valido",j0,futureWithValid,"J_peso70","La medición futura no oculta la anterior válida");
         for(String attribute:List.of("edad","estatura","genero")){
             long id=persona(false);
             switch(attribute){case "edad"->jdbc.update("UPDATE perfiles SET fecha_nacimiento='1960-06-15' WHERE id_usuario=?",id);case "estatura"->jdbc.update("UPDATE perfiles SET estatura_cm=190 WHERE id_usuario=?",id);case "genero"->jdbc.update("UPDATE perfiles SET genero='HOMBRE' WHERE id_usuario=?",id);}
             var r=generate(id);assertEquals(decision(base),decision(r),attribute+" cannot imply strength or capacity");
+            String atributo="/evaluacionFisica/atributos/"+attribute;
+            assertNotEquals(base.at(atributo+"/valor"),r.at(atributo+"/valor"));
+            assertEquals("VALIDO",r.at(atributo+"/estado").asString());
+            assertFalse(r.at(atributo+"/decisionModificada").asBoolean());
+            assertEquals(mlResult(a,base).path("trazaRanking"),mlResult(id,r).path("trazaRanking"));
             record("contexto_"+attribute,id,r,"A_nuevo","Solo "+attribute+"; no debe cambiar dosis por inferencia fisica");
         }
-        for(String state:List.of("sin_peso","antiguo","futuro")) {
+        for(String state:List.of("antiguo","futuro")) {
             long id=persona(true);bodyOnly(id);
-            if(state.equals("sin_peso"))jdbc.update("DELETE FROM mediciones_corporales WHERE id_usuario=?",id);
-            else jdbc.update("UPDATE mediciones_corporales SET fecha_medicion=CURRENT_TIMESTAMP+make_interval(days=>?) WHERE id_usuario=?",state.equals("antiguo")?-43:1,id);
+            jdbc.update("UPDATE mediciones_corporales SET fecha_medicion=CURRENT_TIMESTAMP+make_interval(days=>?) WHERE id_usuario=?",state.equals("antiguo")?-43:1,id);
             var result=generate(id);assertTrue(result.path("dosificacion").toString().contains("PESO_ACTUAL_NO_VERIFICABLE"));
             assertEquals(23,result.path("minutosEstimados").asInt());
             assertTrue(result.path("evaluacionFisica").path("atributos").path("peso").path("decisionModificada").asBoolean());
@@ -167,7 +182,7 @@ class DemostracionIndividualTests {
         int foreignStatus=client().get().uri("/api/v1/sesiones/"+jdbc.queryForObject("SELECT min(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=?",Long.class,b))
             .header("Authorization",bearer(a)).exchange((req,res)->res.getStatusCode().value());assertEquals(404,foreignStatus);
         Files.writeString(OUT.resolve("matriz-real.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(Map.of(
-            "entorno","LOCAL_AISLADO","commitBase","1b21f56354cf68ecc2ac4c07abe02add17041ecb","solicitudComun",Map.of("objetivo","GANAR_MASA_MUSCULAR","minutos",45,"nivel","INTERMEDIO"),
+            "entorno","LOCAL_AISLADO","solicitudComun",Map.of("objetivo","GANAR_MASA_MUSCULAR","minutos",45,"nivel","INTERMEDIO"),
             "modeloSha256",MODEL,"planificacion","Sin planes en todos los pares","casos",cases,"aislamientoHttp404",true,"baselineRepetible",true)));
     }
     void recentExposure(long id) {

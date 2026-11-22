@@ -18,7 +18,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 /** Opt-in real browser, HTTP and PostgreSQL; all data belongs to a disposable schema. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT, properties={
-    "server.port=18080", "server.address=127.0.0.1", "fittrack.cors.allowed-origins=http://127.0.0.1:18081"})
+    "server.port=${FITTRACK_BROWSER_API_PORT:18080}", "server.address=127.0.0.1",
+    "fittrack.cors.allowed-origins=http://127.0.0.1:${FITTRACK_BROWSER_WEB_PORT:18081}"})
 @ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named="FITTRACK_PERSONALIZACION_BROWSER_QA",matches="true")
 class PersonalizacionBrowserTests {
@@ -27,6 +28,7 @@ class PersonalizacionBrowserTests {
     static final String URL=System.getenv("FITTRACK_TEST_DB_URL");
     static final String USER=System.getenv().getOrDefault("FITTRACK_TEST_DB_USER","fittrack_app");
     static final String PASSWORD=System.getenv("FITTRACK_DB_PASSWORD");
+    static final String API="http://127.0.0.1:"+System.getenv().getOrDefault("FITTRACK_BROWSER_API_PORT","18080");
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
         if (!"jdbc:postgresql://127.0.0.1:55438/postgres".equals(URL)) throw new IllegalStateException("Disposable localhost DB required");
         r.add("fittrack.upload.directory",()->IMAGES.toString());
@@ -50,6 +52,10 @@ class PersonalizacionBrowserTests {
     }
     @Test void preferenciasYGeneracionEnNavegadorReal() throws Exception {
         long id=user(),other=user(),configurado=user(),recuperacion=user();
+        for(long persona : List.of(id,other,configurado)) {
+            jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero,estatura_cm,nivel_experiencia) VALUES (?,'QA Física','1995-06-15','MUJER',165,'INTERMEDIO')",persona);
+            jdbc.update("INSERT INTO mediciones_corporales(id_usuario,peso_kg) VALUES (?,70)",persona);
+        }
         jdbc.update("UPDATE usuarios SET contrasena_hash=? WHERE id_usuario=?",encoder.encode(DEMO_PASSWORD),id);
         historial(other);
         historial(configurado);
@@ -85,7 +91,6 @@ class PersonalizacionBrowserTests {
             INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
             SELECT ?,id_ejercicio,1,nombre,2 FROM ejercicios WHERE codigo='FT001'
             """,activa);
-        jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero) VALUES (?,'QA Física','1995-06-15','MUJER')",id);
         var hoy=java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
         for(int dias : List.of(2,1,0)) {
             long sesion=jdbc.queryForObject("""
@@ -117,7 +122,7 @@ class PersonalizacionBrowserTests {
         for(String caso:List.of("nuevo","historial","equipo_limitado","capacidad_no_probada")) {
             long id=persona(caso);
             var entrada=Map.of("objetivo",objetivo,"minutos",45,"nivel","INTERMEDIO");
-            var cliente=org.springframework.web.client.RestClient.create("http://127.0.0.1:18080");
+            var cliente=org.springframework.web.client.RestClient.create(API);
             var resultado=mapper.readTree(cliente.post().uri("/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz")
                 .header("Authorization","Bearer "+identity(id).get("accessToken"))
                 .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(entrada).retrieve().body(String.class));
@@ -219,7 +224,7 @@ class PersonalizacionBrowserTests {
     }
     long persona(String caso) {
         long id=user();
-            jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero,nivel_experiencia,disponibilidad_semanal) VALUES (?,'Persona ficticia QA','1995-06-15','MUJER','INTERMEDIO',3)",id);
+            jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento,genero,estatura_cm,nivel_experiencia,disponibilidad_semanal) VALUES (?,'Persona ficticia QA','1995-06-15','MUJER',165,'INTERMEDIO',3)",id);
             jdbc.update("INSERT INTO mediciones_corporales(id_usuario,peso_kg,fecha_medicion) VALUES (?,70,CURRENT_TIMESTAMP)",id);
             jdbc.update("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,experiencia) SELECT ?,id_ejercicio,? FROM ejercicios WHERE activo AND es_catalogo_sistema",id,caso.equals("capacidad_no_probada")?"NO_PROBADO":"PUEDO");
             if(caso.equals("historial")) for(int dias:List.of(8,10,12)) {
@@ -233,7 +238,7 @@ class PersonalizacionBrowserTests {
     }
     tools.jackson.databind.JsonNode generarPersona(long id) throws Exception {
         long objetivo=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
-        var cliente=org.springframework.web.client.RestClient.create("http://127.0.0.1:18080");
+        var cliente=org.springframework.web.client.RestClient.create(API);
         return new tools.jackson.databind.ObjectMapper().readTree(cliente.post().uri("/api/v1/rutinas/propuestas-ia/jornada-automatica?zona=America/La_Paz")
             .header("Authorization","Bearer "+identity(id).get("accessToken")).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
             .body(Map.of("objetivo",objetivo,"minutos",45,"nivel","INTERMEDIO")).retrieve().body(String.class));
