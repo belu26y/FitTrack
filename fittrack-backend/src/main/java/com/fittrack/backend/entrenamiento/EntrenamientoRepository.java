@@ -414,8 +414,103 @@ public class EntrenamientoRepository {
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND st.carga_kg_normalizada IS NOT NULL
             GROUP BY e.id_ejercicio HAVING count(DISTINCT s.fecha_entrenamiento)>=2 ORDER BY e.nombre
             """,user));
+        totals.put("comparaciones", ComparacionProgreso.ventanas(date).stream().map(v -> Map.of(
+            "tipo", v.tipo(), "anterior", resumenPeriodo(user, v.anterior()),
+            "reciente", resumenPeriodo(user, v.reciente()), "ejercicios", compararEjercicios(user, v))).toList());
         return totals;
     }
+
+    private Map<String,Object> resumenPeriodo(long user, ComparacionProgreso.Periodo periodo) {
+        var resumen = one("""
+            SELECT count(DISTINCT s.id_sesion) AS sesiones, count(DISTINCT s.fecha_entrenamiento) AS dias,
+                   count(DISTINCT e.id_ejercicio_realizado) FILTER (WHERE t.id_serie IS NOT NULL) AS ejercicios,
+                   sum(t.carga_kg_normalizada*t.repeticiones) FILTER (WHERE t.carga_kg_normalizada>0 AND t.repeticiones>0) AS volumen
+            FROM sesiones_entrenamiento s LEFT JOIN sesion_ejercicios e USING(id_sesion)
+            LEFT JOIN serie_tramos t USING(id_sesion_ejercicio)
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
+            """,user,periodo.inicio(),periodo.fin());
+        resumen.put("inicio", periodo.inicio());
+        resumen.put("fin", periodo.fin());
+        return resumen;
+    }
+
+    private List<Map<String,Object>> compararEjercicios(long user, ComparacionProgreso.Ventana ventana) {
+        var anterior = ventana.anterior();
+        var reciente = ventana.reciente();
+        List<Map<String,Object>> señales = db.query("""
+            WITH registros AS (
+                SELECT s.fecha_entrenamiento AS fecha, (s.fecha_entrenamiento>=CAST(? AS date)) AS reciente,
+                       e.id_ejercicio_realizado AS ejercicio, t.repeticiones AS reps, t.carga_kg_normalizada AS kg,
+                       c.id_equipamiento, c.identificacion, c.configuracion, c.convencion,
+                       c.asistencia_kg, c.peso_corporal_kg, t.orden,
+                       EXISTS (SELECT 1 FROM serie_tramos x WHERE x.id_serie=t.id_serie AND x.orden>1) AS segmentos
+                FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
+                JOIN serie_tramos t USING(id_sesion_ejercicio)
+                LEFT JOIN configuraciones_carga_serie c USING(id_serie)
+                WHERE s.id_usuario=? AND s.estado='COMPLETADO'
+                  AND (s.fecha_entrenamiento BETWEEN ? AND ? OR s.fecha_entrenamiento BETWEEN ? AND ?)
+            ), diarios AS (
+                SELECT ejercicio, fecha, reciente, id_equipamiento, identificacion, configuracion, convencion,
+                       asistencia_kg, peso_corporal_kg, metrica, referencia, max(valor) AS valor
+                FROM registros CROSS JOIN LATERAL (VALUES
+                    ('REPETICIONES',coalesce(kg,0),reps::numeric),
+                    ('CARGA',reps::numeric,kg)
+                ) AS senal(metrica,referencia,valor)
+                WHERE valor>0 AND reps>0 AND orden=1 AND NOT segmentos AND id_equipamiento IS NOT NULL
+                  AND ((convencion='CORPORAL' AND coalesce(kg,0)=0 AND peso_corporal_kg IS NOT NULL AND asistencia_kg IS NOT NULL)
+                    OR (convencion<>'CORPORAL' AND kg>0))
+                GROUP BY ejercicio, fecha, reciente, id_equipamiento, identificacion, configuracion, convencion,
+                         asistencia_kg, peso_corporal_kg, metrica, referencia
+            ), resultados AS (
+                SELECT ejercicio, metrica, referencia, min(fecha) AS primera, max(fecha) AS ultima,
+                       count(*) FILTER (WHERE NOT reciente) AS dias_antes,
+                       count(*) FILTER (WHERE reciente) AS dias_despues,
+                       percentile_cont(.5) WITHIN GROUP (ORDER BY valor) FILTER (WHERE NOT reciente) AS antes,
+                       percentile_cont(.5) WITHIN GROUP (ORDER BY valor) FILTER (WHERE reciente) AS despues
+                FROM diarios
+                GROUP BY ejercicio, id_equipamiento, identificacion, configuracion, convencion,
+                         asistencia_kg, peso_corporal_kg, metrica, referencia
+            ), representativos AS (
+                SELECT DISTINCT ON (ejercicio,metrica) * FROM resultados
+                WHERE dias_antes>=2 AND dias_despues>=2
+                ORDER BY ejercicio, metrica, least(dias_antes,dias_despues) DESC, ultima DESC, referencia, antes, despues, primera, dias_antes, dias_despues
+            )
+            SELECT e.id_ejercicio AS id,e.nombre,e.nombre_en AS "nombreEn",r.metrica,r.referencia,
+                   r.primera,r.ultima,r.antes,r.despues,r.dias_antes,r.dias_despues
+            FROM (SELECT DISTINCT ejercicio FROM registros) x JOIN ejercicios e ON e.id_ejercicio=x.ejercicio
+            LEFT JOIN representativos r ON r.ejercicio=x.ejercicio
+            ORDER BY e.nombre,e.id_ejercicio,r.metrica
+            """, (r,i) -> {
+                var resultado = new LinkedHashMap<String,Object>();
+                resultado.put("id", r.getLong("id"));
+                resultado.put("nombre", r.getString("nombre"));
+                resultado.put("nombreEn", r.getString("nombreEn"));
+                var metrica = r.getString("metrica");
+                if (metrica == null) {
+                    resultado.put("estado", "DATOS_INSUFICIENTES");
+                    return resultado;
+                }
+                double antes = r.getDouble("antes"), despues = r.getDouble("despues");
+                int diasAntes = r.getInt("dias_antes"), diasDespues = r.getInt("dias_despues");
+                resultado.put("metrica", metrica);
+                resultado.put("referencia", r.getBigDecimal("referencia"));
+                resultado.put("antes", antes);
+                resultado.put("despues", despues);
+                resultado.put("diasAntes", diasAntes);
+                resultado.put("diasDespues", diasDespues);
+                resultado.put("estado", ComparacionProgreso.estado(antes, despues, diasAntes, diasDespues,
+                    r.getObject("primera", LocalDate.class), r.getObject("ultima", LocalDate.class)));
+                return resultado;
+            }, reciente.inicio(),user,anterior.inicio(),anterior.fin(),reciente.inicio(),reciente.fin());
+        var conCambio = señales.stream()
+            .filter(s -> Set.of("PROGRESO", "DESCENSO").contains(s.get("estado")))
+            .map(s -> s.get("id")).collect(java.util.stream.Collectors.toSet());
+        señales.stream().filter(s -> conCambio.contains(s.get("id"))
+            && "POSIBLE_ESTANCAMIENTO".equals(s.get("estado")))
+            .forEach(s -> s.put("estado", "ESTABILIDAD"));
+        return señales;
+    }
+
     public List<Map<String,Object>> loadHistory(long user,long exercise) {
         return db.queryForList("""
             SELECT s.fecha_entrenamiento::text AS fecha,max(st.carga_kg_normalizada) AS carga FROM sesiones_entrenamiento s

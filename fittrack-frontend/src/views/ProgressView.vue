@@ -68,6 +68,35 @@ onMounted(() => { void load(); void loadTrends() }); onUnmounted(() => { alive =
       </div>
     </section>
     <template v-if="data">
+      <section v-if="data.comparaciones?.length" class="flow-panel">
+        <h2>{{ t('periodProgress.title') }}</h2>
+        <p>{{ t('periodProgress.help') }}</p>
+        <details v-for="comparison in data.comparaciones" :key="comparison.tipo">
+          <summary>{{ t('periodProgress.' + comparison.tipo) }}</summary>
+          <ul>
+            <li v-for="(period, index) in [comparison.anterior, comparison.reciente]" :key="period.inicio">
+              <strong>{{ t(index === 0 ? 'periodProgress.previous' : 'periodProgress.recent') }}</strong>
+              · {{ period.inicio }} – {{ period.fin }}
+              · {{ t('periodProgress.counts', { sesiones: period.sesiones, dias: period.dias, ejercicios: period.ejercicios }) }}
+              <span v-if="period.volumen !== null"> · {{ Number(period.volumen).toLocaleString(locale) }} kg·rep</span>
+            </li>
+          </ul>
+          <p>{{ t('periodProgress.sessionChange', { change: (comparison.reciente.sesiones - comparison.anterior.sesiones).toLocaleString(locale, { signDisplay: 'exceptZero' }) }) }}</p>
+          <p v-if="!comparison.ejercicios.length">
+            {{ t('trends.states.DATOS_INSUFICIENTES') }}
+          </p>
+          <ul v-else>
+            <li v-for="exercise in comparison.ejercicios" :key="exercise.id + ':' + exercise.metrica">
+              <strong>{{ locale === 'en' ? exercise.nombreEn || exercise.nombre : exercise.nombre }}</strong>
+              · {{ exercise.estado === 'DESCENSO' ? t('periodProgress.decrease') : t('trends.states.' + exercise.estado) }}
+              <span v-if="exercise.metrica">
+                · {{ t('periodProgress.' + (exercise.metrica === 'REPETICIONES' && exercise.referencia === 0 ? 'bodyweight' : exercise.metrica), exercise) }}
+                · {{ t('periodProgress.samples', exercise) }}
+              </span>
+            </li>
+          </ul>
+        </details>
+      </section>
       <section v-if="data.historial[0]" class="flow-panel last-workout">
         <p class="eyebrow">
           {{ t('final.lastWorkout') }}

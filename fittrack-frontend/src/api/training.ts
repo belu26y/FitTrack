@@ -25,7 +25,14 @@ export interface SessionExercise { codigoEquipo?: string | null; icono?: string;
 export interface SessionSummary { ejercicios: number; series: number; seriesObjetivo: number; seriesFaltantes: number; seriesAdicionales: number; volumen: number; grupos: { codigo: string | null; nombre: string }[] }
 export interface Session { fecha?: string; resumen?: SessionSummary; id?: number; nombre: string; estado: 'EN_PROGRESO' | 'PENDIENTE_COMPLETAR' | 'COMPLETADO' | 'CANCELADO'; inicio: string; fin: string | null; duracion: number | null; ejercicios: SessionExercise[] }
 export interface History { id: number; fecha: string; nombre: string; estado: Session['estado']; duracion: number; volumen: number; ejercicios: number }
-export interface Progress { completados: number; segundos: number; volumen: number; semana: number; mes: number; historial: History[]; evolucion: { fecha: string; volumen: number }[]; frecuencia?: { fecha: string; sesiones: number }[]; distribucion?: { codigo: string; nombre: string; realizados: number }[]; ejercicios?: { id: number; nombre: string; nombreEn?: string }[] }
+interface ProgressPeriod { inicio: string; fin: string; sesiones: number; dias: number; ejercicios: number; volumen: number | null }
+export interface ProgressComparison {
+  tipo: 'semanaCerrada' | 'semanaActual' | 'mesCerrado' | 'mesActual'
+  anterior: ProgressPeriod
+  reciente: ProgressPeriod
+  ejercicios: { id: number; nombre: string; nombreEn?: string; estado: string; metrica?: 'CARGA' | 'REPETICIONES'; referencia?: number; antes?: number; despues?: number; diasAntes?: number; diasDespues?: number }[]
+}
+export interface Progress { comparaciones?: ProgressComparison[]; completados: number; segundos: number; volumen: number; semana: number; mes: number; historial: History[]; evolucion: { fecha: string; volumen: number }[]; frecuencia?: { fecha: string; sesiones: number }[]; distribucion?: { codigo: string; nombre: string; realizados: number }[]; ejercicios?: { id: number; nombre: string; nombreEn?: string }[] }
 const api = <T>(path: string, method = 'GET', body?: unknown) => useAuthStore().authorized<T>(`/api/v1/${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const zone = () => `zona=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/La_Paz')}`
 export const getRoutines = () => api<RoutineSummary[]>('rutinas')

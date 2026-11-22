@@ -1,4 +1,21 @@
 {
+  "periodProgress": {
+    "title": "Compare periods",
+    "help": "Weeks start on Monday. Periods in progress are compared over the same calendar days that exist in both periods. Volume covers external loads only.",
+    "semanaCerrada": "Completed weeks",
+    "semanaActual": "Week in progress",
+    "mesCerrado": "Completed months",
+    "mesActual": "Month in progress",
+    "previous": "Previous",
+    "recent": "Most recent",
+    "counts": "{sesiones} sessions · {dias} active days · {ejercicios} distinct exercises",
+    "sessionChange": "Change in completed sessions: {change}",
+    "decrease": "Below the previous period",
+    "bodyweight": "Reps with the same bodyweight setup: {antes} → {despues}",
+    "REPETICIONES": "Reps at {referencia} kg: {antes} → {despues}",
+    "CARGA": "Load at {referencia} reps: {antes} → {despues} kg",
+    "samples": "Comparable days: {diasAntes} and {diasDespues}"
+  },
   "loadContext": {
     "title": "Load setup (optional)",
     "included": "included",

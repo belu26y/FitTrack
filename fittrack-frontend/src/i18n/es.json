@@ -1,4 +1,21 @@
 {
+  "periodProgress": {
+    "title": "Comparación por período",
+    "help": "Las semanas empiezan el lunes. Para períodos en curso se comparan los mismos días de calendario, hasta el último día que existe en ambos períodos. El volumen mostrado es solo de carga externa.",
+    "semanaCerrada": "Semanas cerradas",
+    "semanaActual": "Semana en curso",
+    "mesCerrado": "Meses cerrados",
+    "mesActual": "Mes en curso",
+    "previous": "Anterior",
+    "recent": "Más reciente",
+    "counts": "{sesiones} sesiones · {dias} días con actividad · {ejercicios} ejercicios distintos",
+    "sessionChange": "Diferencia en sesiones completadas: {change}",
+    "decrease": "Resultado por debajo del período anterior",
+    "bodyweight": "Repeticiones con la misma configuración corporal: {antes} → {despues}",
+    "REPETICIONES": "Repeticiones con {referencia} kg: {antes} → {despues}",
+    "CARGA": "Carga para {referencia} repeticiones: {antes} → {despues} kg",
+    "samples": "Días comparables: {diasAntes} y {diasDespues}"
+  },
   "loadContext": {
     "title": "Configuración de carga (opcional)",
     "included": "incluida",

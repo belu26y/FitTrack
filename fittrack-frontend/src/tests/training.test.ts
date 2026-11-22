@@ -266,6 +266,28 @@ it('handles API failure without removing navigation', async () => {
   const { view } = await page('/app/progreso', vi.fn(async () => response({}, 500)))
   expect(view.get('[role="alert"]').text()).toContain('No se pudieron cargar'); expect(view.findAll('.app-links a')).toHaveLength(7)
 })
+it.each(['es', 'en'] as const)('renders period comparisons alongside progress in %s', async locale => {
+  const base = network('RUTINA', false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const result = await base(url, init)
+    if (!new URL(url).pathname.endsWith('/progreso')) return result
+    return response({ ...await result.json(), comparaciones: [{
+      tipo: 'semanaActual',
+      anterior: { inicio: '2026-11-09', fin: '2026-11-11', sesiones: 2, dias: 2, ejercicios: 1, volumen: 200 },
+      reciente: { inicio: '2026-11-16', fin: '2026-11-18', sesiones: 3, dias: 2, ejercicios: 1, volumen: null },
+      ejercicios: [{ id: 2, nombre: 'Sentadilla', nombreEn: 'Squat', estado: 'PROGRESO',
+        metrica: 'REPETICIONES', referencia: 20, antes: 10, despues: 12, diasAntes: 2, diasDespues: 2 }]
+    }] })
+  })
+  const { view } = await page('/app/progreso', fetch)
+  i18n.global.locale.value = locale
+  await flushPromises()
+  expect(view.text()).toContain(locale === 'es' ? 'Semana en curso' : 'Week in progress')
+  expect(view.text()).toContain(locale === 'es' ? 'Repeticiones con 20 kg: 10 → 12' : 'Reps at 20 kg: 10 → 12')
+  expect(view.text()).toContain('+1')
+  expect(view.text()).toContain('Rutina A')
+})
+
 it.each(['/app/rutinas', '/app/rutinas/nueva', '/app/entrenar', '/app/progreso', '/app/progreso/sesiones/4'])('guards private route %s', async path => {
   const { router } = await page(path, network(), false); expect(router.currentRoute.value.path).toBe('/login')
 })

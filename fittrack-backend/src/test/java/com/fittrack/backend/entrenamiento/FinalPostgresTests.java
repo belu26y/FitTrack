@@ -684,6 +684,56 @@ class FinalPostgresTests {
         write("POST",auto.replace("America/La_Paz","NoExiste"),solicitud).andExpect(status().isBadRequest());
     }
 
+    @Test void comparacionUsaFechasDistintasYCargaEquivalenteDelUsuario() throws Exception {
+        var hoy = LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
+        var lunes = hoy.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        for (int offset : List.of(14, 13, 7, 6, 6, 5)) {
+            long sesion = start();
+            write("PUT", seriesPath(sesion, exercise(sesion), 1),
+                    "{\"repeticiones\":" + (offset >= 13 ? 10 : 12) + ",\"carga\":20,\"unidad\":\"KG\"}")
+                    .andExpect(status().isOk());
+            write("PUT", "/api/v1/sesiones/" + sesion + "/cierre",
+                    offset == 5 ? "{\"estado\":\"PENDIENTE_COMPLETAR\"}" : "{\"estado\":\"COMPLETADO\"}")
+                    .andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?", lunes.minusDays(offset), sesion);
+            jdbc.update("""
+                INSERT INTO configuraciones_carga_serie(id_serie,id_equipamiento,configuracion,convencion)
+                SELECT id_serie,?,'Prueba','TOTAL' FROM series_entrenamiento WHERE id_sesion_ejercicio=?
+                """,equipment,exercise(sesion));
+        }
+        for (int intento=0; intento<2; intento++) {
+            mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comparaciones[0].anterior.sesiones").value(2))
+                .andExpect(jsonPath("$.comparaciones[0].reciente.sesiones").value(3))
+                .andExpect(jsonPath("$.comparaciones[0].reciente.dias").value(2))
+                .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].metrica").value("REPETICIONES"))
+                .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("PROGRESO"));
+        }
+        var ids = jdbc.queryForList("""
+            SELECT st.id_serie FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+            JOIN sesiones_entrenamiento s USING(id_sesion)
+            WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento>=?
+            """,Long.class,user,lunes.minusDays(7));
+        for (long serie : ids) {
+            jdbc.update("UPDATE series_entrenamiento SET repeticiones=10,carga=55.1156,unidad_carga='LB',carga_kg_normalizada=25 WHERE id_serie=?",serie);
+        }
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].metrica").value("CARGA"))
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("PROGRESO"));
+        for (long serie : ids) {
+            jdbc.update("UPDATE configuraciones_carga_serie SET configuracion='Otra' WHERE id_serie=?",serie);
+        }
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
+        bearer = bearer(createUser());
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.comparaciones[0].reciente.sesiones").value(0))
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios").isEmpty());
+    }
+
     @Test void sesionesNuevasSinPerfilActualizanTendenciaYNotificacion() throws Exception {
         String trends = "/api/v1/progreso/tendencias";
         write("POST", trends, "{}").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
