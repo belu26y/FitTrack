@@ -78,7 +78,7 @@ export interface PhysicalAttributeEvaluation {
 }
 export interface PhysicalEvaluation {
   version: string; fase: string; atributos: Record<string, PhysicalAttributeEvaluation>
-  experienciaRegistrada: string; nivelConfirmado: string; equipoLimitado: boolean
+  experienciaRegistrada: string; nivelConfirmado: string; nivelAplicado?: string; equipoLimitado: boolean
   declaraciones: Array<{ ejercicio: number; experiencia: string; estado: string; ajuste: string }>
   exclusiones: Record<number, string[]>; seriesHistoricasConsultadas: number; exposicionesConsultadas: number
   reglasDosificacion: string[]

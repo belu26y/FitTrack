@@ -9,6 +9,13 @@ import static com.fittrack.backend.entrenamiento.PersonalizacionJornada.*;
 /** Validates the physical context before selection; no age/sex strength estimates or anthropometric cutoffs. */
 final class ContextoFisicoJornada {
     static final String VERSION="contexto-fisico-v1";
+    private static final List<String> NIVELES = List.of("PRINCIPIANTE", "INTERMEDIO", "AVANZADO");
+
+    static String nivelAplicado(String registrado, String confirmado) {
+        int perfil = registrado == null ? -1 : NIVELES.indexOf(registrado);
+        return NIVELES.get(Math.max(0, Math.min(perfil, NIVELES.indexOf(confirmado))));
+    }
+
     record Evaluacion(Contexto contexto, Map<String,Object> atributos, Map<String,Object> declaraciones, String nivel) {
         Map<String,Object> respuesta(DosificacionJornada.Resultado dosis) {
             var evaluados=new LinkedHashMap<String,Object>();
@@ -31,7 +38,9 @@ final class ContextoFisicoJornada {
             var resultado=new LinkedHashMap<String,Object>();
             resultado.put("version",VERSION);resultado.put("fase","ANTES_SELECCION_Y_DOSIFICACION");resultado.put("atributos",evaluados);
             resultado.put("experienciaRegistrada",Objects.toString(contexto.perfil().nivelExperiencia(),"DESCONOCIDA"));
-            resultado.put("nivelConfirmado",nivel);resultado.put("declaraciones",declaraciones.getOrDefault("declaraciones",List.of()));
+            resultado.put("nivelConfirmado",nivel);
+            resultado.put("nivelAplicado",nivelAplicado(contexto.perfil().nivelExperiencia(),nivel));
+            resultado.put("declaraciones",declaraciones.getOrDefault("declaraciones",List.of()));
             resultado.put("exclusiones",declaraciones.getOrDefault("motivosExclusion",Map.of()));
             resultado.put("equipoLimitado",contexto.limitarEquipo());resultado.put("seriesHistoricasConsultadas",contexto.cargas().size());
             resultado.put("exposicionesConsultadas",contexto.exposiciones().stream().filter(e->exposicionValida(contexto,e)).count());

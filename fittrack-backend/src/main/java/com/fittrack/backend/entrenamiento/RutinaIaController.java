@@ -126,7 +126,8 @@ public class RutinaIaController {
         if(evaluacion!=null)catalogo=evaluacion.candidatos();
         var fisica = contexto == null ? null : ContextoFisicoJornada.evaluar(contexto,evaluacion.traza(),nivel);
         if(fisica!=null)contexto=fisica.contexto();
-        var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivel, solicitud.minutos(),solicitud.grupos());
+        String nivelAplicado = contexto == null ? nivel : ContextoFisicoJornada.nivelAplicado(contexto.perfil().nivelExperiencia(), nivel);
+        var seleccion = contexto == null ? null : PersonalizacionJornada.seleccionar(contexto, catalogo, nivelAplicado, solicitud.minutos(),solicitud.grupos());
         if(seleccion!=null) {
             var motivos=new ArrayList<>(seleccion.motivos());
             motivos.addAll(evaluacion.motivos());
@@ -145,7 +146,7 @@ public class RutinaIaController {
         }
         var porId = new HashMap<Long,Map<String,Object>>();
         catalogo.forEach(e -> porId.put((Long)e.get("id"),e));
-        var preferencias = Map.of("objetivos",objetivos,"grupos",grupos,"nivel",nivel,"minutos",solicitud.minutos());
+        var preferencias = Map.of("objetivos",objetivos,"grupos",grupos,"nivel",nivelAplicado,"minutos",solicitud.minutos());
         var input = new LinkedHashMap<String,Object>(preferencias);
         input.put("candidatos",catalogo);
         var traza = new LinkedHashMap<String,Object>(Map.of("solicitud",preferencias,
@@ -164,7 +165,7 @@ public class RutinaIaController {
             catalogoPrevio.stream().filter(e->evaluados.contains((Long)e.get("id")))
                 .filter(e->!candidatosFinales.contains((Long)e.get("id"))).forEach(e->exclusiones.put((Long)e.get("id"),
                     List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").indexOf(e.get("dificultad"))
-                      > List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").indexOf(nivel)
+                      > List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO").indexOf(nivelAplicado)
                       ? "DIFICULTAD" : "GRUPOS_O_SOLAPAMIENTO"));
             traza.put("exclusionesSeleccion",exclusiones);
             traza.put("preferenciasEnviadas",catalogo.stream().filter(e->e.containsKey("preferencia"))
@@ -238,7 +239,7 @@ public class RutinaIaController {
                     SELECT EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
                         WHERE q.id_ejercicio=? AND eq.codigo='CORPORAL')
                     """,Boolean.class,ejercicioId));
-                var revision = TrazabilidadJornada.carga(contexto,ejercicioId,(Integer)ejercicio.get("repsMax"),nivel,corporal);
+                var revision = TrazabilidadJornada.carga(contexto,ejercicioId,(Integer)ejercicio.get("repsMax"),nivelAplicado,corporal);
                 if(dosis.detalle().get(ejercicioId).historial().estado().equals("CONFIGURACION_ACTUAL_DISTINTA")) {
                     var razones=new ArrayList<>(revision.motivos());razones.add("CONFIGURACION_INCOMPATIBLE");
                     revision=new TrazabilidadJornada.RevisionCarga("ABSTENCION",List.copyOf(razones),revision.registrosEvaluados(),

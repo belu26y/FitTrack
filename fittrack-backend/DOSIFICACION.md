@@ -52,3 +52,11 @@ RIR dispone de captura opcional y una referencia subjetiva cuando hay registros 
 ## Perfil requerido y avisos de ayer
 
 El perfil debe incluir nacimiento, peso, estatura, género declarado y nivel. Edad, estatura y género dan contexto. El peso solo condiciona la comparación de ejercicios corporales con historial propio. La selección automática admite elegir grupos. Para esos grupos se cruzan los registros de ayer con el plan del usuario y se avisa si hubo una sesión completada, una sesión pendiente o una asignación sin registro. El usuario puede retomar la sesión pendiente o continuar con una propuesta. Continuar conserva la sesión y sus series.
+
+## Nivel aplicado a la jornada automática
+
+Si el nivel guardado y el confirmado difieren, se conserva el menor para filtrar candidatos, enviarlo a FastAPI, validar la dificultad de su respuesta y evaluar el historial y la dosis. Se mantienen por separado el nivel registrado, el confirmado y el aplicado en `evaluacionFisica`. El perfil solo cambia cuando el usuario lo edita. El campo `nivelAplicado` es aditivo para clientes existentes.
+
+FastAPI recibe objetivos, nivel aplicado, grupos, tiempo y candidatos previamente filtrados. Solo los objetivos directos y los candidatos con datos de catálogo compatibles producen votos del Random Forest. El clasificador aporta prioridad y puntuación. Cobertura, dificultad, desempates y tiempo también intervienen mediante reglas. Spring ajusta series, repeticiones y descansos con las reglas de este documento. La edad se calcula con la fecha local. Edad, estatura y género se validan sin estimar capacidad. El peso fechado condiciona la comparabilidad de la autocarga. Para compatibilidad ergonómica se usa el ajuste declarado.
+
+La prueba `test_forest_contribution_with_identical_candidates` mantiene objetivo, nivel, candidatos y tiempo fijos. Con hipertrofia, pecho y 45 minutos, el orden por ID es `44, 56, 52, 46` con el modelo y `44, 56, 51, 45` con prioridad MEDIA uniforme. La cobertura y la duración coinciden. Es una ablación del aporte del clasificador, sin evaluación de eficacia deportiva.

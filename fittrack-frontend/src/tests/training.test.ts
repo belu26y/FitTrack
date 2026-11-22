@@ -782,7 +782,7 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
           peso: { valor: 70, estado: 'SIN_FECHA', regla: 'PESO_ACTUAL_NO_VERIFICABLE', decisionModificada: true, ejerciciosAfectados: [2] },
           estatura: { valor: 165, estado: 'VALIDO', regla: 'SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO', decisionModificada: false, ejerciciosAfectados: [] },
           genero: { valor: 'MUJER', estado: 'VALIDO', regla: 'GENERO_NO_DETERMINA_CAPACIDAD', decisionModificada: false, ejerciciosAfectados: [] }
-        }, experienciaRegistrada: 'PRINCIPIANTE', nivelConfirmado: 'INTERMEDIO', equipoLimitado: true,
+        }, experienciaRegistrada: 'PRINCIPIANTE', nivelConfirmado: 'INTERMEDIO', nivelAplicado: 'PRINCIPIANTE', equipoLimitado: true,
         declaraciones: [{ ejercicio: 2, experiencia: 'NO_PROBADO', estado: 'DECLARADO_NO_CERTIFICADO', ajuste: 'DESCONOCIDO' }],
         exclusiones: { 99: ['AJUSTE_INCOMPATIBLE_DECLARADO'] }, seriesHistoricasConsultadas: 9, exposicionesConsultadas: 0,
         reglasDosificacion: ['PESO_ACTUAL_NO_VERIFICABLE'] }
@@ -802,5 +802,6 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   expect(text).toContain(locale === 'es' ? 'ajustarlo a tu medida' : 'adjust to fit')
   expect(text).toContain(locale === 'es' ? 'Sin ajuste por este dato' : 'No adjustment for this detail')
   expect(view.text()).not.toMatch(/Random Forest|Spring Boot|dosificacion-v2|certificaci[oó]n|certificat|ranking|physicalContext\.|dosage\.reasons\./i)
+  expect(text).toContain(locale === 'es' ? 'Nivel aplicado a esta rutina: Principiante' : 'Level used for this routine: Beginner')
   expect(view.findAll('.ia-physical-attribute')).toHaveLength(4)
 })

@@ -59,6 +59,8 @@ class PersonalizacionBrowserTests {
         jdbc.update("UPDATE usuarios SET contrasena_hash=? WHERE id_usuario=?",encoder.encode(DEMO_PASSWORD),id);
         historial(other);
         historial(configurado);
+        // This fixture isolates the bodyweight reference for an advanced exercise.
+        jdbc.update("UPDATE perfiles SET nivel_experiencia='AVANZADO' WHERE id_usuario=?",configurado);
         jdbc.update("""
             INSERT INTO configuraciones_carga_serie(id_serie,id_equipamiento,configuracion,convencion)
             SELECT st.id_serie,q.id_equipamiento,'Barra de 20 kg más discos','TOTAL'

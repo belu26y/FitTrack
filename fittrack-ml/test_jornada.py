@@ -88,6 +88,27 @@ class JornadaTests(unittest.TestCase):
             minutos=30, nivel="AVANZADO", candidatos=[dict(first, preferencia=3)]))
         self.assertEqual(invalid.status_code, 422)
 
+    def test_forest_contribution_with_identical_candidates(self):
+        from unittest.mock import patch
+        import numpy as np
+        from generador_reutilizable import modelo
+
+        from jornada import Jornada, construir
+
+        request = Jornada(objetivos=["HIPERTROFIA"], grupos=["PECHO"], minutos=45,
+                          nivel="AVANZADO", candidatos=CANDIDATOS)
+        combined = construir(request)
+        neutral = np.asarray([float(label == "MEDIA") for label in modelo.classes_])
+        with patch.object(modelo, "predict_proba", side_effect=lambda rows: np.tile(neutral, (len(rows), 1))):
+            rules = construir(request)
+
+        order = [exercise["idEjercicio"] for exercise in combined["ejercicios"]]
+        neutral_order = [exercise["idEjercicio"] for exercise in rules["ejercicios"]]
+        self.assertNotEqual(order, neutral_order)
+        self.assertEqual(combined["minutosEstimados"], rules["minutosEstimados"])
+        self.assertEqual(combined["gruposSinCobertura"], rules["gruposSinCobertura"])
+        print(f"PECHO/HIPERTROFIA: RF {order}; reglas con prioridad neutral {neutral_order}")
+
     def test_ranking_trace_matches_executed_choices_without_new_predictors(self):
         result = self.jornada(["HIPERTROFIA"], ["PECHO"], 45)
         self.assertEqual([e["idEjercicio"] for e in result["ejercicios"]],

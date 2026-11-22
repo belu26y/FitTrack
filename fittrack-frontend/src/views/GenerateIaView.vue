@@ -328,6 +328,9 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                     </p>
                   </li>
                 </ul>
+                <p v-if="proposal.evaluacionFisica.nivelAplicado && proposal.evaluacionFisica.nivelAplicado !== proposal.evaluacionFisica.nivelConfirmado">
+                  {{ t('physicalContext.appliedExperience', { level: t('ex.levels.' + proposal.evaluacionFisica.nivelAplicado) }) }}
+                </p>
                 <p>{{ t('physicalContext.experience', { registered: proposal.evaluacionFisica.experienciaRegistrada === 'DESCONOCIDA' ? t('routineIa.attributeMissing') : t('ex.levels.' + proposal.evaluacionFisica.experienciaRegistrada), confirmed: t('ex.levels.' + proposal.evaluacionFisica.nivelConfirmado) }) }}</p>
                 <p>{{ t(proposal.evaluacionFisica.equipoLimitado ? 'physicalContext.limitedEquipment' : 'physicalContext.unrestrictedEquipment') }}</p>
                 <p>{{ t('physicalContext.history', { sets: proposal.evaluacionFisica.seriesHistoricasConsultadas, exposures: proposal.evaluacionFisica.exposicionesConsultadas }) }}</p>

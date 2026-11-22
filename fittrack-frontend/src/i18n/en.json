@@ -777,7 +777,7 @@
     },
     "reasons": {
       "OBJETIVO_NIVEL": "Initial range based on goal and relevant experience.",
-      "EXPERIENCIA_REGISTRADA_PRUDENTE": "Lower or missing recorded experience is considered alongside the confirmed level.",
+      "EXPERIENCIA_REGISTRADA_PRUDENTE": "When the levels differ, the lower level is used to choose exercises and adjust the routine.",
       "DESEMPENO_COMPARABLE_SIN_SUBIR_KG": "Sets and repetitions bounded by recent comparable sessions; no automatic load increase.",
       "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE": "Initial starting point: not enough comparable sessions.",
       "EJERCICIO_NO_PROBADO": "You declared this exercise untried: one initial familiarisation set is proposed. This does not imply inability or a health limitation. You can update your profile assessment.",
@@ -834,6 +834,7 @@
     "measuredAt": "Measured: {date}",
     "evidenceChanged": "Your workout history could not carry over previous sets and reps for {exercises}.",
     "noChange": "No adjustment for this detail.",
+    "appliedExperience": "Level used for this routine: {level}. You can update your level in your profile.",
     "experience": "Recorded experience: {registered}. Confirmed level: {confirmed}.",
     "limitedEquipment": "Selection is restricted to declared available equipment.",
     "unrestrictedEquipment": "No equipment restriction declared; availability is not inferred from age, height or gender.",

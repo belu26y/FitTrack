@@ -172,6 +172,9 @@ class DemostracionIndividualTests {
         }
         long initial=persona(false);jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",initial);
         var experienced=generate(initial);assertEquals(120,experienced.path("dias").get(0).path("ejercicios").get(0).path("descanso").asInt());
+        assertEquals("INTERMEDIO",experienced.at("/evaluacionFisica/nivelConfirmado").asText());
+        assertEquals("PRINCIPIANTE",experienced.at("/evaluacionFisica/nivelAplicado").asText());
+        assertEquals("PRINCIPIANTE",jdbc.queryForObject("SELECT nivel_experiencia FROM perfiles WHERE id_usuario=?",String.class,initial));
         record("experiencia_inicial",initial,experienced,"A_nuevo","Solo nivel registrado; solicitud confirmada sigue INTERMEDIO");
         long ergonomic=persona(false);
         jdbc.update("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT ?,?,id_equipamiento,'Equipo QA','INCOMPATIBLE' FROM ejercicios_equipamientos WHERE id_ejercicio=? ORDER BY id_equipamiento LIMIT 1",ergonomic,exercise,exercise);

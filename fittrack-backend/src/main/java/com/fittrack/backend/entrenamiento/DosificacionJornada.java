@@ -13,18 +13,19 @@ final class DosificacionJornada {
     record Dosis(int orden, int series, int repsMin, int repsMax, int descanso, int segundos,
                  List<String> motivos, List<String> seleccion, Historial historial, String esfuerzo, EvidenciaRir.Referencia rir) {}
     record Resultado(List<Map<String,Object>> ejercicios, Map<Long,Dosis> detalle, int segundos, List<Long> omitidos) {}
-    private static final List<String> NIVELES=List.of("PRINCIPIANTE","INTERMEDIO","AVANZADO");
 
     static Resultado aplicar(Contexto c, Set<String> objetivos, String nivel, int minutos,
             List<Map<String,Object>> ejercicios, Map<Long,Map<String,Object>> catalogo,
             Map<String,Object> evaluacion) {
+        String nivelAplicado = ContextoFisicoJornada.nivelAplicado(c.perfil().nivelExperiencia(), nivel);
+        boolean inicial = "PRINCIPIANTE".equals(nivelAplicado);
         var detalle=new LinkedHashMap<Long,Dosis>();
         var finales=new ArrayList<Map<String,Object>>();
         for(var e:ejercicios) {
             long id=((Number)e.get("idEjercicio")).longValue();
             var item=catalogo.get(id);
             boolean corporal=Boolean.TRUE.equals(item.get("corporal"));
-            var h=historial(c,id,nivel,corporal);
+            var h=historial(c,id,nivelAplicado,corporal);
             boolean conocido=false, nuevo=false;
             if(evaluacion.get("declaraciones") instanceof List<?> declaraciones) for(var d:declaraciones) {
                 if(d instanceof Map<?,?> m && Objects.equals(m.get("ejercicio"),id)
@@ -39,15 +40,12 @@ final class DosificacionJornada {
             }
             var motivos=new ArrayList<String>();
             motivos.add("OBJETIVO_NIVEL");
-            int registrado=c.perfil().nivelExperiencia()==null?-1:NIVELES.indexOf(c.perfil().nivelExperiencia());
-            int confirmado=NIVELES.indexOf(nivel);
-            int efectivo=registrado<0?0:Math.min(registrado,confirmado);
-            if(registrado!=confirmado) motivos.add("EXPERIENCIA_REGISTRADA_PRUDENTE");
-            boolean fuerza=objetivos.contains("FUERZA") && efectivo>0;
+            if (!Objects.equals(c.perfil().nivelExperiencia(), nivel)) motivos.add("EXPERIENCIA_REGISTRADA_PRUDENTE");
+            boolean fuerza=objetivos.contains("FUERZA") && !inicial;
             int min=fuerza?6:objetivos.contains("FUERZA") || objetivos.contains("HIPERTROFIA")?8:10;
             int max=fuerza?8:objetivos.contains("FUERZA") || objetivos.contains("HIPERTROFIA")?12:15;
-            int series=efectivo==0?2:3;
-            int descanso=fuerza?180:efectivo==0?120:90;
+            int series=inicial?2:3;
+            int descanso=fuerza?180:inicial?120:90;
             if("CONSISTENTE".equals(h.estado())) {
                 series=Math.min(series,Math.max(1,Math.min(3,h.series())));
                 max=Math.min(max,h.reps()); min=Math.min(min,Math.max(1,max-2));
@@ -72,7 +70,7 @@ final class DosificacionJornada {
             var seleccion=new ArrayList<String>(List.of("ORDEN_RANKING_HIBRIDO","NIVEL_GRUPOS_COMPATIBLES"));
             if(c.limitarEquipo()) seleccion.add("EQUIPO_DISPONIBLE");
             if(item.containsKey("preferencia")) seleccion.add("DECLARACION_O_VARIANTE");
-            var referenciaRir=EvidenciaRir.evaluar(c,id,h,nivel);
+            var referenciaRir=EvidenciaRir.evaluar(c,id,h,nivelAplicado);
             var dosis=new Dosis(finales.size()+1,series,min,max,descanso,coste(series,max,descanso),
                 List.copyOf(motivos),List.copyOf(seleccion),h,referenciaRir.estado().equals("REFERENCIA_REPETIDA")?"RIR_AUTODECLARADO_REPETIDO":"SIN_AJUSTE_POR_RIR",referenciaRir);
             detalle.put(id,dosis);finales.add(new LinkedHashMap<>(e));

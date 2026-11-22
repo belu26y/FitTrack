@@ -777,7 +777,7 @@
     },
     "reasons": {
       "OBJETIVO_NIVEL": "Rango inicial según objetivo y experiencia pertinente.",
-      "EXPERIENCIA_REGISTRADA_PRUDENTE": "Se considera la experiencia registrada cuando es menor o falta, junto al nivel confirmado.",
+      "EXPERIENCIA_REGISTRADA_PRUDENTE": "Si los niveles difieren, se usa el menor para elegir ejercicios y ajustar la rutina.",
       "DESEMPENO_COMPARABLE_SIN_SUBIR_KG": "Series y repeticiones acotadas por las últimas sesiones comparables; sin aumento automático de carga.",
       "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE": "Punto de partida inicial: faltan sesiones comparables suficientes.",
       "EJERCICIO_NO_PROBADO": "Declaraste que no has probado este ejercicio: se propone una serie inicial de familiarización. No implica incapacidad ni una limitación de salud. Puedes actualizarlo en tu evaluación del perfil.",
@@ -834,6 +834,7 @@
     "measuredAt": "Medición: {date}",
     "evidenceChanged": "El historial no sirvió para repetir las series y repeticiones anteriores en {exercises}.",
     "noChange": "Sin ajuste por este dato.",
+    "appliedExperience": "Nivel aplicado a esta rutina: {level}. Puedes actualizar tu nivel en el perfil.",
     "experience": "Experiencia registrada: {registered}. Nivel confirmado: {confirmed}.",
     "limitedEquipment": "Selección limitada al equipo disponible declarado.",
     "unrestrictedEquipment": "Sin una limitación de equipo declarada; no se infiere disponibilidad por edad, talla o género.",
