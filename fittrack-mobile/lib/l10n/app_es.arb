@@ -1,4 +1,10 @@
 {
+  "trainingPreferencesTitle": "Preferencias de entrenamiento",
+  "trainingGradual": "Empezar de forma gradual",
+  "trainingLimitEquipment": "Usar solo mi equipo disponible (incluye ejercicios de autocarga)",
+  "trainingSaveEquipment": "Guardar preferencias de entrenamiento",
+  "trainingRestrictions": "Ejercicios que quiero evitar",
+  "trainingSaveRestrictions": "Guardar ejercicios que quiero evitar",
   "periodRecoveryPreference": "Avisos de recuperación",
   "periodRecoveryTitle": "¡Recuerda recuperarte! 💜",
   "periodRecoveryMessage": "¡Llevas 3 días consecutivos entrenando! Reserva tiempo para descansar y recuperarte durante la semana. Escucha a tu cuerpo y organiza tus próximas sesiones según tu disponibilidad.",

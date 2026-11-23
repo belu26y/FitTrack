@@ -109,6 +109,19 @@ final class DosificacionJornada {
             .filter(s->!s.fecha().isBefore(c.ahora().toLocalDate().minusDays(41)) && !s.fecha().isAfter(c.ahora().toLocalDate())
                 && !s.fin().toInstant().isAfter(c.ahora().toInstant()))
             .filter(s->configuracion(s,corporal)!=null).toList();
+        int necesarios="PRINCIPIANTE".equals(nivel)?3:2;
+        if (corporal && validas.size()==previas.size() && ContextoFisicoJornada.pesoVerificable(c)) {
+            var cohorte=validas.stream().collect(Collectors.groupingBy(SeriePrevia::sesion)).values().stream()
+                .sorted(Comparator.comparing((List<SeriePrevia> s)->s.getFirst().fin()).reversed())
+                .takeWhile(s->s.stream().allMatch(r->r.pesoCorporalKg().compareTo(c.perfil().pesoKg())==0)).toList();
+            long diasComparables=cohorte.stream()
+                .filter(s->s.stream().map(SeriePrevia::serie).distinct().count()>=2)
+                .map(s->s.getFirst().fecha()).distinct().count();
+            if (diasComparables>=necesarios) {
+                validas=cohorte.stream().flatMap(List::stream).toList();
+                previas=validas;
+            }
+        }
         var ids=validas.stream().map(SeriePrevia::serie).distinct().toList();
         if(validas.isEmpty())return new Historial("INSUFICIENTE",0,0,0,ids);
         if(validas.stream().map(s->configuracion(s,corporal)).distinct().count()>1)
@@ -118,7 +131,7 @@ final class DosificacionJornada {
             .sorted(Comparator.comparing((List<SeriePrevia> s)->s.getFirst().fin()).reversed()).toList();
         var fechas=new HashSet<java.time.LocalDate>();
         var recientes=sesiones.stream().filter(s->fechas.add(s.getFirst().fecha())).limit(3).toList();
-        int dias=recientes.size(), necesarios="PRINCIPIANTE".equals(nivel)?3:2;
+        int dias=recientes.size();
         if(dias<necesarios || validas.size()!=previas.size())return new Historial("INSUFICIENTE",dias,0,0,ids);
         var series=recientes.stream().flatMap(List::stream).toList();
         var rep=series.stream().mapToInt(SeriePrevia::reps).summaryStatistics();

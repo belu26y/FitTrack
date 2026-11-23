@@ -107,6 +107,38 @@ class DemostracionIndividualTests {
     void bodyOnly(long id){jdbc.update("INSERT INTO preferencias_entrenamiento_web VALUES (?,false,true,ARRAY[]::bigint[])",id);}
     void updateSeries(long id,String assignments,Object value){jdbc.update("UPDATE series_entrenamiento st SET "+assignments+" FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND s.id_usuario=?",value,id);}
 
+    record PersonaQa(String nombre,int edad,int peso,int talla,String genero) {}
+
+    @Test void cuatroPerfilesConMotorReal() throws Exception {
+        var perfiles=List.of(new PersonaQa("Juan",18,75,162,"HOMBRE"),new PersonaQa("Karen",24,60,154,"MUJER"),
+                new PersonaQa("Lucía",49,60,154,"MUJER"),new PersonaQa("Roberto",51,75,162,"HOMBRE"));
+        var fecha=java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
+        String base=null;
+        var resultados=new HashSet<String>();
+        for(int i=0;i<perfiles.size();i++) {
+            var perfil=perfiles.get(i);
+            for(boolean individual:List.of(false,true)) {
+                long id=persona(individual && i==1);
+                jdbc.update("UPDATE perfiles SET nombre=?,fecha_nacimiento=?,genero=?,estatura_cm=? WHERE id_usuario=?",
+                        perfil.nombre(),fecha.minusYears(perfil.edad()).minusDays(1),perfil.genero(),perfil.talla(),id);
+                jdbc.update("UPDATE mediciones_corporales SET peso_kg=? WHERE id_usuario=?",perfil.peso(),id);
+                if(individual && i==2) bodyOnly(id);
+                if(individual && i==3) jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",id);
+                var propuesta=generate(id);
+                assertEquals(perfil.edad(),propuesta.path("evaluacionFisica").path("atributos").path("edad").path("valor").asInt());
+                assertEquals(decision(propuesta),decision(generate(id)),perfil.nombre());
+                String variante=individual?"individual":"fisico-aislado";
+                record(perfil.nombre()+"-"+variante,id,propuesta,"Juan-fisico-aislado",variante);
+                if(individual) resultados.add(decision(propuesta));
+                else if(base==null) base=decision(propuesta);
+                else assertEquals(base,decision(propuesta),perfil.nombre());
+            }
+        }
+        assertEquals(4,resultados.size(),"Las diferencias requieren un contexto de entrenamiento distinto");
+        Files.createDirectories(OUT);
+        Files.writeString(OUT.resolve("cuatro-perfiles.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(cases));
+    }
+
     @Test void escenariosControladosConMotorReal() throws Exception {
         Files.createDirectories(OUT);
         long a=persona(false);var base=generate(a);assertEquals(decision(base),decision(generate(a)),"No random outcome or proposal-history feedback");

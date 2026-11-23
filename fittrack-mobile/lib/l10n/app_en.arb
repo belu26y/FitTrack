@@ -1,4 +1,10 @@
 {
+  "trainingPreferencesTitle": "Training preferences",
+  "trainingGradual": "Start gradually",
+  "trainingLimitEquipment": "Use only my available equipment (bodyweight exercises are included)",
+  "trainingSaveEquipment": "Save training preferences",
+  "trainingRestrictions": "Exercises to avoid",
+  "trainingSaveRestrictions": "Save exercises to avoid",
   "periodRecoveryPreference": "Recovery reminders",
   "periodRecoveryTitle": "Remember to recover! 💜",
   "periodRecoveryMessage": "You’ve trained for 3 days in a row! Make time for rest and recovery during your week. Listen to your body and plan your next workouts around your availability.",

@@ -5,6 +5,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_repository.dart';
 import 'profile_repository.dart';
 import 'profile_view_model.dart';
+import 'training_preferences_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen(
@@ -225,6 +226,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         Text(s.profileIntro),
+        TextButton(
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  TrainingPreferencesScreen(widget.model.repository),
+            ),
+          ),
+          child: Text(s.trainingPreferencesTitle),
+        ),
         const SizedBox(height: 20),
         if (failed) ...[
           Text(s.profileLoadError),

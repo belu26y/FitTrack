@@ -123,6 +123,16 @@ class ProfileRepository {
   Future<Profile> save(Map<String, Object?> input) async =>
       Profile.fromJson(await _request('perfil', body: input) as Json);
 
+  Future<Json> trainingPreferences({Json? input}) async =>
+      await _request('perfil/web/entrenamiento', body: input) as Json;
+
+  Future<Json> trainingAssessment({Json? input}) async =>
+      await _request('perfil/web/evaluacion', body: input) as Json;
+
+  Future<List<Json>> equipment() async =>
+      ((await _request('ejercicios/metadata') as Json)['equipamientos'] as List)
+          .cast<Json>();
+
   Future<TrainingToday> today() async {
     final zone = await deviceTimeZone();
     return TrainingToday.fromJson(

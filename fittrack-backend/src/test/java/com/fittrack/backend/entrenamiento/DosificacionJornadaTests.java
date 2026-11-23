@@ -89,6 +89,48 @@ class DosificacionJornadaTests {
         for(var p:List.of(perfil(70,"MUJER","70","165","INTERMEDIO"),perfil(25,"HOMBRE","70","165","INTERMEDIO"),perfil(25,"MUJER","90","165","INTERMEDIO"),perfil(25,"MUJER","70","190","INTERMEDIO")))
             assertEquals(base,dose(new Contexto(NOW,p,List.of(),List.of(),c.cargas(),c.grupos(),false,false,false),"PUEDO",false));
     }
+    @Test void cuatroPerfilesConMismoContextoNoCambianEjerciciosPorDatosFisicos() {
+        var c=ctx(historia(false,10),false);
+        var base=run(c,"PUEDO",false,45,3);
+        var perfiles=Map.of("Juan",perfil(18,"HOMBRE","75","162","INTERMEDIO"),
+            "Karen",perfil(24,"MUJER","60","154","INTERMEDIO"),
+            "Lucía",perfil(49,"MUJER","60","154","INTERMEDIO"),
+            "Roberto",perfil(51,"HOMBRE","75","162","INTERMEDIO"));
+        perfiles.forEach((nombre,p)->assertEquals(base,run(new Contexto(NOW,p,List.of(),List.of(),
+            c.cargas(),c.grupos(),false,false,false),"PUEDO",false,45,3),nombre));
+    }
+
+    @Test void autocargaUsaLaCohorteRecienteConElMismoPesoMedido() {
+        var h=historia(true,10).stream().map(s->new SeriePrevia(s.ejercicio(),s.fecha(),s.kg(),s.reps(),
+            s.sesion(),s.serie(),s.cargaOriginal(),s.unidad(),s.fin(),s.equipo(),s.identificacion(),s.configuracion(),
+            s.convencion(),s.asistenciaKg(),s.sesion()==12?new BigDecimal("75"):s.pesoCorporalKg())).toList();
+        var resultado=dose(ctx(h,false),"PUEDO",true);
+        assertEquals("CONSISTENTE",resultado.historial().estado());
+        assertEquals(3,resultado.series());
+        assertEquals(6,resultado.historial().registros().size());
+    }
+
+    @Test void cuatroPerfilesCambianPorExperienciaPreferenciaYRegistros() {
+        var grupos=Map.of("PECHO",1L);
+        var juan=new Contexto(NOW,perfil(18,"HOMBRE","75","162","PRINCIPIANTE"),List.of(),List.of(),
+            List.of(),grupos,false,false,false);
+        var karen=new Contexto(NOW,perfil(24,"MUJER","60","154","INTERMEDIO"),List.of(),List.of(),
+            historia(false,10),grupos,false,false,false);
+        var lucia=new Contexto(NOW,perfil(49,"MUJER","60","154","INTERMEDIO"),List.of(),List.of(),
+            historia(false,10),grupos,false,true,true);
+        var roberto=new Contexto(NOW,perfil(51,"HOMBRE","75","162","INTERMEDIO"),List.of(),List.of(),
+            List.of(),grupos,false,false,false);
+        var inicio=dose(juan,"PUEDO",false);
+        var comparable=dose(karen,"PUEDO",false);
+        var gradual=dose(lucia,"PUEDO",false);
+        var noProbado=dose(roberto,"NO_PROBADO",false);
+        assertEquals(3,comparable.series());
+        assertEquals(2,gradual.series());
+        assertEquals(120,inicio.descanso());
+        assertEquals(1,noProbado.series());
+        assertEquals(4,Set.of(inicio,comparable,gradual,noProbado).size());
+        assertEquals(comparable,dose(karen,"PUEDO",false));
+    }
     @Test void perfilIncompletoNoInventaCapacidad() {
         var c=ctx(List.of(),false);var p=new PerfilResponse(null,null,null,null,null,null,null,null,null,null,List.of(),null,false);
         assertEquals(2,dose(new Contexto(NOW,p,List.of(),List.of(),List.of(),c.grupos(),false,false,false),"PUEDO",false).series());
