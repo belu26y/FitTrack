@@ -1,5 +1,7 @@
 {
   "periodRecoveryPreference": "Avisos de recuperación",
+  "periodRecoveryTitle": "¡Recuerda recuperarte! 💜",
+  "periodRecoveryMessage": "¡Llevas 3 días consecutivos entrenando! Reserva tiempo para descansar y recuperarte durante la semana. Escucha a tu cuerpo y organiza tus próximas sesiones según tu disponibilidad.",
   "iaYesterdayCompleted": "Ayer entrenaste al menos uno de estos músculos. Considera darles tiempo para recuperarse.",
   "iaYesterdayPlanned": "Ayer había un entrenamiento programado para estos músculos. No se registró como completado.",
   "iaYesterdayIncomplete": "El entrenamiento de ayer sigue abierto. Puedes completarlo o generar una rutina sin cerrarlo.",

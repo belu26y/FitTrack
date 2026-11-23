@@ -39,12 +39,15 @@ async function run() {
         const sdk = process.env.FITTRACK_FLUTTER_ROOT;
         const { correo, contrasena } = runtime.login;
         if (!/^[-\w.]+@example\.test$/.test(correo)) throw Error('Android integration requires a synthetic account');
+        const noticeEmail = runtime.noticeEmail;
+        if (!/^[-\w.]+@example\.test$/.test(noticeEmail || '')) throw Error('Android notices require a synthetic account');
         const runner = spawn(path.join(sdk, 'bin/cache/dart-sdk/bin/dart.exe'), [
           path.join(sdk, 'bin/cache/flutter_tools.snapshot'),
           'test', 'integration_test/android_local_test.dart', '--no-pub',
           '-d', process.env.FITTRACK_ANDROID_SERIAL,
           '--dart-define=FITTRACK_API_URL=http://10.0.2.2:18080',
           '--dart-define=FITTRACK_TEST_EMAIL=' + correo,
+          '--dart-define=FITTRACK_TEST_NOTICE_EMAIL=' + noticeEmail,
           '--dart-define=FITTRACK_TEST_PASSWORD=' + contrasena,
         ], { cwd: process.env.FITTRACK_ANDROID_FLUTTER_PROJECT,
           env: { ...process.env, FLUTTER_ROOT: sdk }, windowsHide: true, stdio: 'inherit' });

@@ -197,10 +197,16 @@ class _InboxState extends State<Inbox> {
                     PeriodSignals(summary['señales']),
                   ] else ...[
                     Text(
-                      item['titulo'] as String,
+                      item['inicioRachaRecuperacion'] != null
+                          ? s.periodRecoveryTitle
+                          : item['titulo'] as String,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    Text(item['mensaje'] as String),
+                    Text(
+                      item['inicioRachaRecuperacion'] != null
+                          ? s.periodRecoveryMessage
+                          : item['mensaje'] as String,
+                    ),
                   ],
                   Text(item['fecha'] as String),
                   Wrap(

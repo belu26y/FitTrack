@@ -163,10 +163,17 @@ class _MainShellState extends State<MainShell> {
                               MaterialPageRoute(
                                 builder: (profileContext) => Scaffold(
                                   body: SafeArea(
-                                    child: ProfileScreen(
-                                      profile,
-                                      onBack: () => Navigator.pop(profileContext),
-                                      onSaved: (_) => Navigator.pop(profileContext),
+                                    child: ListView(
+                                      padding: const EdgeInsets.all(16),
+                                      children: [
+                                        ProfileScreen(
+                                          profile,
+                                          onBack: () =>
+                                              Navigator.pop(profileContext),
+                                          onSaved: (_) =>
+                                              Navigator.pop(profileContext),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),

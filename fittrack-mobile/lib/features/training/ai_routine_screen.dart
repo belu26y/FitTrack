@@ -172,11 +172,21 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         if (sessionId != null && !choice) {
           await Navigator.of(context).push<void>(
             MaterialPageRoute(
-              builder: (route) => WorkoutScreen(
-                widget.repository,
-                resumeSessionId: sessionId,
-                onPlan: () => Navigator.pop(route),
-                onHome: () => Navigator.pop(route),
+              builder: (route) => Scaffold(
+                appBar: AppBar(),
+                body: SafeArea(
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      WorkoutScreen(
+                        widget.repository,
+                        resumeSessionId: sessionId,
+                        onPlan: () => Navigator.pop(route),
+                        onHome: () => Navigator.pop(route),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           );

@@ -152,9 +152,12 @@ async function run() {
       await wait("!document.querySelector('#load-exercise').value||document.querySelectorAll('.metric-chart').length===4");await shot('dashboards');
       await click('.history-list a');await wait("!!document.querySelector('.session-summary')&&!document.querySelector('.set-form')");await shot('history-summary');
       if(width<901)await click('.mobile-shortcuts a[href="/app/notificaciones"]');else await click('.app-links a[href="/app/notificaciones"]');
-      await wait("document.querySelectorAll('.notification-item').length===2");if(await evaluate("document.body.innerText.includes('Aviso privado QA')"))throw Error('Notification ownership leaked');await shot('notifications');
+      const notice = title => `[...document.querySelectorAll('.notification-item')].find(n=>n.querySelector('h2')?.textContent.trim()===${JSON.stringify(title)})`;
+      await wait(`!!(${notice('Aviso QA')})&&!!(${notice('Segundo aviso QA')})`);
+      if(await evaluate(`!!(${notice('Aviso privado QA')})`))throw Error('Notification ownership leaked');await shot('notifications');
       if(name==='desktop-light') {
-        await textButton('^Marcar como leída$|^Mark as read$');await wait("document.querySelectorAll('.notification-item.unread').length===1");
+        await evaluate(`(${notice('Aviso QA')}).querySelector('button').click()`);
+        await wait(`!(${notice('Aviso QA')}).classList.contains('unread')&&(${notice('Segundo aviso QA')}).classList.contains('unread')`);
         await textButton('^Marcar todas como leídas$|^Mark all as read$');await wait("!document.querySelector('.notification-badge')&&document.querySelectorAll('.notification-item.unread').length===0");await shot('notifications-read');
       }
       await click('.app-links a[href="/app/rutinas"]');await wait("!!document.querySelector('a[href=\"/app/rutinas/generar-ia\"]')");
@@ -185,7 +188,8 @@ async function run() {
       if (denied.status !== 404) throw Error('Session ownership leaked');
       await send('Page.navigate', { url: `http://127.0.0.1:18081/app/progreso/sesiones/${sessionId}?other=1&theme=${theme}&locale=${locale}` });
       await wait("!!document.querySelector('[role=alert]')"); if (await evaluate("!!document.querySelector('.set-form')")) throw Error('Private session rendered'); await shot('isolation');
-      await send('Page.navigate',{url:`http://127.0.0.1:18081/app/rutinas/generar-ia?other=1&theme=${theme}&locale=${locale}`});await wait("!!document.querySelector('[role=alert]')");await shot('ia-no-goals');
+      await send('Page.navigate',{url:`http://127.0.0.1:18081/app/rutinas/generar-ia?other=1&theme=${theme}&locale=${locale}`});
+      await wait("!!document.querySelector('.ia-notice [role=status]') && !!document.querySelector('.ia-notice a[href$=perfil]')");await shot('ia-profile-required');
       await send('Page.navigate',{url:`http://127.0.0.1:18081/app/notificaciones?other=1&theme=${theme}&locale=${locale}`});await wait("document.querySelectorAll('.notification-item').length===1");
       if(await evaluate("document.body.innerText.includes('Segundo aviso QA')"))throw Error('Private notifications rendered');await shot('notifications-isolation');
       await send('Page.navigate',{url:`http://127.0.0.1:18081/app/entrenar?other=1&theme=${theme}&locale=${locale}`});await wait(`!!document.querySelector('.flow-panel a[href="/app/rutinas"]')`);await shot('train-other-direct');

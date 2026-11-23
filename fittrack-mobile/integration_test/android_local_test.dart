@@ -36,7 +36,10 @@ void main() {
       await tester.enterText(emailField, email);
       await tester.enterText(passwordField, password);
       final submit = find.widgetWithText(FilledButton, s.submit);
-      await tester.ensureVisible(submit);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await Scrollable.ensureVisible(tester.element(submit), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(submit);
       final logout = find.widgetWithText(OutlinedButton, s.logout);
       await visible(logout);
@@ -70,6 +73,7 @@ void main() {
       final openAi = find.widgetWithText(OutlinedButton, s.iaTitle);
       for (final multiple in [false, true]) {
         await visible(openAi);
+        await reveal(openAi);
         await tester.tap(openAi);
         final strength = find.widgetWithText(
           FilterChip,
@@ -80,11 +84,15 @@ void main() {
           s.profilegoals_GANAR_MASA_MUSCULAR,
         );
         await visible(strength);
-        if (!tester.widget<FilterChip>(strength).selected)
+        if (!tester.widget<FilterChip>(strength).selected) {
+          await reveal(strength);
           await tester.tap(strength);
+        }
         await tester.pump();
-        if (tester.widget<FilterChip>(muscleMass).selected != multiple)
+        if (tester.widget<FilterChip>(muscleMass).selected != multiple) {
+          await reveal(muscleMass);
           await tester.tap(muscleMass);
+        }
         await tester.pump();
         final chest = find.widgetWithText(FilterChip, 'Pecho');
         await reveal(chest);
@@ -145,7 +153,13 @@ void main() {
           matching: find.byType(type),
         );
         await visible(button);
-        await reveal(button);
+        if (find.byType(AlertDialog).evaluate().isNotEmpty) {
+          // A generation indicator can keep animating behind an open dialog.
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.ensureVisible(button);
+        } else {
+          await reveal(button);
+        }
         await tester.tap(button);
       }
 
@@ -205,11 +219,224 @@ void main() {
       await visible(find.widgetWithText(ListTile, 'QA Android dos objetivos'));
       debugPrint('Android: sesión guardada visible en historial');
 
-      final inbox = find.widgetWithText(TextButton, s.notifications);
+      final screen = find.byType(AlertDialog);
+      Future<AppLocalizations> setPreferences(String language) async {
+        final preferences = find.byTooltip(
+          AppLocalizations.of(tester.element(find.byType(Scaffold).first))!
+              .settings,
+        );
+        await tester.tap(preferences);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(language.toUpperCase()));
+        await tester.pumpAndSettle();
+        final labels = AppLocalizations.of(tester.element(screen))!;
+        expect(labels.localeName, language);
+        final theme = language == 'es' ? labels.dark : labels.light;
+        await tester.tap(find.text(theme));
+        await tester.pumpAndSettle();
+        expect(
+          Theme.of(tester.element(screen)).brightness,
+          language == 'es' ? Brightness.dark : Brightness.light,
+        );
+        Navigator.of(tester.element(screen)).pop();
+        await tester.pumpAndSettle();
+        return labels;
+      }
+
+      final inbox = find.ancestor(
+        of: find.textContaining(
+          RegExp('^${RegExp.escape(s.notifications)}(?: \\([0-9]+\\))?\$'),
+        ),
+        matching: find.byType(TextButton),
+      );
       await tester.tap(inbox);
       await visible(find.text(s.periodRecoveryPreference));
+
+      Future<void> summaries(AppLocalizations labels) async {
+        await visible(find.text(labels.periodWeeklyNotice));
+        await visible(find.text(labels.periodMonthlyNotice));
+        expect(find.text(labels.periodWeeklyNotice), findsOneWidget);
+        expect(find.text(labels.periodMonthlyNotice), findsOneWidget);
+      }
+
+      await summaries(s);
+      await visible(find.text(s.periodRecoveryTitle));
+      expect(find.text(s.periodRecoveryTitle), findsOneWidget);
+      final spanish = await setPreferences('es');
+      await summaries(spanish);
+      expect(find.text(spanish.periodRecoveryTitle), findsOneWidget);
+      await summaries(await setPreferences('en'));
+      final recovery = find.widgetWithText(
+        SwitchListTile,
+        s.periodRecoveryPreference,
+      );
+      expect(tester.widget<SwitchListTile>(recovery).value, isTrue);
+      await reveal(recovery);
+      await tester.tap(recovery);
+      for (
+        var attempt = 0;
+        attempt < 100 && tester.widget<SwitchListTile>(recovery).value;
+        attempt++
+      ) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      expect(tester.widget<SwitchListTile>(recovery).value, isFalse);
+      await tapButton(TextButton, s.catalogfinal_readAll);
+      final zeroUnread = find.widgetWithText(TextButton, s.notifications);
+      await visible(zeroUnread);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(const FittrackApp());
+      await visible(logout);
+      await tester.tap(inbox);
+      await summaries(s);
+      await visible(recovery);
+      expect(find.text(s.periodRecoveryTitle), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(recovery).value, isFalse);
+      expect(zeroUnread, findsOneWidget);
+      debugPrint(
+        'Android: resúmenes ES/EN, lectura y recuperación persistidos',
+      );
+      await tester.tap(find.text(s.home).last);
+      await tapButton(TextButton, s.flowEditProfile);
+      Finder profileField(String label) => find.byKey(ValueKey(label));
+      for (final (label, value) in [
+        (s.profilefields_nombre, 'QA Perfil'),
+        (s.profilefields_apellidos, 'Android'),
+        (s.profilefields_nombreUsuario, 'qa_perfil_android'),
+        (s.profilefields_pesoKg, '72'),
+        (s.profilefields_estaturaCm, '167'),
+      ]) {
+        final field = profileField(label);
+        await visible(field);
+        await reveal(field);
+        await tester.enterText(field, value);
+      }
+      FocusManager.instance.primaryFocus?.unfocus();
+      final profileGoal = find.widgetWithText(
+        FilterChip,
+        s.profilegoals_AUMENTAR_FUERZA,
+      );
+      await reveal(profileGoal);
+      if (!tester.widget<FilterChip>(profileGoal).selected) {
+        await tester.tap(profileGoal);
+      }
+      await tapButton(FilledButton, s.profileSave);
+      await visible(find.text(s.profileSavedToast));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.pumpWidget(const FittrackApp());
+      await visible(logout);
+      await tapButton(TextButton, s.flowEditProfile);
+      for (final (label, value) in [
+        (s.profilefields_nombre, 'QA Perfil'),
+        (s.profilefields_fechaNacimiento, '1995-06-15'),
+        (s.profilefields_pesoKg, '72.0'),
+        (s.profilefields_estaturaCm, '167.0'),
+      ]) {
+        final field = profileField(label);
+        await visible(field);
+        expect(tester.widget<TextFormField>(field).controller!.text, value);
+      }
+      expect(find.text(s.profilegenders_MUJER), findsWidgets);
+      expect(find.text(s.profilelevels_INTERMEDIO), findsWidgets);
+      debugPrint('Android: perfil guardado y verificado al reabrir');
       await tester.tap(logout);
       await visible(emailField);
+
+      const noticeEmail = String.fromEnvironment('FITTRACK_TEST_NOTICE_EMAIL');
+      expect(noticeEmail.endsWith('@example.test'), isTrue);
+      await visible(submit);
+      await tester.enterText(emailField, noticeEmail);
+      await tester.enterText(passwordField, password);
+      await tapButton(FilledButton, s.submit);
+      await visible(logout);
+
+      for (final language in ['en', 'es']) {
+        final labels = await setPreferences(language);
+
+        await tester.tap(find.text(labels.routines).last);
+        await tapButton(OutlinedButton, labels.iaTitle);
+        if (language == 'en') {
+          await visible(find.text(labels.iaProfileRequired));
+          await visible(find.text(labels.profilefields_pesoKg));
+          expect(
+            find.widgetWithText(FilledButton, labels.iaGenerate),
+            findsNothing,
+          );
+          await tapButton(TextButton, labels.iaGoProfile);
+          final weight = profileField(labels.profilefields_pesoKg);
+          await visible(weight);
+          await reveal(weight);
+          await tester.enterText(weight, '70');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tapButton(FilledButton, labels.profileSave);
+          await visible(find.widgetWithText(FilledButton, labels.iaGenerate));
+          debugPrint(
+            'Android: IA identifica el peso faltante y regresa al generador',
+          );
+        }
+        final strength = find.widgetWithText(
+          FilterChip,
+          labels.profilegoals_AUMENTAR_FUERZA,
+        );
+        await visible(strength);
+        if (!tester.widget<FilterChip>(strength).selected) {
+          await reveal(strength);
+          await tester.tap(strength);
+          await tester.pump();
+        }
+        for (final muscle in [
+          'Cuádriceps',
+          'Glúteos',
+          'Espalda',
+          'Antebrazos',
+        ]) {
+          final chip = find.widgetWithText(FilterChip, muscle);
+          await reveal(chip);
+          await tester.tap(chip);
+          await tester.pump();
+        }
+
+        Future<void> notice(String message, String muscles) async {
+          await visible(find.text(message));
+          expect(
+            find.descendant(of: screen, matching: find.text(muscles)),
+            findsOneWidget,
+          );
+        }
+
+        for (final resume in [true, false]) {
+          await tapButton(FilledButton, labels.iaGenerate);
+          await notice(labels.iaYesterdayCompleted, 'Cuádriceps, Glúteos');
+          debugPrint(
+            'Android $language: aviso A con músculos principal y secundario',
+          );
+          await tapButton(TextButton, labels.iaContinue);
+          await notice(labels.iaYesterdayIncomplete, 'Antebrazos');
+          if (resume) {
+            await tapButton(TextButton, labels.iaResumeYesterday);
+            await visible(
+              find.text('13 ${labels.trainflow_reps}', findRichText: true),
+            );
+            debugPrint(
+              'Android $language: aviso C abre la sesión con su serie',
+            );
+            Navigator.of(tester.element(find.text(labels.workoutTab).last))
+                .pop();
+            await tester.pumpAndSettle();
+          } else {
+            await tapButton(TextButton, labels.iaSkipYesterday);
+            await notice(labels.iaYesterdayPlanned, 'Espalda');
+            await tapButton(TextButton, labels.iaContinue);
+            await visible(find.text(labels.iaResult));
+            debugPrint('Android $language: avisos B y C permiten generar');
+          }
+        }
+        debugPrint('Android: avisos A/B/C recorridos en $language');
+        Navigator.of(tester.element(find.text(labels.iaResult))).pop();
+        await tester.pumpAndSettle();
+      }
     },
   );
 }

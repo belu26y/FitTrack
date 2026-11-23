@@ -20,7 +20,9 @@ $env:FITTRACK_ML_BASE_URL='http://127.0.0.1:58001'
 ```
 
 Configurar `FITTRACK_DB_PASSWORD` con la contraseña del clúster desechable local.
-El fixture Spring crea la cuenta sintética y pasa sus datos a la compilación de prueba.
+El fixture Spring crea dos cuentas sintéticas y pasa sus datos a la compilación de prueba.
+Una cuenta cubre el entrenamiento, los resúmenes y el perfil. La otra aísla los avisos de ayer.
+El resumen mensual se genera con el cierre del mes anterior dentro de su ventana de publicación.
 La APK de demostración se compila aparte, sin los parámetros `FITTRACK_TEST_*`.
 
 ```powershell

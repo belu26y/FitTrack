@@ -40,6 +40,7 @@ class PersonalizacionBrowserTests {
     @Autowired UsuarioRepository usuarios;
     @Autowired TokenService tokens;
     @Autowired TransactionTemplate tx;
+    @Autowired TendenciaController tendencias;
     @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
     static final String DEMO_PASSWORD="FICTITIOUS-DEMO-ONLY-2026!";
     long user() { return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test"); }
@@ -110,12 +111,63 @@ class PersonalizacionBrowserTests {
         }
         Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
         Path output=root.resolve("fittrack-backend/target/personalizacion-browser");Files.createDirectories(output);
-        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion),"login",Map.of("correo",usuarios.findById(id).orElseThrow().getCorreo(),"contrasena",DEMO_PASSWORD))));
+        var runtime=new LinkedHashMap<String,Object>(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion),"login",Map.of("correo",usuarios.findById(id).orElseThrow().getCorreo(),"contrasena",DEMO_PASSWORD)));
+        Map<String,Long> avisos=Map.of();
+        if ("true".equals(System.getenv("FITTRACK_ANDROID_ONLY")) && System.getenv("FITTRACK_ANDROID_FLUTTER_PROJECT")!=null) {
+            jdbc.update("UPDATE perfiles SET disponibilidad_semanal=3 WHERE id_usuario=?",id);
+            var domingo=hoy.with(java.time.temporal.TemporalAdjusters.previous(DayOfWeek.SUNDAY));
+            for (var fecha: new TreeSet<>(List.of(hoy.minusDays(1),hoy.minusDays(2),domingo,hoy.withDayOfMonth(1).minusDays(1)))) {
+                jdbc.update("""
+                    INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,nombre_rutina_snapshot,zona_entrenamiento)
+                    VALUES (?,?,CAST(? AS date)+time '12:00',CAST(? AS date)+time '12:30','COMPLETADO','QA historial','America/La_Paz')
+                    """,id,fecha,fecha,fecha);
+            }
+            // Exercise the same monthly persistence path during its first-week window.
+            tx.executeWithoutResult(status -> tendencias.guardarResumenes(id,hoy.withDayOfMonth(1)));
+            long persona=user();
+            jdbc.update("UPDATE usuarios SET contrasena_hash=? WHERE id_usuario=?",encoder.encode(DEMO_PASSWORD),persona);
+            jdbc.update("""
+                INSERT INTO perfiles(id_usuario,nombre,apellidos,nombre_usuario,fecha_nacimiento,genero,estatura_cm,nivel_experiencia,disponibilidad_semanal)
+                VALUES (?,'QA Avisos','Android','qa_avisos_android','1995-06-15','MUJER',165,'INTERMEDIO',3)
+                """,persona);
+            jdbc.update("INSERT INTO usuarios_objetivos(id_usuario,id_objetivo,fecha_inicio) SELECT ?,id_objetivo,CURRENT_DATE FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",persona);
+            avisos=datosAvisosAndroid(persona,hoy.minusDays(1));
+            runtime.put("noticeEmail",usuarios.findById(persona).orElseThrow().getCorreo());
+        }
+        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(runtime));
         var process=new ProcessBuilder("node","fittrack-frontend/scripts/personalizacion-browser.cjs").directory(root.toFile())
             .redirectErrorStream(true).redirectOutput(output.resolve("browser.log").toFile()).start();
         long segundos = System.getenv("FITTRACK_ANDROID_SERIAL") == null ? 180 : 360;
         try { assertTrue(process.waitFor(segundos,TimeUnit.SECONDS),"Browser/Android timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
         finally { if(process.isAlive())process.destroyForcibly();Files.deleteIfExists(output.resolve("runtime.json")); }
+        if (!avisos.isEmpty()) {
+            assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE id_usuario=?",Integer.class,avisos.get("persona")));
+            assertEquals("PENDIENTE_COMPLETAR",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,avisos.get("pendiente")));
+            assertEquals(13,jdbc.queryForObject("SELECT repeticiones FROM series_entrenamiento WHERE id_sesion_ejercicio=?",Integer.class,avisos.get("serie")));
+        }
+    }
+
+    private Map<String,Long> datosAvisosAndroid(long persona,java.time.LocalDate ayer) {
+        long rutina=jdbc.queryForObject("INSERT INTO rutinas(id_usuario,nombre) VALUES (?,'QA plan de ayer') RETURNING id_rutina",Long.class,persona);
+        jdbc.update("INSERT INTO rutina_ejercicios(id_rutina,id_ejercicio,orden_ejercicio,series_programadas) SELECT ?,id_ejercicio,1,2 FROM ejercicios WHERE codigo='FT010'",rutina);
+        long plan=jdbc.queryForObject("INSERT INTO planes_entrenamiento(id_usuario,nombre,fecha_inicio) VALUES (?,'QA plan de ayer',?) RETURNING id_plan",Long.class,persona,ayer);
+        jdbc.update("INSERT INTO plan_dias(id_plan,dia_semana,id_rutina) VALUES (?,?,?)",plan,EntrenamientoDto.Dia.values()[ayer.getDayOfWeek().getValue()-1].name(),rutina);
+        var ids=new HashMap<String,Long>();
+        ids.put("persona",persona);
+        for (String estado:List.of("COMPLETADO","PENDIENTE_COMPLETAR")) {
+            boolean pendiente=estado.equals("PENDIENTE_COMPLETAR");
+            long sesion=jdbc.queryForObject("""
+                INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,estado,nombre_rutina_snapshot,zona_entrenamiento)
+                VALUES (?,?,CURRENT_TIMESTAMP-interval '25 hours',CURRENT_TIMESTAMP-interval '24 hours',?,'QA aviso de ayer','America/La_Paz') RETURNING id_sesion
+                """,Long.class,persona,ayer,estado);
+            long ejercicio=jdbc.queryForObject("""
+                INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+                SELECT ?,id_ejercicio,1,nombre,2 FROM ejercicios WHERE codigo=? RETURNING id_sesion_ejercicio
+                """,Long.class,sesion,pendiente?"FT020":"FT045");
+            jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones) VALUES (?,1,?)",ejercicio,pendiente?13:9);
+            if (pendiente) { ids.put("pendiente",sesion); ids.put("serie",ejercicio); }
+        }
+        return ids;
     }
     @Test void cuatroEjemplosRealesConDosificacionYAislamiento() throws Exception {
         var mapper=new tools.jackson.databind.ObjectMapper();

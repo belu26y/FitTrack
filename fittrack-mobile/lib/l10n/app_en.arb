@@ -1,5 +1,7 @@
 {
   "periodRecoveryPreference": "Recovery reminders",
+  "periodRecoveryTitle": "Remember to recover! 💜",
+  "periodRecoveryMessage": "You’ve trained for 3 days in a row! Make time for rest and recovery during your week. Listen to your body and plan your next workouts around your availability.",
   "iaYesterdayCompleted": "You trained at least one of these muscles yesterday. Consider giving them time to recover.",
   "iaYesterdayPlanned": "A workout for these muscles was planned yesterday. It was not recorded as completed.",
   "iaYesterdayIncomplete": "Yesterday’s workout is still open. You can complete it or generate a routine without closing it.",
