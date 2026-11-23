@@ -160,7 +160,12 @@ void main() {
         } else {
           await reveal(button);
         }
-        await tester.tap(button);
+        if (button.hitTestable().evaluate().isEmpty) {
+          await Scrollable.ensureVisible(tester.element(button), alignment: 0);
+          await tester.pump(const Duration(milliseconds: 350));
+        }
+        await visible(button.hitTestable());
+        await tester.tap(button.hitTestable());
       }
 
       // The shared browser fixture seeds a session. Close it via the app
@@ -341,6 +346,33 @@ void main() {
       expect(find.text(s.profilegenders_MUJER), findsWidgets);
       expect(find.text(s.profilelevels_INTERMEDIO), findsWidgets);
       debugPrint('Android: perfil guardado y verificado al reabrir');
+      await tapButton(TextButton, s.trainingPreferencesTitle);
+      final limitEquipment = find.widgetWithText(
+        SwitchListTile,
+        s.trainingLimitEquipment,
+      );
+      await visible(limitEquipment);
+      await reveal(limitEquipment);
+      await tester.tap(limitEquipment.hitTestable());
+      await tester.pumpAndSettle();
+      await reveal(find.widgetWithText(FilledButton, s.trainingSaveEquipment));
+      await tapButton(FilledButton, s.trainingSaveEquipment);
+      await tester.pumpAndSettle();
+      await reveal(find.text(s.profileSavedToast));
+      await visible(find.text(s.profileSavedToast));
+      Navigator.of(tester.element(find.text(s.trainingPreferencesTitle).last))
+          .pop();
+      await tester.pumpAndSettle();
+      await tapButton(TextButton, s.trainingPreferencesTitle);
+      await visible(limitEquipment);
+      expect(tester.widget<SwitchListTile>(limitEquipment).value, isTrue);
+      Navigator.of(tester.element(find.text(s.trainingPreferencesTitle).last))
+          .pop();
+      await tester.pumpAndSettle();
+      debugPrint(
+        'Android: preferencia de equipo guardada en Spring y recuperada al reabrir',
+      );
+      await reveal(logout);
       await tester.tap(logout);
       await visible(emailField);
 
@@ -349,6 +381,8 @@ void main() {
       await visible(submit);
       await tester.enterText(emailField, noticeEmail);
       await tester.enterText(passwordField, password);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
       await tapButton(FilledButton, s.submit);
       await visible(logout);
 

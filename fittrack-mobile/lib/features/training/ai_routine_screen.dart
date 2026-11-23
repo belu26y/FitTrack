@@ -225,6 +225,12 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
     final routine = result == null
         ? null
         : (result['dias'] as List).first as Json;
+    final dosage = result?['dosificacion'] as Map? ?? const {};
+    final reasons = {
+      for (final entry in dosage.values.whereType<Json>())
+        ...(entry['motivos'] as List? ?? const []),
+      ...(result?['motivos'] as List? ?? const []),
+    };
     String levelLabel(Object? level) => switch (level) {
       'PRINCIPIANTE' => s.profilelevels_PRINCIPIANTE,
       'INTERMEDIO' => s.profilelevels_INTERMEDIO,
@@ -371,6 +377,12 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                             ? s.iaModelDescription
                             : s.iaDomainDescription,
                       ),
+                      if (reasons.contains('EQUIPO_DISPONIBLE'))
+                        Text(s.iaUsedEquipment),
+                      if (reasons.contains('DESEMPENO_COMPARABLE_SIN_SUBIR_KG'))
+                        Text(s.iaUsedComparableHistory),
+                      if (reasons.contains('EXPOSICION_RECIENTE'))
+                        Text(s.iaUsedRecentTraining),
                       if ((result['cantidadGenerada'] as int) <
                           (result['cantidadSolicitada'] as int))
                         Text(
