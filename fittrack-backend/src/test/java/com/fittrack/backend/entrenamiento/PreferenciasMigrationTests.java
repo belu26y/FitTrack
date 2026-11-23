@@ -100,6 +100,13 @@ class PreferenciasMigrationTests {
                 assertEquals("[]",posteriorV25.remove("ajustes_ergonomicos_equipo"));
                 previoV24.keySet().forEach(tabla->assertEquals(previoV24.get(tabla),posteriorV25.get(tabla),tabla));
                 assertEquals(previoV24.keySet(),posteriorV25.keySet());
+                var v26=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("26").load();
+                assertEquals(1,v26.migrate().migrationsExecuted);
+                v26.validate();
+                var posteriorV26=snapshot(connection,schema);
+                assertTrue(posteriorV26.remove("ajustes_ergonomicos_equipo").contains("force usa compact leg press & hack squat 2026"));
+                previoV24.keySet().forEach(tabla->assertEquals(previoV24.get(tabla),posteriorV26.get(tabla),tabla));
+                assertEquals(previoV24.keySet(),posteriorV26.keySet());
 
 
             } finally {

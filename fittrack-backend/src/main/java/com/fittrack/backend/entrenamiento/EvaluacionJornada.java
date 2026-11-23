@@ -29,6 +29,7 @@ final class EvaluacionJornada {
             LEFT JOIN equipamientos eq USING(id_equipamiento)
             LEFT JOIN ajustes_ergonomicos_equipo a ON a.id_equipamiento=d.id_equipamiento
                 AND a.identificacion=lower(btrim(d.identificacion))
+                AND (a.id_ejercicio IS NULL OR a.id_ejercicio=d.id_ejercicio)
             WHERE d.id_usuario=?
             """,usuario);
         for(var d:declaraciones) {

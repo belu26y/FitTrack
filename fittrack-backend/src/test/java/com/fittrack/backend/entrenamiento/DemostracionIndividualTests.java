@@ -113,19 +113,20 @@ class DemostracionIndividualTests {
         new PersonaQa("Roberto",51,75,162,"HOMBRE"));
 
     @Test void estaturaUsaSoloElRangoDelEquipoIdentificado() throws Exception {
-        var base=generate(persona(false));
-        long ejercicio=base.at("/dias/0/ejercicios/0/idEjercicio").asLong();
-        long equipo=jdbc.queryForObject("""
-            SELECT q.id_equipamiento FROM ejercicios_equipamientos q JOIN equipamientos e USING(id_equipamiento)
-            WHERE q.id_ejercicio=? AND e.codigo<>'CORPORAL' ORDER BY q.id_equipamiento LIMIT 1
-            """,Long.class,ejercicio);
-        jdbc.update("INSERT INTO ajustes_ergonomicos_equipo VALUES (?,'equipo qa rango',158,180,'Ficha sintética de prueba')",equipo);
+        long control=persona(false);
+        jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",control);
+        var base=generate(control);
+        var ficha=jdbc.queryForMap("SELECT id_ejercicio,id_equipamiento FROM ajustes_ergonomicos_equipo WHERE identificacion='force usa compact leg press & hack squat 2026'");
+        long ejercicio=((Number)ficha.get("id_ejercicio")).longValue();
+        long equipo=((Number)ficha.get("id_equipamiento")).longValue();
+        assertTrue(base.at("/dias/0/ejercicios").toString().contains("Prensa inclinada de piernas"));
         for(var perfil:CUATRO_PERFILES) {
             long id=persona(false);
             aplicarPerfil(id,perfil);
+            jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",id);
             jdbc.update("""
                 INSERT INTO evaluacion_entrenamiento_web (id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste)
-                VALUES (?,?,?,'Equipo QA rango','DESCONOCIDO')
+                VALUES (?,?,?,'Force USA Compact Leg Press & Hack Squat 2026','DESCONOCIDO')
                 """,id,ejercicio,equipo);
             var propuesta=generate(id);
             var estatura=propuesta.at("/evaluacionFisica/atributos/estatura");
@@ -140,11 +141,11 @@ class DemostracionIndividualTests {
                 assertEquals(decision(base),decision(propuesta));
             }
             assertEquals(decision(propuesta),decision(generate(id)),perfil.nombre());
-            record(perfil.nombre(),id,propuesta,"sin ajuste documentado","Ficha de equipo sintética, 158–180 cm");
+            record(perfil.nombre(),id,propuesta,"sin ajuste documentado","Force USA 2026, 157.48–193.04 cm");
             jdbc.update("UPDATE evaluacion_entrenamiento_web SET identificacion='Otro equipo' WHERE id_usuario=?",id);
             assertEquals(decision(base),decision(generate(id)));
             if(fuera) {
-                jdbc.update("UPDATE evaluacion_entrenamiento_web SET identificacion='Equipo QA rango',evitar=true WHERE id_usuario=?",id);
+                jdbc.update("UPDATE evaluacion_entrenamiento_web SET identificacion='Force USA Compact Leg Press & Hack Squat 2026',evitar=true WHERE id_usuario=?",id);
                 var evitado=generate(id);
                 assertFalse(evitado.at("/evaluacionFisica/atributos/estatura/decisionModificada").asBoolean());
                 assertTrue(evitado.path("evaluacionFisica").path("exclusiones").path(Long.toString(ejercicio)).toString().contains("EVITAR_DECLARADO"));
