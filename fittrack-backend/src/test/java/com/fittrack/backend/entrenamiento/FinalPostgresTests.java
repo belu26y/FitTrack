@@ -768,6 +768,20 @@ class FinalPostgresTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
         }
+        for (long serie : ids) {
+            jdbc.update("UPDATE configuraciones_carga_serie SET asistencia_kg=0 WHERE id_serie=?",serie);
+            jdbc.update("""
+                UPDATE sesion_ejercicios e SET id_ejercicio_realizado=(
+                    SELECT min(id_ejercicio) FROM ejercicios WHERE id_ejercicio<>e.id_ejercicio_realizado),
+                    es_sustitucion=(e.id_ejercicio_planificado IS NOT NULL)
+                WHERE e.id_sesion_ejercicio=(SELECT id_sesion_ejercicio FROM series_entrenamiento WHERE id_serie=?)
+                """,serie);
+        }
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios.length()").value(2))
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"))
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[1].estado").value("DATOS_INSUFICIENTES"));
         bearer = bearer(createUser());
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.comparaciones[0].reciente.sesiones").value(0))

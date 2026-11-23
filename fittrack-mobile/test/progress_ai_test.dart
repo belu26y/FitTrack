@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fittrack_mobile/features/auth/auth_repository.dart';
 import 'package:fittrack_mobile/features/auth/session_view_model.dart';
 import 'package:fittrack_mobile/features/training/progress_screen.dart';
+import 'package:fittrack_mobile/features/training/ai_routine_screen.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart';
 import 'package:fittrack_mobile/l10n/generated/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -237,4 +238,111 @@ void main() {
     );
     await repo.refreshPeriodSummaries();
   });
+
+  for (final kind in ['COMPLETADO', 'PROGRAMADO', 'INCOMPLETO']) {
+    testWidgets('IA muestra y respeta aviso $kind', (tester) async {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const channel = MethodChannel('fittrack/device');
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => 'America/La_Paz',
+      );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final writes = <String>[];
+      final repo = await repository(
+        MockClient((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/login')) return reply(session);
+          if (path.endsWith('/me')) return reply(user);
+          if (request.method != 'GET') writes.add(path);
+          if (path.endsWith('/contexto-ia'))
+            return reply({
+              'objetivos': [
+                {'idObjetivo': 1},
+              ],
+              'experiencia': 'PRINCIPIANTE',
+            });
+          if (path.endsWith('/metadata'))
+            return reply({
+              'grupos': [
+                {'id': 2, 'nombre': 'Pecho'},
+              ],
+            });
+          if (path.endsWith('/objetivos'))
+            return reply([
+              {'idObjetivo': 1, 'nombre': 'AUMENTAR_FUERZA'},
+            ]);
+          if (path.endsWith('/salud')) return reply({'estado': 'OK'});
+          if (path.endsWith('/avisos-ayer')) {
+            expect(request.url.queryParameters['grupos'], '2');
+            return reply([
+              {
+                'estado': kind,
+                'sesion': kind == 'INCOMPLETO' ? 71 : null,
+                'grupos': [2],
+              },
+            ]);
+          }
+          if (path.endsWith('/jornada-automatica')) {
+            final body = jsonDecode(request.body) as Map;
+            expect(
+              body['sesionesReconocidas'],
+              kind == 'INCOMPLETO' ? [71] : [],
+            );
+            return reply({
+              'id': 7,
+              'minutosEstimados': 30,
+              'cantidadGenerada': 1,
+              'cantidadSolicitada': 1,
+              'dias': [
+                {'nombre': 'Propuesta QA', 'ejercicios': []},
+              ],
+            });
+          }
+          throw StateError('Unexpected fixture route');
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(kind == 'PROGRAMADO' ? 'en' : 'es'),
+          localizationsDelegates: [
+            ...GlobalMaterialLocalizations.delegates,
+            ...AppLocalizations.localizationsDelegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AiRoutineScreen(repo, onProfile: () async {}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final s = AppLocalizations.of(
+        tester.element(find.byType(AiRoutineScreen)),
+      )!;
+      await tester.tap(find.text('Pecho'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(s.iaGenerate));
+      await tester.tap(find.text(s.iaGenerate));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(
+        find.text(switch (kind) {
+          'COMPLETADO' => s.iaYesterdayCompleted,
+          'PROGRAMADO' => s.iaYesterdayPlanned,
+          _ => s.iaYesterdayIncomplete,
+        }),
+        findsOneWidget,
+      );
+      expect(writes, isEmpty);
+      if (kind == 'INCOMPLETO')
+        expect(find.text(s.iaResumeYesterday), findsOneWidget);
+      await tester.tap(
+        find.text(kind == 'INCOMPLETO' ? s.iaSkipYesterday : s.iaContinue),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Propuesta QA'), findsOneWidget);
+      expect(writes, ['/api/v1/rutinas/propuestas-ia/jornada-automatica']);
+    });
+  }
 }

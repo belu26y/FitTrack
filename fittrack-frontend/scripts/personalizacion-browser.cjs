@@ -238,17 +238,19 @@ async function run() {
       await click('[role=group] button.primary');
       await wait("!!document.querySelector('.notification-badge') && document.querySelector('.notification-badge').textContent==='1'");
       await go('/app/notificaciones');
-      await wait("document.querySelector('.notification-item.unread')?.textContent.includes('¡Recuerda recuperarte!')");
+      await wait("[...document.querySelectorAll('.notification-item.unread')].some(item => item.textContent.includes('¡Recuerda recuperarte!'))");
       await screenshot('recordatorio-recuperacion-es');
       language='en'; theme='dark';
       await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
       await go('/app/notificaciones');
-      await wait("document.querySelector('.notification-item.unread')?.textContent.includes('Remember to recover!')");
+      await wait("[...document.querySelectorAll('.notification-item.unread')].some(item => item.textContent.includes('Remember to recover!'))");
       await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='true'");
       await screenshot('recordatorio-recuperacion-en-dark');
       await click('.recovery-preference');
       await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='false'");
-      await click('.notification-item.unread .text-button');
+      await evaluate("[...document.querySelectorAll('.notification-item.unread')].find(item => item.textContent.includes('Remember to recover!')).querySelector('.text-button').click()");
+      await wait("[...document.querySelectorAll('.notification-item:not(.unread)')].some(item => item.textContent.includes('Remember to recover!'))");
+      if (await evaluate("!!document.querySelector('.notification-item.unread')")) await textButton('^Mark all as read$');
       await wait("!document.querySelector('.notification-item.unread') && !document.querySelector('.notification-badge')");
       await go('/app/notificaciones');
       await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='false' && !!document.querySelector('.notification-item:not(.unread)')");
@@ -283,6 +285,9 @@ async function run() {
 
       fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({base,equipment,gradual,history,avoided,familiar,incompatible,variation,restored,checks:['tres entradas','perfil','equipos','inicio gradual','explicaciones','editar nombre','guardar','descartar','390px','referencia con procedencia','captura y recarga de configuración','recuperación bilingüe, contador, lectura y preferencia']},null,2));
       console.log('PASS: real Chrome + Spring + PostgreSQL + FastAPI; authentication uses test JWT bootstrap.');
+      if (process.env.FITTRACK_ANDROID_SERIAL) {
+        await require('./android-local-smoke.cjs')(runtime.login);
+      }
 
     } finally { socket?.close(); chrome.kill(); }
 }
