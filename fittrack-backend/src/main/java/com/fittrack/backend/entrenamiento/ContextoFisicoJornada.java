@@ -40,6 +40,12 @@ final class ContextoFisicoJornada {
                 });
                 atributo.put("decisionModificada",!afectados.isEmpty());atributo.put("ejerciciosAfectados",afectados);
                 if(nombre.equals("peso") && !afectados.isEmpty())atributo.put("regla",pesoVerificable(contexto)?"PESO_CORPORAL_DISTINTO":"PESO_ACTUAL_NO_VERIFICABLE");
+                if (nombre.equals("peso") && declaraciones.get("ajustePesoExcluido") instanceof Collection<?> ids && !ids.isEmpty()) {
+                    ids.forEach(id->afectados.add(((Number)id).longValue()));
+                    atributo.put("regla","PESO_SUPERA_LIMITE_EQUIPO");
+                    atributo.put("decisionEvaluada","COMPATIBILIDAD_EQUIPO_Y_AUTOCARGA");
+                    atributo.put("decisionModificada",true);
+                }
                 if(nombre.equals("peso") && afectados.isEmpty() && dosis!=null
                         && dosis.detalle().values().stream().anyMatch(d->d.motivos().contains("PESO_CORPORAL_COMPATIBLE")))
                     atributo.put("regla","PESO_CORPORAL_COMPATIBLE");

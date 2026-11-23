@@ -1,4 +1,5 @@
 {
+  "iaUsedWeightLimit": "We skipped exercises on equipment whose user limit is below your recorded weight.",
   "trainingPreferencesTitle": "Training preferences",
   "trainingGradual": "Start gradually",
   "trainingLimitEquipment": "Use only my available equipment (bodyweight exercises are included)",

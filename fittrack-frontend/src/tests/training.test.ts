@@ -831,7 +831,7 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
           genero: { valor: 'MUJER', estado: 'VALIDO', regla: 'GENERO_NO_DETERMINA_CAPACIDAD', decisionModificada: false, ejerciciosAfectados: [] }
         }, experienciaRegistrada: 'PRINCIPIANTE', nivelConfirmado: 'INTERMEDIO', nivelAplicado: 'PRINCIPIANTE', equipoLimitado: true,
         declaraciones: [{ ejercicio: 2, experiencia: 'NO_PROBADO', estado: 'DECLARADO_NO_CERTIFICADO', ajuste: 'DESCONOCIDO' }],
-        exclusiones: { 99: ['ESTATURA_FUERA_RANGO_DOCUMENTADO'] }, seriesHistoricasConsultadas: 9, exposicionesConsultadas: 0,
+        exclusiones: { 99: ['ESTATURA_FUERA_RANGO_DOCUMENTADO', 'PESO_SUPERA_LIMITE_EQUIPO'] }, seriesHistoricasConsultadas: 9, exposicionesConsultadas: 0,
         reglasDosificacion: ['PESO_ACTUAL_NO_VERIFICABLE'] }
     })
     return base(url, init)
@@ -847,6 +847,7 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   expect(text).toContain(locale === 'es' ? 'fecha verificable' : 'verifiable date')
   expect(text).toContain(locale === 'es' ? 'series y repeticiones anteriores en Press banca' : 'previous sets and reps for Press banca')
   expect(text).toContain(locale === 'es' ? 'fuera del rango documentado' : 'outside the documented range')
+  expect(text).toContain(locale === 'es' ? 'Peso superior al límite de usuario del equipo' : 'Weight exceeds the equipment’s user limit')
   expect(text).toContain(locale === 'es' ? 'Sin ajuste por este dato' : 'No adjustment for this detail')
   expect(view.text()).not.toMatch(/Random Forest|Spring Boot|dosificacion-v2|certificaci[oó]n|certificat|ranking|physicalContext\.|dosage\.reasons\./i)
   expect(text).toContain(locale === 'es' ? 'Nivel aplicado a esta rutina: Principiante' : 'Level used for this routine: Beginner')

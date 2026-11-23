@@ -52,7 +52,15 @@ async function run() {
       socket.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.method==='Runtime.exceptionThrown')consoleErrors.push(m.params.exceptionDetails.text);if(m.method==='Runtime.consoleAPICalled'&&m.params.type==='error')consoleErrors.push(m.params.args.map(a=>a.value||a.description).join(' '));});
       await send('Runtime.enable');await send('Page.enable');
       await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
-      const pointer=async selector=>{await evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({block:'center'})`);const box=await evaluate(`{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();({x:r.x+r.width/2,y:r.y+r.height/2})}`);await send('Input.dispatchMouseEvent',{type:'mousePressed',...box,button:'left',clickCount:1});await send('Input.dispatchMouseEvent',{type:'mouseReleased',...box,button:'left',clickCount:1});};
+      const pointer=async selector=>{
+        const query=JSON.stringify(selector);
+        await evaluate(`document.querySelector(${query}).scrollIntoView({block:'center',behavior:'instant'})`);
+        const target=`const element=document.querySelector(${query}),r=element.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;`;
+        await wait(`{${target} element.contains(document.elementFromPoint(x,y))}`);
+        const box=await evaluate(`{${target} ({x,y})}`);
+        await send('Input.dispatchMouseEvent',{type:'mousePressed',...box,button:'left',clickCount:1});
+        await send('Input.dispatchMouseEvent',{type:'mouseReleased',...box,button:'left',clickCount:1});
+      };
       const selectRequired=async()=>{
         await wait("!!document.querySelector('#exercise-principales input')&&!!document.querySelector('#exercise-equipamientos input')");
         for(const selector of ['#exercise-principales input','#exercise-equipamientos input']){

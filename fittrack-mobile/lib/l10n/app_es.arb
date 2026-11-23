@@ -1,4 +1,5 @@
 {
+  "iaUsedWeightLimit": "Omitimos ejercicios en equipo cuyo límite de usuario es inferior a tu peso registrado.",
   "trainingPreferencesTitle": "Preferencias de entrenamiento",
   "trainingGradual": "Empezar de forma gradual",
   "trainingLimitEquipment": "Usar solo mi equipo disponible (incluye ejercicios de autocarga)",

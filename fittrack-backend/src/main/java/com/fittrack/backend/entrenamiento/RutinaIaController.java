@@ -126,7 +126,8 @@ public class RutinaIaController {
                       WHERE p.id_usuario=? AND q.id_equipamiento=ANY(p.equipos))))
                 ORDER BY e.id_ejercicio
                 """,Long.class,user.idUsuario()) : List.<Long>of();
-        var evaluacion = contexto == null ? null : EvaluacionJornada.aplicar(db,user.idUsuario(),catalogo,contexto.ahora(),contexto.perfil().estaturaCm());
+        var evaluacion = contexto == null ? null : EvaluacionJornada.aplicar(db,user.idUsuario(),catalogo,contexto.ahora(),
+                contexto.perfil().estaturaCm(),ContextoFisicoJornada.pesoVerificable(contexto)?contexto.perfil().pesoKg():null);
         if(evaluacion!=null)catalogo=evaluacion.candidatos();
         var fisica = contexto == null ? null : ContextoFisicoJornada.evaluar(contexto,evaluacion.traza(),nivel);
         if(fisica!=null)contexto=fisica.contexto();

@@ -7,10 +7,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class EvaluacionJornada {
     record Resultado(List<Map<String,Object>> candidatos,List<String> motivos,Map<String,Object> traza) {}
     static Resultado aplicar(JdbcTemplate db,long usuario,List<Map<String,Object>> catalogo,java.time.ZonedDateTime ahora) {
-        return aplicar(db,usuario,catalogo,ahora,null);
+        return aplicar(db,usuario,catalogo,ahora,null,null);
     }
     static Resultado aplicar(JdbcTemplate db,long usuario,List<Map<String,Object>> catalogo,java.time.ZonedDateTime ahora,
-            java.math.BigDecimal estatura) {
+            java.math.BigDecimal estatura, java.math.BigDecimal pesoVigente) {
         var bloqueados=new HashSet<Long>();
         var conocidos=new HashSet<Long>();
         var variantes=new HashSet<Long>();
@@ -21,10 +21,11 @@ final class EvaluacionJornada {
         catalogo.forEach(e->ids.add(((Number)e.get("id")).longValue()));
         var ajusteEvaluado=new TreeSet<Long>();
         var ajusteExcluido=new TreeSet<Long>();
+        var pesoExcluido=new TreeSet<Long>();
         var declaraciones=db.queryForList("""
             SELECT d.id_ejercicio,d.experiencia,d.evitar,d.ajuste,d.declarado_en,d.procedencia,
                    d.declarado_en<=statement_timestamp() AS fecha_valida,d.identificacion,eq.codigo AS equipo,
-                   a.estatura_min_cm,a.estatura_max_cm
+                   a.estatura_min_cm,a.estatura_max_cm,a.peso_usuario_max_kg
             FROM evaluacion_entrenamiento_web d
             LEFT JOIN equipamientos eq USING(id_equipamiento)
             LEFT JOIN ajustes_ergonomicos_equipo a ON a.id_equipamiento=d.id_equipamiento
@@ -55,7 +56,8 @@ final class EvaluacionJornada {
                 if(valida)variantes.addAll(alternativas);
                 if(ids.contains(id))motivos.add(alternativas.isEmpty()?"VARIANTE_SIN_RELACION":"VARIANTE_SOLICITADA");
             }
-            if (valida && ids.contains(id) && !bloqueados.contains(id) && estatura != null
+            boolean evaluarEquipo=valida && ids.contains(id) && !bloqueados.contains(id);
+            if (evaluarEquipo && estatura != null
                     && d.get("estatura_min_cm") instanceof java.math.BigDecimal min
                     && d.get("estatura_max_cm") instanceof java.math.BigDecimal max) {
                 ajusteEvaluado.add(id);
@@ -65,6 +67,13 @@ final class EvaluacionJornada {
                     razones.add("ESTATURA_FUERA_RANGO_DOCUMENTADO");
                     motivos.add("ESTATURA_FUERA_RANGO_DOCUMENTADO");
                 }
+            }
+            if (evaluarEquipo && pesoVigente!=null && d.get("peso_usuario_max_kg") instanceof java.math.BigDecimal maxPeso
+                    && pesoVigente.compareTo(maxPeso)>0) {
+                bloqueados.add(id);
+                pesoExcluido.add(id);
+                razones.add("PESO_SUPERA_LIMITE_EQUIPO");
+                motivos.add("PESO_SUPERA_LIMITE_EQUIPO");
             }
             if(valida && "PUEDO".equals(d.get("experiencia")))conocidos.add(id);
             if(!razones.isEmpty())exclusiones.put(id,razones);
@@ -82,7 +91,7 @@ final class EvaluacionJornada {
         if(resultado.stream().anyMatch(e->conocidos.contains(((Number)e.get("id")).longValue())))motivos.add("EXPERIENCIA_DECLARADA");
         return new Resultado(resultado,List.copyOf(motivos),Map.of("declaraciones",calidad,"excluidos",bloqueados,"motivosExclusion",exclusiones,
                 "variantesRelacionadas",variantes,"vigencia","RESTRICCIONES_HASTA_RETIRADA_EXPLICITA",
-                "ajusteEstaturaEvaluado",ajusteEvaluado,"ajusteEstaturaExcluido",ajusteExcluido));
+                "ajusteEstaturaEvaluado",ajusteEvaluado,"ajusteEstaturaExcluido",ajusteExcluido,"ajustePesoExcluido",pesoExcluido));
     }
     private EvaluacionJornada() {}
 }

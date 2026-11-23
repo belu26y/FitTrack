@@ -155,6 +155,40 @@ class DemostracionIndividualTests {
         Files.writeString(OUT.resolve("cuatro-perfiles-ergonomia.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(cases));
     }
 
+    @Test void soloElPesoVigentePuedeExcluirLaPrensaDelModelo2027() throws Exception {
+        long id=persona(false);
+        jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE',estatura_cm=162 WHERE id_usuario=?",id);
+        long ejercicio=jdbc.queryForObject("SELECT id_ejercicio FROM ajustes_ergonomicos_equipo WHERE identificacion LIKE '%2027'",Long.class);
+        jdbc.update("""
+            INSERT INTO evaluacion_entrenamiento_web (id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste)
+            SELECT ?,id_ejercicio,id_equipamiento,identificacion,'DESCONOCIDO'
+            FROM ajustes_ergonomicos_equipo WHERE identificacion LIKE '%2027'
+            """,id);
+        jdbc.update("UPDATE mediciones_corporales SET peso_kg=145 WHERE id_usuario=?",id);
+        var compatible=generate(id);
+        assertTrue(compatible.at("/dias/0/ejercicios").toString().contains("Prensa inclinada de piernas"));
+        record("145 kg vigente",id,compatible,"","Límite publicado de usuario");
+        jdbc.update("UPDATE mediciones_corporales SET peso_kg=145.01 WHERE id_usuario=?",id);
+        var excluida=generate(id);
+        assertTrue(excluida.at("/evaluacionFisica/atributos/peso/decisionModificada").asBoolean());
+        assertEquals("PESO_SUPERA_LIMITE_EQUIPO",excluida.at("/evaluacionFisica/atributos/peso/regla").asText());
+        assertEquals(ejercicio,excluida.at("/evaluacionFisica/atributos/peso/ejerciciosAfectados/0").asLong());
+        assertTrue(excluida.at("/dias/0/ejercicios").toString().contains("Prensa horizontal de piernas"));
+        record("145.01 kg vigente",id,excluida,"145 kg vigente","Solo cambia el peso medido");
+        jdbc.update("UPDATE mediciones_corporales SET fecha_medicion=CURRENT_TIMESTAMP-interval '43 days' WHERE id_usuario=?",id);
+        var antigua=generate(id);
+        assertEquals(decision(compatible),decision(antigua));
+        record("145.01 kg antiguo",id,antigua,"145.01 kg vigente","Solo cambia la fecha de la medición");
+        jdbc.update("UPDATE perfiles SET estatura_cm=151.99 WHERE id_usuario=?",id);
+        var estaturaFuera=generate(id);
+        assertEquals("ESTATURA_FUERA_RANGO_DOCUMENTADO",estaturaFuera.at("/evaluacionFisica/atributos/estatura/regla").asText());
+        assertFalse(estaturaFuera.at("/evaluacionFisica/atributos/peso/decisionModificada").asBoolean());
+        assertNotEquals(decision(antigua),decision(estaturaFuera));
+        record("151.99 cm",id,estaturaFuera,"145.01 kg antiguo","Solo cambia la estatura; el peso sigue sin vigencia");
+        Files.createDirectories(OUT);
+        Files.writeString(OUT.resolve("contrafactual-peso-equipo.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(cases));
+    }
+
     private void aplicarPerfil(long id,PersonaQa perfil) {
         var fecha=java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
         jdbc.update("UPDATE perfiles SET nombre=?,fecha_nacimiento=?,genero=?,estatura_cm=? WHERE id_usuario=?",

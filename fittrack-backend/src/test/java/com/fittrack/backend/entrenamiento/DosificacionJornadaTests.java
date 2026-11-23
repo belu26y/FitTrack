@@ -100,6 +100,26 @@ class DosificacionJornadaTests {
             c.cargas(),c.grupos(),false,false,false),"PUEDO",false,45,3),nombre));
     }
 
+    @Test void historialDeAutocargaNoMezclaNivelesDeAsistencia() {
+        var historial=historia(true,10).stream().map(s->new SeriePrevia(s.ejercicio(),s.fecha(),s.kg(),s.reps(),
+            s.sesion(),s.serie(),s.cargaOriginal(),s.unidad(),s.fin(),s.equipo(),s.identificacion(),s.configuracion(),
+            s.convencion(),s.sesion()==12?new BigDecimal("5"):s.asistenciaKg(),s.pesoCorporalKg())).toList();
+        var resultado=dose(ctx(historial,false),"PUEDO",true);
+        assertEquals("CONSISTENTE",resultado.historial().estado());
+        assertEquals(3,resultado.series());
+        assertEquals(6,resultado.historial().registros().size());
+        var alternado=historial.stream().map(s->new SeriePrevia(s.ejercicio(),s.fecha(),s.kg(),s.reps(),
+            s.sesion(),s.serie(),s.cargaOriginal(),s.unidad(),s.fin(),s.equipo(),s.identificacion(),s.configuracion(),
+            s.convencion(),s.sesion()==10?new BigDecimal("5"):BigDecimal.ZERO,s.pesoCorporalKg())).toList();
+        assertEquals("CONFIGURACION_DISTINTA",dose(ctx(alternado,false),"PUEDO",true).historial().estado());
+        var asistido=historial.stream().map(s->new SeriePrevia(s.ejercicio(),s.fecha(),s.kg(),s.reps(),
+            s.sesion(),s.serie(),s.cargaOriginal(),s.unidad(),s.fin(),s.equipo(),s.identificacion(),s.configuracion(),
+            s.convencion(),new BigDecimal("5"),s.pesoCorporalKg())).toList();
+        var sinAjuste=dose(ctx(asistido,false),"PUEDO",true);
+        assertEquals("ASISTENCIA_ACTUAL_NO_VERIFICADA",sinAjuste.historial().estado());
+        assertEquals(2,sinAjuste.series());
+    }
+
     @Test void autocargaUsaLaCohorteRecienteConElMismoPesoMedido() {
         var h=historia(true,10).stream().map(s->new SeriePrevia(s.ejercicio(),s.fecha(),s.kg(),s.reps(),
             s.sesion(),s.serie(),s.cargaOriginal(),s.unidad(),s.fin(),s.equipo(),s.identificacion(),s.configuracion(),

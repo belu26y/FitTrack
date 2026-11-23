@@ -795,6 +795,7 @@
       "PESO_ACTUAL_DISTINTO": "peso corporal medido distinto",
       "CONTRADICTORIO": "registros variables o contradictorios",
       "CONFIGURACION_ACTUAL_DISTINTA": "equipo actual declarado distinto",
+      "ASISTENCIA_ACTUAL_NO_VERIFICADA": "sesiones asistidas sin asistencia equivalente confirmada para esta rutina",
       "PESO_ACTUAL_NO_VERIFICABLE": "falta un peso reciente con fecha"
     },
     "reasons": {
@@ -851,6 +852,7 @@
       "PESO_CORPORAL_DISTINTO": "Tu peso actual difiere del que registraste en esas sesiones.",
       "PESO_ACTUAL_NO_VERIFICABLE": "Falta un peso reciente con fecha verificable para comparar tus sesiones de peso corporal.",
       "SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO": "Para el equipo, usamos lo que indicaste sobre si puedes ajustarlo a tu medida.",
+      "PESO_SUPERA_LIMITE_EQUIPO": "Omitimos el ejercicio porque el peso registrado supera el límite de usuario del equipo identificado.",
       "RANGO_DOCUMENTADO_COMPATIBLE": "Tu estatura está dentro del rango documentado del equipo identificado.",
       "ESTATURA_FUERA_RANGO_DOCUMENTADO": "Omitimos el ejercicio porque tu estatura queda fuera del rango documentado del equipo identificado.",
       "GENERO_NO_DETERMINA_CAPACIDAD": "El género se guarda en tu perfil. Los ajustes se basan en tu experiencia y tus entrenamientos registrados."
@@ -878,6 +880,7 @@
     "exclusions": {
       "EVITAR_DECLARADO": "Exclusión explícita",
       "AJUSTE_INCOMPATIBLE_DECLARADO": "Equipo declarado incompatible; no se deduce de la estatura",
+      "PESO_SUPERA_LIMITE_EQUIPO": "Peso superior al límite de usuario del equipo",
       "ESTATURA_FUERA_RANGO_DOCUMENTADO": "Estatura fuera del rango documentado del equipo identificado",
       "ADAPTACION_SOLICITADA": "Se solicitó una variante verificada"
     }

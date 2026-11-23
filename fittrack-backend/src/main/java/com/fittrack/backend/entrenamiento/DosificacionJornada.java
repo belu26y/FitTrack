@@ -26,6 +26,13 @@ final class DosificacionJornada {
             var item=catalogo.get(id);
             boolean corporal=Boolean.TRUE.equals(item.get("corporal"));
             var h=historial(c,id,nivelAplicado,corporal);
+            // The proposal has no verified assistance setting to match an assisted session.
+            if (corporal && "CONSISTENTE".equals(h.estado())) {
+                var referencias = new HashSet<>(h.registros());
+                if (c.cargas().stream().anyMatch(s -> referencias.contains(s.serie())
+                    && s.asistenciaKg()!=null && s.asistenciaKg().signum()>0))
+                    h=new Historial("ASISTENCIA_ACTUAL_NO_VERIFICADA",h.dias(),0,0,h.registros());
+            }
             boolean conocido=false, nuevo=false;
             if(evaluacion.get("declaraciones") instanceof List<?> declaraciones) for(var d:declaraciones) {
                 if(d instanceof Map<?,?> m && Objects.equals(m.get("ejercicio"),id)
@@ -110,10 +117,13 @@ final class DosificacionJornada {
                 && !s.fin().toInstant().isAfter(c.ahora().toInstant()))
             .filter(s->configuracion(s,corporal)!=null).toList();
         int necesarios="PRINCIPIANTE".equals(nivel)?3:2;
-        if (corporal && validas.size()==previas.size() && ContextoFisicoJornada.pesoVerificable(c)) {
+        if (corporal && !validas.isEmpty() && validas.size()==previas.size() && ContextoFisicoJornada.pesoVerificable(c)) {
+            var ultima=validas.stream().max(Comparator.comparing(SeriePrevia::fin).thenComparingLong(SeriePrevia::serie)).orElseThrow();
+            var configuracionActual=configuracion(ultima,true);
             var cohorte=validas.stream().collect(Collectors.groupingBy(SeriePrevia::sesion)).values().stream()
                 .sorted(Comparator.comparing((List<SeriePrevia> s)->s.getFirst().fin()).reversed())
-                .takeWhile(s->s.stream().allMatch(r->r.pesoCorporalKg().compareTo(c.perfil().pesoKg())==0)).toList();
+                .takeWhile(s->s.stream().allMatch(r->r.pesoCorporalKg().compareTo(c.perfil().pesoKg())==0
+                    && configuracionActual.equals(configuracion(r,true)))).toList();
             long diasComparables=cohorte.stream()
                 .filter(s->s.stream().map(SeriePrevia::serie).distinct().count()>=2)
                 .map(s->s.getFirst().fecha()).distinct().count();
