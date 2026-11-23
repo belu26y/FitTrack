@@ -27,4 +27,16 @@ class ComparacionProgresoTests {
         assertEquals("DESCENSO", ComparacionProgreso.estado(100, 95, 2, 2, inicio, inicio.plusDays(9)));
         assertEquals("DESCENSO", ComparacionProgreso.estado(10, 9, 4, 4, inicio, inicio.plusDays(42)));
     }
+
+    @Test void cambioEnOtraSeñalDescartaEstancamientoSoloDelMismoEjercicio() {
+        for (var cambio : java.util.List.of("PROGRESO", "DESCENSO")) {
+            var plana = new java.util.HashMap<String,Object>(java.util.Map.of("id",1L,"estado","POSIBLE_ESTANCAMIENTO"));
+            var otra = java.util.Map.<String,Object>of("id",2L,"estado","POSIBLE_ESTANCAMIENTO");
+            var variable = java.util.Map.<String,Object>of("id",1L,"estado",cambio);
+            ComparacionProgreso.conciliarSeñales(java.util.List.of(plana,otra,variable));
+            assertEquals("ESTABILIDAD",plana.get("estado"));
+            assertEquals("POSIBLE_ESTANCAMIENTO",otra.get("estado"));
+            assertEquals(cambio,variable.get("estado"));
+        }
+    }
 }

@@ -414,10 +414,13 @@ public class EntrenamientoRepository {
             WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND st.carga_kg_normalizada IS NOT NULL
             GROUP BY e.id_ejercicio HAVING count(DISTINCT s.fecha_entrenamiento)>=2 ORDER BY e.nombre
             """,user));
-        totals.put("comparaciones", ComparacionProgreso.ventanas(date).stream().map(v -> Map.of(
-            "tipo", v.tipo(), "anterior", resumenPeriodo(user, v.anterior()),
-            "reciente", resumenPeriodo(user, v.reciente()), "ejercicios", compararEjercicios(user, v))).toList());
+        totals.put("comparaciones", ComparacionProgreso.ventanas(date).stream().map(v -> compararPeriodo(user,v)).toList());
         return totals;
+    }
+
+    Map<String,Object> compararPeriodo(long user, ComparacionProgreso.Ventana v) {
+        return Map.of("tipo", v.tipo(), "anterior", resumenPeriodo(user, v.anterior()),
+            "reciente", resumenPeriodo(user, v.reciente()), "ejercicios", compararEjercicios(user, v));
     }
 
     private Map<String,Object> resumenPeriodo(long user, ComparacionProgreso.Periodo periodo) {
@@ -502,12 +505,7 @@ public class EntrenamientoRepository {
                     r.getObject("primera", LocalDate.class), r.getObject("ultima", LocalDate.class)));
                 return resultado;
             }, reciente.inicio(),user,anterior.inicio(),anterior.fin(),reciente.inicio(),reciente.fin());
-        var conCambio = señales.stream()
-            .filter(s -> Set.of("PROGRESO", "DESCENSO").contains(s.get("estado")))
-            .map(s -> s.get("id")).collect(java.util.stream.Collectors.toSet());
-        señales.stream().filter(s -> conCambio.contains(s.get("id"))
-            && "POSIBLE_ESTANCAMIENTO".equals(s.get("estado")))
-            .forEach(s -> s.put("estado", "ESTABILIDAD"));
+        ComparacionProgreso.conciliarSeñales(señales);
         return señales;
     }
 

@@ -8,6 +8,7 @@ import '../auth/auth_repository.dart';
 import '../profile/profile_repository.dart';
 import 'routines_screen.dart';
 import 'training_repository.dart';
+import 'workout_screen.dart';
 
 class AiRoutineScreen extends StatefulWidget {
   const AiRoutineScreen(this.repository, {required this.onProfile, super.key});
@@ -55,7 +56,9 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         for (final goal in activeGoals) {'id': goal.id, 'nombre': goal.name},
       ];
       final initial = (context['objetivos'] as List).cast<Json>();
-      missingProfile = (context['faltantes'] as List? ?? []).whereType<String>().toList();
+      missingProfile = (context['faltantes'] as List? ?? [])
+          .whereType<String>()
+          .toList();
       if (goals.isEmpty) {
         goals.addAll(
           initial
@@ -63,7 +66,10 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
               .where((id) => objectives.any((g) => g['id'] == id)),
         );
       }
-      blocked = missingProfile.isNotEmpty || context['experiencia'] == null || initial.isEmpty;
+      blocked =
+          missingProfile.isNotEmpty ||
+          context['experiencia'] == null ||
+          initial.isEmpty;
       if (!blocked) {
         final health = await widget.repository.aiHealth();
         ready = health['estado'] == 'OK';
@@ -120,6 +126,76 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
     Navigator.pop(context, true);
   }
 
+  Future<void> generate() => perform(() async {
+    final s = AppLocalizations.of(context)!;
+    final acknowledged = <int>[];
+    if (groups.isNotEmpty) {
+      final notices = await widget.repository.yesterdayNotices(groups.toList());
+      for (final notice in notices) {
+        if (!mounted) return;
+        final sessionId = notice['sesion'] as int?;
+        final message = switch (notice['estado']) {
+          'COMPLETADO' => s.iaYesterdayCompleted,
+          'PROGRAMADO' => s.iaYesterdayPlanned,
+          'INCOMPLETO' => s.iaYesterdayIncomplete,
+          _ => null,
+        };
+        if (message == null) continue;
+        final choice = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            content: Text(message),
+            actions: [
+              if (sessionId != null)
+                TextButton(
+                  onPressed: () => Navigator.pop(dialog, false),
+                  child: Text(s.iaResumeYesterday),
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(
+                  sessionId == null ? s.iaContinue : s.iaSkipYesterday,
+                ),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || choice == null) return;
+        if (sessionId != null && !choice) {
+          await Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (route) => WorkoutScreen(
+                widget.repository,
+                resumeSessionId: sessionId,
+                onPlan: () => Navigator.pop(route),
+                onHome: () => Navigator.pop(route),
+              ),
+            ),
+          );
+          return;
+        }
+        if (sessionId != null) acknowledged.add(sessionId);
+      }
+    }
+    final value = goals.length == 1
+        ? await widget.repository.generateAutomatic(
+            goals.single,
+            groups.toList(),
+            minutes,
+            profile!['experiencia'] as String,
+            acknowledged,
+          )
+        : await widget.repository.generate(
+            goals.toList(),
+            groups.toList(),
+            minutes,
+          );
+    final days = value['dias'];
+    if (days is! List || days.isEmpty || days.first is! Json)
+      throw const ApiFailure(502);
+    if (mounted) proposal = value;
+  }, generating: true);
+
   String goalName(AppLocalizations s, Object? value) => switch (value) {
     'GANAR_MASA_MUSCULAR' => s.profilegoals_GANAR_MASA_MUSCULAR,
     'AUMENTAR_FUERZA' => s.profilegoals_AUMENTAR_FUERZA,
@@ -157,20 +233,25 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                 FittrackPanel(
                   child: Column(
                     children: [
-                      Text(missingProfile.isEmpty ? s.iaGoalsRequired : s.iaProfileRequired),
+                      Text(
+                        missingProfile.isEmpty
+                            ? s.iaGoalsRequired
+                            : s.iaProfileRequired,
+                      ),
                       for (final field in missingProfile)
                         Text(switch (field) {
                           'fechaNacimiento' => s.profilefields_fechaNacimiento,
                           'pesoKg' => s.profilefields_pesoKg,
                           'estaturaCm' => s.profilefields_estaturaCm,
                           'genero' => s.iaDeclaredGender,
-                          'nivelExperiencia' => s.profilefields_nivelExperiencia,
+                          'nivelExperiencia' =>
+                            s.profilefields_nivelExperiencia,
                           _ => '',
                         }),
                       TextButton(
-                          onPressed: () async {
-                            await widget.onProfile();
-                            if (mounted) await load();
+                        onPressed: () async {
+                          await widget.onProfile();
+                          if (mounted) await load();
                         },
                         child: Text(s.iaGoProfile),
                       ),
@@ -234,22 +315,12 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed:
-                            busy || !ready || goals.isEmpty || groups.isEmpty
+                            busy ||
+                                !ready ||
+                                goals.isEmpty ||
+                                (goals.length > 1 && groups.isEmpty)
                             ? null
-                            : () => perform(() async {
-                                final value = await widget.repository.generate(
-                                  goals.toList(),
-                                  groups.toList(),
-                                  minutes,
-                                );
-                                final days = value['dias'];
-                                if (days is! List ||
-                                    days.isEmpty ||
-                                    days.first is! Json) {
-                                  throw const ApiFailure(502);
-                                }
-                                if (mounted) proposal = value;
-                              }, generating: true),
+                            : generate,
                         child: Text(busy ? s.iaGenerating : s.iaGenerate),
                       ),
                     ],

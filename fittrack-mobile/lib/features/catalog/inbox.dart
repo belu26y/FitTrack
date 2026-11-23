@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'reminders.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +8,7 @@ import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
 import '../training/training_repository.dart';
+import '../training/progress_screen.dart';
 
 class Inbox extends StatefulWidget {
   const Inbox(
@@ -24,22 +27,42 @@ class Inbox extends StatefulWidget {
 class _InboxState extends State<Inbox> {
   Json? data;
   int page = 0;
-  bool? sufficient;
+  bool? sufficient, recovery;
   bool busy = false, error = false;
 
   @override
   void initState() {
     super.initState();
-    load();
+    load(refreshSummaries: true);
   }
 
-  Future<void> load({int? target, String? mark, bool analyze = false}) async {
+  Future<void> load({
+    int? target,
+    String? mark,
+    bool analyze = false,
+    bool refreshSummaries = false,
+  }) async {
     if (busy) return;
     setState(() {
       busy = true;
       error = false;
     });
     try {
+      if (refreshSummaries) {
+        try {
+          final preference = await widget.repository.object(
+            'notificaciones/preferencias/recuperacion',
+          );
+          if (mounted) recovery = preference['activa'] as bool?;
+        } catch (_) {
+          // Older servers can still provide the inbox and local reminders.
+        }
+        try {
+          await widget.repository.refreshPeriodSummaries();
+        } catch (_) {
+          // Keep stored notifications readable when refresh is unavailable.
+        }
+      }
       if (analyze) {
         sufficient = null;
         final result = await widget.repository.request(
@@ -72,6 +95,26 @@ class _InboxState extends State<Inbox> {
     }
   }
 
+  Future<void> setRecovery(bool active) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      error = false;
+    });
+    try {
+      final result = await widget.repository.object(
+        'notificaciones/preferencias/recuperacion',
+        method: 'PUT',
+        body: {'activa': active},
+      );
+      if (mounted) recovery = result['activa'] as bool?;
+    } catch (_) {
+      error = true;
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
@@ -84,6 +127,12 @@ class _InboxState extends State<Inbox> {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         Text(s.catalogfinal_notificationsIntro),
+        if (recovery case final bool active)
+          SwitchListTile(
+            title: Text(s.periodRecoveryPreference),
+            value: active,
+            onChanged: busy ? null : setRecovery,
+          ),
         Wrap(
           children: [
             IconButton(
@@ -132,11 +181,27 @@ class _InboxState extends State<Inbox> {
                   Text(
                     '${category(s, item['tipo'])} · ${item['leida'] == true ? s.catalogfinal_read : s.catalogfinal_unread}',
                   ),
-                  Text(
-                    item['titulo'] as String,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(item['mensaje'] as String),
+                  if (decodePeriodSummary(item['resumenPeriodo'])
+                      case final Json summary) ...[
+                    Text(
+                      summary['tipo'] == 'semanaCerrada'
+                          ? s.periodWeeklyNotice
+                          : s.periodMonthlyNotice,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text('${summary['inicio']} – ${summary['fin']}'),
+                    Text(
+                      '${s.progressmetrics_completados}: ${summary['sesiones']} · ${s.periodActiveDays}: ${summary['dias']}',
+                    ),
+                    Text('${s.periodPrevious}: ${summary['anteriores']}'),
+                    PeriodSignals(summary['señales']),
+                  ] else ...[
+                    Text(
+                      item['titulo'] as String,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(item['mensaje'] as String),
+                  ],
                   Text(item['fecha'] as String),
                   Wrap(
                     children: [
@@ -191,4 +256,17 @@ class _InboxState extends State<Inbox> {
     'RECORDATORIO' => s.notice_RECORDATORIO,
     _ => s.notice_SISTEMA,
   };
+}
+
+Json? decodePeriodSummary(Object? raw) {
+  if (raw is! String) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is Json &&
+        ['semanaCerrada', 'mesCerrado'].contains(decoded['tipo']))
+      return decoded;
+  } on FormatException {
+    return null;
+  }
+  return null;
 }

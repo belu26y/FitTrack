@@ -1,4 +1,9 @@
 {
+  "periodNotice": {
+    "semanaCerrada": "Weekly summary",
+    "mesCerrado": "Monthly summary",
+    "counts": "Completed sessions: {sesiones} across {dias} days. Sessions in the previous period: {anteriores}."
+  },
   "periodProgress": {
     "title": "Compare periods",
     "help": "Weeks start on Monday. Periods in progress are compared over the same calendar days that exist in both periods. Volume covers external loads only.",
@@ -633,7 +638,7 @@
     "distribution": "Muscle group distribution",
     "distributionHelp": "Exercises with recorded sets in completed sessions, counted once per primary muscle group.",
     "loadEvolution": "Load trend by exercise",
-    "chooseHistoryExercise": "Choose an exercise with load recorded on at least two dates",
+    "chooseHistoryExercise": "Choose an exercise",
     "chartData": "View chart data",
     "generateIa": "Generate routine with AI",
     "goalsRequired": "Complete your profile goals to generate an AI-assisted routine.",

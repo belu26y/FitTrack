@@ -187,4 +187,46 @@ void main() {
       await repo.discardProposal(4);
     },
   );
+
+  test('Jornada automática conserva avisos reconocidos y zona', () async {
+    final repo = await repository(
+      MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/login')) return reply(session);
+        if (path.endsWith('/me')) return reply(user);
+        expect(request.headers['authorization'], 'Bearer test-access');
+        expect(request.url.queryParameters['zona'], isNotEmpty);
+        if (path.endsWith('/avisos-ayer')) {
+          expect(request.url.queryParameters['grupos'], '2,3');
+          return reply([
+            {
+              'estado': 'INCOMPLETO',
+              'sesion': 71,
+              'grupos': [2],
+            },
+          ]);
+        }
+        if (path.endsWith('/resumenes')) {
+          expect(request.method, 'POST');
+          return http.Response('', 204);
+        }
+        expect(path, endsWith('/jornada-automatica'));
+        expect(jsonDecode(request.body), {
+          'objetivo': 1,
+          'grupos': [2, 3],
+          'minutos': 45,
+          'nivel': 'PRINCIPIANTE',
+          'sesionesReconocidas': [71],
+        });
+        return reply({'id': 7});
+      }),
+    );
+    final notices = await repo.yesterdayNotices([2, 3]);
+    expect(notices.single['sesion'], 71);
+    expect(
+      (await repo.generateAutomatic(1, [2, 3], 45, 'PRINCIPIANTE', [71]))['id'],
+      7,
+    );
+    await repo.refreshPeriodSummaries();
+  });
 }

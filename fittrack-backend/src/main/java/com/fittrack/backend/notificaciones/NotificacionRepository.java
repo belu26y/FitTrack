@@ -19,7 +19,8 @@ public class NotificacionRepository {
             SELECT n.id_notificacion AS id,COALESCE(r.tipo,n.tipo) AS tipo,n.titulo,n.mensaje,n.leida,
             to_char(n.fecha_creacion,'YYYY-MM-DD"T"HH24:MI:SS.MSTZH:TZM') AS fecha,
             n.inicio_racha_recuperacion::text AS "inicioRachaRecuperacion",
-            CASE WHEN a.id_analisis IS NOT NULL THEN '/app/progreso' ELSE NULL END AS contexto
+            CASE WHEN r.modelo_ia='resumen-periodo-v1' THEN r.datos_contexto::text END AS "resumenPeriodo",
+            CASE WHEN a.id_analisis IS NOT NULL OR r.modelo_ia='resumen-periodo-v1' THEN '/app/progreso' ELSE NULL END AS contexto
             FROM notificaciones n LEFT JOIN retroalimentaciones r ON r.id_retroalimentacion=n.id_retroalimentacion AND r.id_usuario=n.id_usuario AND r.visible
             LEFT JOIN analisis_progreso a ON a.id_analisis=r.id_analisis AND a.id_usuario=n.id_usuario
             WHERE n.id_usuario=? ORDER BY n.fecha_creacion DESC,n.id_notificacion DESC LIMIT ? OFFSET ?

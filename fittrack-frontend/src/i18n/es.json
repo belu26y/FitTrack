@@ -1,4 +1,9 @@
 {
+  "periodNotice": {
+    "semanaCerrada": "Resumen semanal",
+    "mesCerrado": "Resumen mensual",
+    "counts": "Sesiones completadas: {sesiones} en {dias} días. Sesiones del período anterior: {anteriores}."
+  },
   "periodProgress": {
     "title": "Comparación por período",
     "help": "Las semanas empiezan el lunes. Para períodos en curso se comparan los mismos días de calendario, hasta el último día que existe en ambos períodos. El volumen mostrado es solo de carga externa.",
@@ -633,7 +638,7 @@
     "distribution": "Distribución por grupos musculares",
     "distributionHelp": "Ejercicios con series registradas en sesiones completadas, contados una vez por grupo principal.",
     "loadEvolution": "Evolución de carga por ejercicio",
-    "chooseHistoryExercise": "Selecciona un ejercicio con al menos dos fechas de carga registrada",
+    "chooseHistoryExercise": "Selecciona un ejercicio",
     "chartData": "Ver datos de la gráfica",
     "generateIa": "Generar rutina con IA",
     "goalsRequired": "Completa tus objetivos en tu perfil para generar una rutina asistida por IA.",

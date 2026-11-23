@@ -254,7 +254,19 @@ async function run() {
       await wait("document.querySelector('.recovery-preference')?.getAttribute('aria-checked')==='false' && !!document.querySelector('.notification-item:not(.unread)')");
       await screenshot('recordatorio-leido-preferencia-desactivada');
 
+      await go('/app/progreso');
+      await wait("Array.from(document.querySelectorAll('summary')).some(e => e.textContent.includes('Week in progress'))");
+      await evaluate("Array.from(document.querySelectorAll('details')).filter(e => /Week in progress|Month in progress/.test(e.firstElementChild.textContent)).forEach(e => { e.open = true })");
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Progress mobile overflow');
+      await screenshot('progreso-periodos-en-dark-mobile');
+
       other=false; language='es'; theme='light';
+      await send('Emulation.setDeviceMetricsOverride',{width:1366,height:900,deviceScaleFactor:1,mobile:false});
+      await go('/app/progreso');
+      await wait("Array.from(document.querySelectorAll('summary')).some(e => e.textContent.includes('Semanas cerradas'))");
+      await evaluate("Array.from(document.querySelectorAll('details')).filter(e => /Semanas cerradas|Meses cerrados/.test(e.firstElementChild.textContent)).forEach(e => { e.open = true })");
+      assert.equal(await evaluate('document.documentElement.scrollWidth > innerWidth'),false,'Progress desktop overflow');
+      await screenshot('progreso-periodos-es-light-desktop');
       await go('/app/rutinas');
       await wait("document.querySelectorAll('.week-grid select').length===7");
       await evaluate(`{const select = document.querySelectorAll('.week-grid select')[(new Date().getDay() + 6) % 7];

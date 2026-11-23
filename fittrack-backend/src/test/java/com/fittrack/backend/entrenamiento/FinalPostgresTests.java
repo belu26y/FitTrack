@@ -728,10 +728,91 @@ class FinalPostgresTests {
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
+        jdbc.update("""
+            UPDATE series_entrenamiento st SET carga=NULL,unidad_carga=NULL,carga_kg_normalizada=NULL,
+                repeticiones=CASE WHEN s.fecha_entrenamiento>=? THEN 12 ELSE 10 END
+            FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion)
+            WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND s.id_usuario=? AND s.estado='COMPLETADO'
+            """,lunes.minusDays(7),user);
+        jdbc.update("""
+            UPDATE configuraciones_carga_serie c SET configuracion='Autocarga',convencion='CORPORAL',
+                peso_corporal_kg=70,asistencia_kg=0
+            FROM series_entrenamiento st JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+                JOIN sesiones_entrenamiento s USING(id_sesion)
+            WHERE c.id_serie=st.id_serie AND s.id_usuario=? AND s.estado='COMPLETADO'
+            """,user);
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].referencia").value(0))
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("PROGRESO"));
+        for (var configuracion : List.of("peso_corporal_kg=75,asistencia_kg=0",
+                "peso_corporal_kg=70,asistencia_kg=5", "peso_corporal_kg=70,asistencia_kg=NULL")) {
+            for (long serie : ids) jdbc.update("UPDATE configuraciones_carga_serie SET "+configuracion+" WHERE id_serie=?",serie);
+            mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
+        }
         bearer = bearer(createUser());
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.comparaciones[0].reciente.sesiones").value(0))
             .andExpect(jsonPath("$.comparaciones[0].ejercicios").isEmpty());
+    }
+
+    @Autowired TendenciaController tendencias;
+
+    @Test void resumenMensualCierraDiciembreEnEneroYOmiteMesVacio() throws Exception {
+        var medianoche = Instant.parse("2026-01-01T02:00:00Z");
+        var utc = medianoche.atZone(ZoneOffset.UTC).toLocalDate();
+        var local = medianoche.atZone(ZoneId.of("America/La_Paz")).toLocalDate();
+        assertEquals(LocalDate.of(2026,1,1),utc);
+        assertEquals(LocalDate.of(2025,12,31),local);
+        long sesion = start();
+        write("PUT", seriesPath(sesion, exercise(sesion), 1), set()).andExpect(status().isOk());
+        write("PUT", "/api/v1/sesiones/" + sesion + "/cierre", "{\"estado\":\"COMPLETADO\"}")
+            .andExpect(status().isOk());
+        jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?",local,sesion);
+        tendencias.guardarResumenes(user,local);
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido").isEmpty());
+        tendencias.guardarResumenes(user,utc);
+        tendencias.guardarResumenes(user,utc);
+        assertEquals(1,jdbc.queryForObject("""
+            SELECT count(*) FROM retroalimentaciones WHERE id_usuario=? AND modelo_ia='resumen-periodo-v1'
+                 AND datos_contexto->>'tipo'='mesCerrado' AND datos_contexto->>'inicio'='2025-12-01'
+                 AND datos_contexto->>'fin'='2025-12-31'
+            """,Integer.class,user));
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0].titulo").value("Resumen mensual"));
+        bearer=bearer(createUser());
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido").isEmpty());
+    }
+
+    @Test void resumenSemanalSePersisteUnaVezYSiguePrivado() throws Exception {
+        var hoy = LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
+        var domingo = hoy.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            .minusDays(1);
+        long sesion = start();
+        write("PUT", seriesPath(sesion, exercise(sesion), 1), set()).andExpect(status().isOk());
+        write("PUT", "/api/v1/sesiones/" + sesion + "/cierre", "{\"estado\":\"COMPLETADO\"}")
+            .andExpect(status().isOk());
+        jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?",domingo,sesion);
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido").isEmpty());
+        for (int i=0; i<2; i++) {
+            write("POST","/api/v1/progreso/tendencias/resumenes?zona=America/La_Paz","{}")
+                .andExpect(status().isNoContent());
+        }
+        write("POST","/api/v1/progreso/tendencias?zona=America/La_Paz","{}").andExpect(status().isOk());
+        assertEquals(1, jdbc.queryForObject("""
+            SELECT count(*) FROM retroalimentaciones WHERE id_usuario=? AND modelo_ia='resumen-periodo-v1'
+                AND datos_contexto->>'tipo'='semanaCerrada'
+            """, Integer.class,user));
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[?(@.titulo == 'Resumen semanal')].contexto").value("/app/progreso"));
+        bearer=bearer(createUser());
+        mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido").isEmpty());
     }
 
     @Test void sesionesNuevasSinPerfilActualizanTendenciaYNotificacion() throws Exception {

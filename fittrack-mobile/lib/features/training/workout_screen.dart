@@ -14,10 +14,12 @@ class WorkoutScreen extends StatefulWidget {
     this.repository, {
     required this.onPlan,
     required this.onHome,
+    this.resumeSessionId,
     super.key,
   });
   final TrainingRepository repository;
   final VoidCallback onPlan, onHome;
+  final int? resumeSessionId;
   @override
   State<WorkoutScreen> createState() => _WorkoutScreenState();
 }
@@ -79,7 +81,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   Future<void> load() => run(() async {
     final previousId = session?['id'];
-    var current = await widget.repository.object('sesiones/actual');
+    final requested = widget.resumeSessionId;
+    var current = requested == null
+        ? await widget.repository.object('sesiones/actual')
+        : await widget.repository.summary(requested);
     if (!mounted) return;
     if (current.isEmpty && previousId != null) {
       current = await widget.repository.summary(previousId as int);

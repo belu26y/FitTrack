@@ -266,6 +266,31 @@ it('handles API failure without removing navigation', async () => {
   const { view } = await page('/app/progreso', vi.fn(async () => response({}, 500)))
   expect(view.get('[role="alert"]').text()).toContain('No se pudieron cargar'); expect(view.findAll('.app-links a')).toHaveLength(7)
 })
+it('translates a persisted weekly summary after changing language', async () => {
+  const base = network('RUTINA', false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (!new URL(url).pathname.endsWith('/notificaciones')) return base(url, init)
+    return response({ total: 1, pagina: 0, tamano: 20, contenido: [{
+      id: 77, tipo: 'FRECUENCIA', titulo: 'Resumen persistido', mensaje: 'Mensaje anterior',
+      fecha: '2026-11-20T12:00:00Z', leida: false, contexto: '/app/progreso',
+      resumenPeriodo: JSON.stringify({ tipo: 'semanaCerrada', inicio: '2026-11-09', fin: '2026-11-15',
+        sesiones: 3, dias: 2, anteriores: 2, señales: [{ id: 2, nombre: 'Sentadilla', nombreEn: 'Squat',
+          estado: 'PROGRESO', metrica: 'REPETICIONES', referencia: 20, antes: 10, despues: 12 }] })
+    }] })
+  })
+  const { view } = await page('/app/notificaciones', fetch)
+  i18n.global.locale.value = 'es'
+  await flushPromises()
+  expect(view.text()).toContain('Resumen semanal')
+  expect(view.text()).toContain('Sentadilla')
+  i18n.global.locale.value = 'en'
+  await flushPromises()
+  expect(view.text()).toContain('Weekly summary')
+  expect(view.text()).toContain('Squat')
+  expect(view.text()).toContain('Reps at 20 kg: 10 → 12')
+  expect(view.get('.notification-item a').attributes('href')).toBe('/app/progreso')
+})
+
 it.each(['es', 'en'] as const)('renders period comparisons alongside progress in %s', async locale => {
   const base = network('RUTINA', false, true)
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {

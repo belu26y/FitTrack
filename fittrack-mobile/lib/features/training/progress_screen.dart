@@ -76,6 +76,33 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     ],
                   ),
                 ),
+                for (final comparison
+                    in (result['comparaciones'] as List? ?? [])
+                        .whereType<Json>())
+                  ExpansionTile(
+                    title: Text(switch (comparison['tipo']) {
+                      'semanaCerrada' => s.periodWeekClosed,
+                      'semanaActual' => s.periodWeekCurrent,
+                      'mesCerrado' => s.periodMonthClosed,
+                      _ => s.periodMonthCurrent,
+                    }),
+                    children: [
+                      for (final (key, label) in [
+                        ('anterior', s.periodPrevious),
+                        ('reciente', s.periodRecent),
+                      ])
+                        if (comparison[key] case final Json period)
+                          ListTile(
+                            title: Text(
+                              '$label · ${period['inicio']} – ${period['fin']}',
+                            ),
+                            subtitle: Text(
+                              '${s.progressmetrics_completados}: ${period['sesiones']} · ${s.periodActiveDays}: ${period['dias']}',
+                            ),
+                          ),
+                      PeriodSignals(comparison['ejercicios']),
+                    ],
+                  ),
                 const SizedBox(height: 20),
                 Text(s.history, style: Theme.of(context).textTheme.titleLarge),
                 if (history.isEmpty) Text(s.historyEmpty),
@@ -112,6 +139,54 @@ class _ProgressScreenState extends State<ProgressScreen> {
             );
           },
         ),
+      ],
+    );
+  }
+}
+
+class PeriodSignals extends StatelessWidget {
+  const PeriodSignals(this.values, {super.key});
+  final Object? values;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    final signals = values is List
+        ? (values as List).whereType<Json>()
+        : const <Json>[];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (signals.isEmpty) Text(s.periodInsufficient),
+        for (final signal in signals)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              [
+                (s.localeName.startsWith('en')
+                        ? signal['nombreEn'] ?? signal['nombre']
+                        : signal['nombre'])
+                    as String,
+                switch (signal['estado']) {
+                  'PROGRESO' => s.periodImproved,
+                  'ESTABILIDAD' => s.periodStable,
+                  'DESCENSO' => s.periodDecline,
+                  'POSIBLE_ESTANCAMIENTO' => s.periodPlateau,
+                  _ => s.periodInsufficient,
+                },
+                if ((signal['antes'], signal['despues'], signal['referencia'])
+                    case (
+                      final num before,
+                      final num after,
+                      final num reference,
+                    ))
+                  if (signal['metrica'] == 'CARGA')
+                    '${number(reference, s)} ${s.periodReps}: ${number(before, s)} → ${number(after, s)} kg'
+                  else
+                    '${reference == 0 ? s.periodSameSetup : '${number(reference, s)} kg'}: ${number(before, s)} → ${number(after, s)} ${s.periodReps}',
+              ].join(' · '),
+            ),
+          ),
       ],
     );
   }

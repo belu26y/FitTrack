@@ -41,22 +41,23 @@ class TrainingRepository {
   Future<List<Json>> routines() async =>
       (await request('rutinas') as List).cast<Json>();
   Future<Json> plan() => object('plan-actual');
-  Future<Json> savePlan(String name, Map<String, int?> assignments) async => object(
-    'plan-actual',
-    method: 'PUT',
-    query: {'zona': ?await deviceTimeZone()},
-    body: {
-      'nombre': name,
-      'dias': [
-        for (final day in week)
-          {
-            'dia': day,
-            'idRutina': assignments[day],
-            'descanso': assignments[day] == null,
-          },
-      ],
-    },
-  );
+  Future<Json> savePlan(String name, Map<String, int?> assignments) async =>
+      object(
+        'plan-actual',
+        method: 'PUT',
+        query: {'zona': ?await deviceTimeZone()},
+        body: {
+          'nombre': name,
+          'dias': [
+            for (final day in week)
+              {
+                'dia': day,
+                'idRutina': assignments[day],
+                'descanso': assignments[day] == null,
+              },
+          ],
+        },
+      );
 
   Future<Json> saveRoutine(int? id, Json body) => object(
     id == null ? 'rutinas' : 'rutinas/$id',
@@ -81,6 +82,41 @@ class TrainingRepository {
         method: 'POST',
         body: {'objetivos': goals, 'grupos': groups, 'minutos': minutes},
       );
+  Future<List<Json>> yesterdayNotices(List<int> groups) async => (await request(
+    'rutinas/propuestas-ia/avisos-ayer',
+    query: {
+      'zona': await deviceTimeZone() ?? 'America/La_Paz',
+      'grupos': groups.join(','),
+    },
+  ) as List).cast<Json>();
+
+  Future<Json> generateAutomatic(
+    int goal,
+    List<int> groups,
+    int minutes,
+    String level,
+    List<int> acknowledged,
+  ) async => object(
+    'rutinas/propuestas-ia/jornada-automatica',
+    method: 'POST',
+    query: {'zona': await deviceTimeZone() ?? 'America/La_Paz'},
+    body: {
+      'objetivo': goal,
+      'grupos': groups,
+      'minutos': minutes,
+      'nivel': level,
+      'sesionesReconocidas': acknowledged,
+    },
+  );
+
+  Future<void> refreshPeriodSummaries() async {
+    await request(
+      'progreso/tendencias/resumenes',
+      method: 'POST',
+      query: {'zona': await deviceTimeZone() ?? 'America/La_Paz'},
+    );
+  }
+
   Future<Json> saveProposal(int id, Json routine) => object(
     'rutinas/propuestas-ia/$id/guardar',
     method: 'POST',

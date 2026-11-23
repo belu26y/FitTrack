@@ -11,6 +11,7 @@ import 'package:fittrack_mobile/features/auth/session_view_model.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -103,7 +104,12 @@ void main() {
     'Analiza una vez, distingue datos insuficientes y recarga la bandeja',
     (tester) async {
       FlutterSecureStorage.setMockInitialValues({});
-      var analyses = 0, reloads = 0, badge = 0;
+      const device = MethodChannel('fittrack/device');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(device, (_) async => 'America/La_Paz');
+      addTearDown(() => messenger.setMockMethodCallHandler(device, null));
+      var analyses = 0, reloads = 0, badge = 0, summaries = 0;
       final response = Completer<http.Response>();
       final client = MockClient((request) async {
         switch (request.url.path) {
@@ -120,6 +126,13 @@ void main() {
           case '/api/v1/notificaciones':
             reloads++;
             return http.Response('{"contenido":[],"total":0}', 200);
+          case '/api/v1/notificaciones/preferencias/recuperacion':
+            return http.Response('{"activa":true}', 200);
+          case '/api/v1/progreso/tendencias/resumenes':
+            expect(request.method, 'POST');
+            expect(request.url.queryParameters['zona'], 'America/La_Paz');
+            summaries++;
+            return http.Response('', 204);
           case '/api/v1/progreso/tendencias':
             expect(request.method, 'POST');
             analyses++;
@@ -158,6 +171,7 @@ void main() {
       final s = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
       expect(find.text(s.catalogfinal_noNotifications), findsOneWidget);
       expect(analyses, 0);
+      expect(summaries, 1);
       final button = find.widgetWithText(FilledButton, s.refreshAnalysis);
       await tester.tap(button);
       await tester.pump();

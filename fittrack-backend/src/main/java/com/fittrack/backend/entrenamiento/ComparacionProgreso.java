@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.temporal.TemporalAdjusters.previousOrSame;
@@ -38,5 +40,14 @@ final class ComparacionProgreso {
         if (actual.compareTo(base.multiply(new BigDecimal("0.95"))) > 0)
             return diasAnteriores + diasRecientes >= 8 && amplitud >= 42 ? "POSIBLE_ESTANCAMIENTO" : "ESTABILIDAD";
         return "DESCENSO";
+    }
+
+    static void conciliarSeñales(List<Map<String,Object>> señales) {
+        var conCambio = señales.stream()
+            .filter(s -> Set.of("PROGRESO", "DESCENSO").contains(s.get("estado")))
+            .map(s -> s.get("id")).collect(java.util.stream.Collectors.toSet());
+        señales.stream().filter(s -> conCambio.contains(s.get("id"))
+            && "POSIBLE_ESTANCAMIENTO".equals(s.get("estado")))
+            .forEach(s -> s.put("estado", "ESTABILIDAD"));
     }
 }

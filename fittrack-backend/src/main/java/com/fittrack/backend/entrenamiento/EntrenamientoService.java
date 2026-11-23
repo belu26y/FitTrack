@@ -19,7 +19,7 @@ public class EntrenamientoService {
         this.perfiles=perfiles;
         this.eventos=eventos;
     }
-    private LocalDate date(String zone) {
+    LocalDate date(String zone) {
         try { return LocalDate.now(ZoneId.of(zone)); }
         catch(DateTimeException e) { throw EntrenamientoRepository.invalid(); }
     }

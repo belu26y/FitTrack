@@ -11,7 +11,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const props = defineProps<{ linking?: boolean }>()
 const password = ref('')
-const linking = ref(false)
+const linkPending = ref(false)
 const linked = ref(false)
 let linkRequested = false
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
@@ -23,14 +23,14 @@ let detach: (() => void) | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let rendering = 0
 async function credential(response: GoogleCredential) {
-  if (!alive || auth.loading || linking.value || (props.linking && (!linkRequested || !password.value))) return
+  if (!alive || auth.loading || linkPending.value || (props.linking && (!linkRequested || !password.value))) return
   linkRequested = false
   clearTimeout(timer)
   if (!response.credential) { status.value = 'google.failed'; failed.value = true; return }
   status.value = 'google.signingIn'; failed.value = false
   try {
     if (props.linking) {
-      linking.value = true
+      linkPending.value = true
       const options = post({ contrasena: password.value, idToken: response.credential })
       password.value = ''
       await auth.authorized<void>('/api/v1/usuarios/google/vincular', options)
@@ -47,7 +47,7 @@ async function credential(response: GoogleCredential) {
         : props.linking && error instanceof ApiError && error.status === 403 ? 'google.linkPasswordFailed' : 'google.failed'
       failed.value = true
     }
-  } finally { linking.value = false }
+  } finally { linkPending.value = false }
 }
 function clicked() {
   linkRequested = props.linking === true && !!password.value
@@ -82,13 +82,15 @@ onUnmounted(() => { alive = false; rendering++; detach?.(); clearTimeout(timer) 
   <div class="google-signin">
     <label v-if="props.linking && clientId && !linked">
       {{ t('google.linkPassword') }}
-      <input v-model="password" type="password" autocomplete="current-password" maxlength="256" :disabled="linking">
+      <input v-model="password" type="password" autocomplete="current-password" maxlength="256" :disabled="linkPending">
     </label>
     <button v-if="!clientId" class="google" type="button" disabled>
       {{ t('login.google') }}
     </button>
-    <div v-else v-show="!linked" ref="container" class="google-button"
-         :inert="auth.loading || linking || (props.linking && !password)" :aria-busy="auth.loading || linking"></div>
+    <div
+      v-else v-show="!linked" ref="container" class="google-button"
+      :inert="auth.loading || linkPending || (props.linking && !password)" :aria-busy="auth.loading || linkPending"
+    />
     <p v-if="status" :class="failed ? 'error' : 'session-note'" role="status">
       {{ t(status) }}
     </p>

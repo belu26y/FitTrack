@@ -24,9 +24,16 @@ public class TendenciaController {
             "ADHERENCIA_REGULAR","No se detectó irregularidad semanal relevante.");
     private final JdbcTemplate db;
     private final String consulta;
+    private final EntrenamientoRepository entrenamiento;
+    private final EntrenamientoService servicio;
+    private final tools.jackson.databind.ObjectMapper json;
 
-    public TendenciaController(JdbcTemplate db) throws IOException {
+    public TendenciaController(JdbcTemplate db, EntrenamientoRepository entrenamiento,
+                               EntrenamientoService servicio, tools.jackson.databind.ObjectMapper json) throws IOException {
         this.db = db;
+        this.entrenamiento = entrenamiento;
+        this.servicio = servicio;
+        this.json = json;
         consulta = new ClassPathResource("tendencias.sql").getContentAsString(StandardCharsets.UTF_8);
     }
 
@@ -47,7 +54,9 @@ public class TendenciaController {
 
     @PostMapping
     @Transactional
-    public List<Map<String,Object>> actualizar(@AuthenticationPrincipal UsuarioResumen u) {
+    public List<Map<String,Object>> actualizar(@AuthenticationPrincipal UsuarioResumen u,
+                                               @RequestParam(required=false) String zona) {
+        var hoy = zona == null ? null : servicio.date(zona);
         long user = u.idUsuario();
         db.queryForObject("select id_usuario from usuarios where id_usuario=? for update",Long.class,user);
         var nuevos = db.queryForList(consulta + """
@@ -99,6 +108,58 @@ public class TendenciaController {
                     )
                     """,user,feedback,titulo,mensaje,user,tipo,ejercicio,grupo);
         }
+        if (hoy != null) guardarResumenes(user, hoy);
         return listar(u);
+    }
+
+    @PostMapping("/resumenes")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    @Transactional
+    public void actualizarResumenes(@AuthenticationPrincipal UsuarioResumen u, @RequestParam String zona) {
+        var hoy = servicio.date(zona);
+        db.queryForObject("select id_usuario from usuarios where id_usuario=? for update",Long.class,u.idUsuario());
+        guardarResumenes(u.idUsuario(), hoy);
+    }
+
+    @SuppressWarnings("unchecked")
+    void guardarResumenes(long user, java.time.LocalDate hoy) {
+        for (var ventana : ComparacionProgreso.ventanas(hoy)) {
+            if (!ventana.tipo().endsWith("Cerrado") && !ventana.tipo().endsWith("Cerrada")) continue;
+            var fin = ventana.reciente().fin();
+            if (hoy.isAfter(fin.plusDays(7))) continue;
+            boolean existente = Boolean.TRUE.equals(db.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM retroalimentaciones WHERE id_usuario=? AND modelo_ia='resumen-periodo-v1'
+                    AND datos_contexto->>'tipo'=? AND datos_contexto->>'inicio'=?
+                )
+                """,Boolean.class,user,ventana.tipo(),ventana.reciente().inicio().toString()));
+            if (existente) continue;
+            var comparacion = entrenamiento.compararPeriodo(user, ventana);
+            var reciente = (Map<String,Object>) comparacion.get("reciente");
+            var anterior = (Map<String,Object>) comparacion.get("anterior");
+            long sesiones = ((Number)reciente.get("sesiones")).longValue();
+            if (sesiones == 0) continue;
+            var ejercicios = (List<Map<String,Object>>) comparacion.get("ejercicios");
+            var señales = ejercicios.stream().filter(s -> !"DATOS_INSUFICIENTES".equals(s.get("estado"))).toList();
+            var titulo = ventana.tipo().equals("semanaCerrada") ? "Resumen semanal" : "Resumen mensual";
+            var mensaje = ventana.reciente().inicio() + " – " + fin + ": " + sesiones + " sesiones completadas y "
+                + reciente.get("dias") + " días activos. Período anterior: " + anterior.get("sesiones") + " sesiones.";
+            var contexto = Map.of("tipo",ventana.tipo(),"inicio",ventana.reciente().inicio().toString(),"fin",fin.toString(),
+                "sesiones",sesiones,"dias",reciente.get("dias"),"anteriores",anterior.get("sesiones"),"señales",señales);
+            // The account lock in actualizar serializes the period identity with historical notification writes.
+            db.update("""
+                WITH feedback AS (
+                    INSERT INTO retroalimentaciones(id_usuario,tipo,titulo,mensaje,generado_por,modelo_ia,datos_contexto)
+                    SELECT ?, 'FRECUENCIA', ?, ?, 'REGLAS', 'resumen-periodo-v1', CAST(? AS jsonb)
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM retroalimentaciones WHERE id_usuario=? AND modelo_ia='resumen-periodo-v1'
+                        AND datos_contexto->>'tipo'=? AND datos_contexto->>'inicio'=?
+                    ) RETURNING id_retroalimentacion
+                )
+                INSERT INTO notificaciones(id_usuario,id_retroalimentacion,tipo,titulo,mensaje)
+                SELECT ?,id_retroalimentacion,'RETROALIMENTACION',?,? FROM feedback
+                """, user,titulo,mensaje,json.writeValueAsString(contexto),user,ventana.tipo(),
+                ventana.reciente().inicio().toString(),user,titulo,mensaje);
+        }
     }
 }
