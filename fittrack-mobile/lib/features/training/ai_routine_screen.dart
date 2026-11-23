@@ -381,6 +381,8 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                         Text(s.iaUsedEquipment),
                       if (reasons.contains('ESTATURA_FUERA_RANGO_DOCUMENTADO'))
                         Text(s.iaUsedHeightRange),
+                      if (reasons.contains('ESTATURA_SUPERA_LIMITE_EQUIPO'))
+                        Text(s.iaUsedHeightSafetyLimit),
                       if (reasons.contains('PESO_SUPERA_LIMITE_EQUIPO'))
                         Text(s.iaUsedWeightLimit),
                       if (reasons.contains('DESEMPENO_COMPARABLE_SIN_SUBIR_KG'))
@@ -407,6 +409,17 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                             '${exercise['series']} × ${exercise['repsMin']}–${exercise['repsMax']} · ${exercise['descanso']} s',
                           ),
                         ),
+                      for (final exercise in (routine['ejercicios'] as List).cast<Json>())
+                        if ((result['ajustesEstatura'] as Map?)?[exercise['idEjercicio'].toString()]
+                            case final Map adjustment)
+                          ListTile(
+                            title: Text(exercise['nombre'] as String),
+                            subtitle: Text(adjustment[Localizations.localeOf(context).languageCode == 'es' ? 'es' : 'en'] as String),
+                            trailing: TextButton(
+                              onPressed: busy ? null : () => edit(result, routine),
+                              child: Text(s.iaHeightAlternative),
+                            ),
+                          ),
                       Text(s.iaGuidance),
                       FilledButton(
                         onPressed: busy ? null : () => edit(result, routine),

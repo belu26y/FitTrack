@@ -291,6 +291,13 @@ public class RutinaIaController {
                     "modeloAplicado",salida.path("modeloAplicado").asBoolean(),"gruposSinCobertura",salida.path("gruposSinCobertura")));
             if (seleccion != null) {
                 respuesta.put("evaluacionFisica",fisica.respuesta(dosis));
+                var ajustesEstatura = new TreeMap<Long,Map<String,String>>();
+                for (var ejercicio : ejercicios) {
+                    long ejercicioId = ((Number)ejercicio.get("idEjercicio")).longValue();
+                    var ajuste = evaluacion.ajustesEstatura().get(ejercicioId);
+                    if (ajuste != null) ajustesEstatura.put(ejercicioId, ajuste);
+                }
+                respuesta.put("ajustesEstatura", ajustesEstatura);
                 respuesta.put("presupuestoTiempo",traza.get("presupuestoTiempo"));
                 respuesta.put("dosificacion",dosis.detalle());
                 respuesta.put("versionDosificacion",DosificacionJornada.VERSION);
@@ -390,6 +397,17 @@ public class RutinaIaController {
     public Map<String,Object> guardar(@AuthenticationPrincipal UsuarioResumen user,@PathVariable long id,
                                       @Valid @RequestBody Rutina rutina) {
         decidir(user.idUsuario(),id,"DESCARTADA");
+        var exclusiones = json.readTree(db.queryForObject("""
+                select coalesce(datos_entrada #> '{evaluacion,motivosExclusion}', '{}'::jsonb)::text
+                from solicitudes_rutina_ia where id_solicitud=? and id_usuario=?
+                """, String.class,id,user.idUsuario()));
+        for (var ejercicio : rutina.ejercicios()) {
+            for (var motivo : exclusiones.path(Long.toString(ejercicio.idEjercicio()))) {
+                if (Set.of("ESTATURA_SUPERA_LIMITE_EQUIPO","PESO_SUPERA_LIMITE_EQUIPO").contains(motivo.asString()))
+                    throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                            "El ejercicio supera un límite de la máquina. Elige otra variante.");
+            }
+        }
         var guardada = training.saveRoutine(user.idUsuario(),null,rutina);
         db.update("update solicitudes_rutina_ia set decision_usuario='GUARDADA',id_rutina_guardada=? where id_solicitud=?",
                 guardada.get("id"),id);

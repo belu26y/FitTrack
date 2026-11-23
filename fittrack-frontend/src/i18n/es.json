@@ -827,6 +827,7 @@
     "insufficient": "Hay RIR registrados, pero faltan respuestas repetidas suficientes o condiciones comparables. No se realiza un ajuste por RIR."
   },
   "physicalContext": {
+    "heightAlternative": "Si no consigues una posición cómoda y segura, puedes elegir otra variante.",
     "values": {
       "edad": "{value} años",
       "peso": "{value} kg",
@@ -881,7 +882,8 @@
       "EVITAR_DECLARADO": "Exclusión explícita",
       "AJUSTE_INCOMPATIBLE_DECLARADO": "Equipo declarado incompatible; no se deduce de la estatura",
       "PESO_SUPERA_LIMITE_EQUIPO": "Peso superior al límite de usuario del equipo",
-      "ESTATURA_FUERA_RANGO_DOCUMENTADO": "Estatura fuera del rango documentado del equipo identificado",
+      "ESTATURA_FUERA_RANGO_DOCUMENTADO": "El ajuste para tu estatura no está confirmado en esta máquina. Busca una variante que se ajuste a ti.",
+      "ESTATURA_SUPERA_LIMITE_EQUIPO": "Esta máquina tiene un límite de estatura indicado por el fabricante. Usa otra variante.",
       "ADAPTACION_SOLICITADA": "Se solicitó una variante verificada"
     }
   }

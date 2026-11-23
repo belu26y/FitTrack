@@ -112,6 +112,46 @@ class DemostracionIndividualTests {
         new PersonaQa("Karen",24,60,154,"MUJER"),new PersonaQa("Lucía",49,60,154,"MUJER"),
         new PersonaQa("Roberto",51,75,162,"HOMBRE"));
 
+    @Test void alturaConAjusteDocumentadoYLimiteEstricto() throws Exception {
+        long id=persona(false);
+        aplicarPerfil(id,CUATRO_PERFILES.get(1));
+        jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",id);
+        var ficha=jdbc.queryForMap("""
+            INSERT INTO ajustes_ergonomicos_equipo
+                (id_equipamiento,identificacion,estatura_min_cm,estatura_max_cm,fuente,id_ejercicio,
+                 estatura_ajustada_min_cm,estatura_ajustada_max_cm,ajuste_estatura_es,ajuste_estatura_en)
+            SELECT id_equipamiento,'ficha sintética qa',157.48,193.04,'Documento sintético QA',id_ejercicio,
+                152,193.04,'Ajusta el asiento.','Adjust the seat.'
+            FROM ajustes_ergonomicos_equipo WHERE identificacion='force usa compact leg press & hack squat 2026'
+            RETURNING id_ejercicio,id_equipamiento
+            """);
+        long ejercicio=((Number)ficha.get("id_ejercicio")).longValue();
+        jdbc.update("""
+            INSERT INTO evaluacion_entrenamiento_web (id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste)
+            VALUES (?,?,?,'ficha sintética qa','DESCONOCIDO')
+            """,id,ejercicio,ficha.get("id_equipamiento"));
+        var ajuste=generate(id);
+        assertEquals("Ajusta el asiento.",ajuste.at("/ajustesEstatura/"+ejercicio+"/es").asText());
+        aplicarPerfil(id,CUATRO_PERFILES.getFirst());
+        assertTrue(generate(id).path("ajustesEstatura").isEmpty());
+        aplicarPerfil(id,CUATRO_PERFILES.get(1));
+        jdbc.update("UPDATE ajustes_ergonomicos_equipo SET estatura_segura_min_cm=156 WHERE identificacion='ficha sintética qa'");
+        var limite=generate(id);
+        assertTrue(limite.path("ajustesEstatura").isEmpty());
+        assertTrue(limite.path("motivos").toString().contains("ESTATURA_SUPERA_LIMITE_EQUIPO"));
+        assertTrue(limite.at("/dias/0/ejercicios").toString().contains("Prensa horizontal"));
+        for(var e:limite.at("/dias/0/ejercicios")) assertNotEquals(ejercicio,e.path("idEjercicio").asLong());
+        var rutina=limite.at("/dias/0").deepCopy();
+        ((tools.jackson.databind.node.ObjectNode)rutina.path("ejercicios").get(0)).put("idEjercicio",ejercicio);
+        var error=assertThrows(org.springframework.web.client.HttpClientErrorException.class, () ->
+            client().post().uri("/api/v1/rutinas/propuestas-ia/{id}/guardar",limite.path("id").asLong())
+                .header("Authorization",bearer(id)).contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(rutina.toString()).retrieve().toBodilessEntity());
+        assertEquals(422,error.getStatusCode().value());
+        assertNull(jdbc.queryForObject("SELECT decision_usuario FROM solicitudes_rutina_ia WHERE id_solicitud=?",
+                String.class,limite.path("id").asLong()));
+    }
+
     @Test void estaturaUsaSoloElRangoDelEquipoIdentificado() throws Exception {
         long control=persona(false);
         jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",control);

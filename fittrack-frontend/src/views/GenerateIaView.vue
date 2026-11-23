@@ -319,11 +319,11 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                       <span v-if="!['VALIDO', 'AUSENTE'].includes(attribute.estado)">{{ t('physicalContext.states.' + attribute.estado) }} </span>
                       <span v-if="attribute.fecha">{{ t('physicalContext.measuredAt', { date: new Date(attribute.fecha).toLocaleDateString(locale) }) }}</span>
                     </p>
-                    <p>{{ t('physicalContext.rules.' + attribute.regla) }}</p>
-                    <p v-if="attribute.decisionModificada">
+                    <p v-if="name !== 'estatura'">{{ t('physicalContext.rules.' + attribute.regla) }}</p>
+                    <p v-if="name !== 'estatura' && attribute.decisionModificada">
                       {{ t('physicalContext.evidenceChanged', { exercises: attribute.ejerciciosAfectados.map(contextExerciseName).join(', ') }) }}
                     </p>
-                    <p v-else-if="attribute.regla !== 'PESO_CORPORAL_COMPATIBLE'">
+                    <p v-else-if="name !== 'estatura' && attribute.regla !== 'PESO_CORPORAL_COMPATIBLE'">
                       {{ t('physicalContext.noChange') }}
                     </p>
                   </li>
@@ -404,6 +404,10 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
             </section>
             <div class="ia-exercises">
               <article v-for="(e, index) in routine.ejercicios" :key="e.idEjercicio" class="ia-panel ia-exercise">
+                <p v-if="proposal.ajustesEstatura?.[e.idEjercicio]">
+                  {{ proposal.ajustesEstatura[e.idEjercicio][locale.startsWith('es') ? 'es' : 'en'] }}
+                  {{ t('physicalContext.heightAlternative') }}
+                </p>
                 <header>
                   <ExerciseVisual :exercise="visuals[e.idEjercicio] ?? { nombre: e.nombre ?? '', principales: chosenGroups }" />
                   <div>

@@ -827,6 +827,7 @@
     "insufficient": "RIR was recorded, but repeated answers or comparable conditions are insufficient. No RIR adjustment is made."
   },
   "physicalContext": {
+    "heightAlternative": "If you cannot get into a comfortable, safe position, you can choose another exercise.",
     "values": {
       "edad": "{value} years",
       "peso": "{value} kg",
@@ -881,7 +882,8 @@
       "EVITAR_DECLARADO": "Explicit exclusion",
       "AJUSTE_INCOMPATIBLE_DECLARADO": "Equipment declared incompatible; not inferred from height",
       "PESO_SUPERA_LIMITE_EQUIPO": "Weight exceeds the equipment’s user limit",
-      "ESTATURA_FUERA_RANGO_DOCUMENTADO": "Height outside the documented range for the identified equipment",
+      "ESTATURA_FUERA_RANGO_DOCUMENTADO": "Fit at your height is unconfirmed for this machine. Look for an alternative that fits you.",
+      "ESTATURA_SUPERA_LIMITE_EQUIPO": "The manufacturer sets a height limit for this machine. Use another exercise.",
       "ADAPTACION_SOLICITADA": "A verified variant was requested"
     }
   }

@@ -822,6 +822,7 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (new URL(url).pathname.endsWith('/propuestas-ia/jornada-automatica')) return response({
       id: 42, dias: [structuredClone(routine)], motivos: [], cargasOrientativas: {},
+      ajustesEstatura: { 2: { es: 'Ajusta el asiento.', en: 'Adjust the seat.' }, 99: { es: 'No mostrar', en: 'Do not display' } },
       modeloAplicado: true, minutosEstimados: 23, gruposSinCobertura: [], version: 'test', cantidadGenerada: 1, cantidadSolicitada: 1,
       evaluacionFisica: { version: 'contexto-fisico-v1', fase: 'ANTES_SELECCION_Y_DOSIFICACION',
         atributos: {
@@ -846,10 +847,12 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   expect(text).toContain(locale === 'es' ? 'Mujer' : 'Woman')
   expect(text).toContain(locale === 'es' ? 'fecha verificable' : 'verifiable date')
   expect(text).toContain(locale === 'es' ? 'series y repeticiones anteriores en Press banca' : 'previous sets and reps for Press banca')
-  expect(text).toContain(locale === 'es' ? 'fuera del rango documentado' : 'outside the documented range')
+  expect(text).toContain(locale === 'es' ? 'El ajuste para tu estatura no está confirmado' : 'Fit at your height is unconfirmed')
   expect(text).toContain(locale === 'es' ? 'Peso superior al límite de usuario del equipo' : 'Weight exceeds the equipment’s user limit')
   expect(text).toContain(locale === 'es' ? 'Sin ajuste por este dato' : 'No adjustment for this detail')
   expect(view.text()).not.toMatch(/Random Forest|Spring Boot|dosificacion-v2|certificaci[oó]n|certificat|ranking|physicalContext\.|dosage\.reasons\./i)
   expect(text).toContain(locale === 'es' ? 'Nivel aplicado a esta rutina: Principiante' : 'Level used for this routine: Beginner')
   expect(view.findAll('.ia-physical-attribute')).toHaveLength(4)
+  expect(view.get('.ia-exercise').text()).toContain(locale === 'es' ? 'Ajusta el asiento.' : 'Adjust the seat.')
+  expect(view.text()).not.toMatch(/No mostrar|Do not display/)
 })
