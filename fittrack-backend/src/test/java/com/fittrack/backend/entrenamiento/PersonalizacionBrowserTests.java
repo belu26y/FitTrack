@@ -114,6 +114,16 @@ class PersonalizacionBrowserTests {
         var runtime=new LinkedHashMap<String,Object>(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion),"login",Map.of("correo",usuarios.findById(id).orElseThrow().getCorreo(),"contrasena",DEMO_PASSWORD)));
         Map<String,Long> avisos=Map.of();
         if ("true".equals(System.getenv("FITTRACK_ANDROID_ONLY")) && System.getenv("FITTRACK_ANDROID_FLUTTER_PROJECT")!=null) {
+            jdbc.update("""
+                INSERT INTO ajustes_ergonomicos_equipo (id_equipamiento,identificacion,estatura_min_cm,estatura_max_cm,fuente)
+                SELECT id_equipamiento,'equipo qa android',170,190,'Ficha sintética de prueba'
+                FROM equipamientos WHERE codigo='BARRA'
+                """);
+            jdbc.update("""
+                INSERT INTO evaluacion_entrenamiento_web (id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste)
+                SELECT ?,e.id_ejercicio,eq.id_equipamiento,'Equipo QA Android','DESCONOCIDO'
+                FROM ejercicios e CROSS JOIN equipamientos eq WHERE e.codigo='FT001' AND eq.codigo='BARRA'
+                """,id);
             jdbc.update("UPDATE perfiles SET disponibilidad_semanal=3 WHERE id_usuario=?",id);
             var domingo=hoy.with(java.time.temporal.TemporalAdjusters.previous(DayOfWeek.SUNDAY));
             for (var fecha: new TreeSet<>(List.of(hoy.minusDays(1),hoy.minusDays(2),domingo,hoy.withDayOfMonth(1).minusDays(1)))) {

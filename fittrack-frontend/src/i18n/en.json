@@ -851,6 +851,8 @@
       "PESO_CORPORAL_DISTINTO": "Your current weight differs from the weight recorded in those sessions.",
       "PESO_ACTUAL_NO_VERIFICABLE": "A recent weight with a verifiable date is needed to compare your bodyweight sessions.",
       "SIN_DIMENSIONES_EQUIPO_USAR_AJUSTE_DECLARADO": "We use what you told us about which equipment you can adjust to fit.",
+      "RANGO_DOCUMENTADO_COMPATIBLE": "Your height is within the documented range for the identified equipment.",
+      "ESTATURA_FUERA_RANGO_DOCUMENTADO": "We skipped the exercise because your height falls outside the documented range for the identified equipment.",
       "GENERO_NO_DETERMINA_CAPACIDAD": "Gender stays in your profile. Adjustments are based on your experience and workout records."
     },
     "measuredAt": "Measured: {date}",
@@ -876,6 +878,7 @@
     "exclusions": {
       "EVITAR_DECLARADO": "Explicit exclusion",
       "AJUSTE_INCOMPATIBLE_DECLARADO": "Equipment declared incompatible; not inferred from height",
+      "ESTATURA_FUERA_RANGO_DOCUMENTADO": "Height outside the documented range for the identified equipment",
       "ADAPTACION_SOLICITADA": "A verified variant was requested"
     }
   }

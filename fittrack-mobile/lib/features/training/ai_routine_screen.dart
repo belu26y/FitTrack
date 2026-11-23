@@ -379,6 +379,8 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       ),
                       if (reasons.contains('EQUIPO_DISPONIBLE'))
                         Text(s.iaUsedEquipment),
+                      if (reasons.contains('ESTATURA_FUERA_RANGO_DOCUMENTADO'))
+                        Text(s.iaUsedHeightRange),
                       if (reasons.contains('DESEMPENO_COMPARABLE_SIN_SUBIR_KG'))
                         Text(s.iaUsedComparableHistory),
                       if (reasons.contains('EXPOSICION_RECIENTE'))

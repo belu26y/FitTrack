@@ -93,6 +93,13 @@ class PreferenciasMigrationTests {
                     assertTrue(rows.next());assertEquals(24,rows.getInt(1));assertTrue(rows.getBoolean(2));
                 }
                 assertThrows(SQLException.class,()->statement.execute("INSERT INTO evaluacion_entrenamiento_web(id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste) SELECT u.id_usuario,e.id_ejercicio,q.id_equipamiento,NULL,'INCOMPATIBLE' FROM usuarios u CROSS JOIN ejercicios e CROSS JOIN equipamientos q LIMIT 1"));
+                var v25=Flyway.configure().dataSource(url,user,password).schemas(schema).defaultSchema(schema).target("25").load();
+                assertEquals(1,v25.migrate().migrationsExecuted);
+                v25.validate();
+                var posteriorV25=snapshot(connection,schema);
+                assertEquals("[]",posteriorV25.remove("ajustes_ergonomicos_equipo"));
+                previoV24.keySet().forEach(tabla->assertEquals(previoV24.get(tabla),posteriorV25.get(tabla),tabla));
+                assertEquals(previoV24.keySet(),posteriorV25.keySet());
 
 
             } finally {

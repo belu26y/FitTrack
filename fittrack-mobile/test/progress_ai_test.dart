@@ -295,6 +295,7 @@ void main() {
               'minutosEstimados': 30,
               'cantidadGenerada': 1,
               'cantidadSolicitada': 1,
+              'motivos': ['ESTATURA_FUERA_RANGO_DOCUMENTADO'],
               'dias': [
                 {'nombre': 'Propuesta QA', 'ejercicios': []},
               ],
@@ -352,6 +353,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Propuesta QA'), findsOneWidget);
+      expect(find.text(s.iaUsedHeightRange), findsOneWidget);
       expect(writes, ['/api/v1/rutinas/propuestas-ia/jornada-automatica']);
     });
   }

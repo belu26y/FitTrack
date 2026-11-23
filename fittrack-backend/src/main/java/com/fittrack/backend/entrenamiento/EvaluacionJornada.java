@@ -7,6 +7,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class EvaluacionJornada {
     record Resultado(List<Map<String,Object>> candidatos,List<String> motivos,Map<String,Object> traza) {}
     static Resultado aplicar(JdbcTemplate db,long usuario,List<Map<String,Object>> catalogo,java.time.ZonedDateTime ahora) {
+        return aplicar(db,usuario,catalogo,ahora,null);
+    }
+    static Resultado aplicar(JdbcTemplate db,long usuario,List<Map<String,Object>> catalogo,java.time.ZonedDateTime ahora,
+            java.math.BigDecimal estatura) {
         var bloqueados=new HashSet<Long>();
         var conocidos=new HashSet<Long>();
         var variantes=new HashSet<Long>();
@@ -15,7 +19,18 @@ final class EvaluacionJornada {
         var calidad=new ArrayList<Map<String,Object>>();
         var ids=new HashSet<Long>();
         catalogo.forEach(e->ids.add(((Number)e.get("id")).longValue()));
-        var declaraciones=db.queryForList("SELECT id_ejercicio,experiencia,evitar,ajuste,declarado_en,procedencia,declarado_en<=statement_timestamp() AS fecha_valida,identificacion,(SELECT codigo FROM equipamientos eq WHERE eq.id_equipamiento=evaluacion_entrenamiento_web.id_equipamiento) AS equipo FROM evaluacion_entrenamiento_web WHERE id_usuario=?",usuario);
+        var ajusteEvaluado=new TreeSet<Long>();
+        var ajusteExcluido=new TreeSet<Long>();
+        var declaraciones=db.queryForList("""
+            SELECT d.id_ejercicio,d.experiencia,d.evitar,d.ajuste,d.declarado_en,d.procedencia,
+                   d.declarado_en<=statement_timestamp() AS fecha_valida,d.identificacion,eq.codigo AS equipo,
+                   a.estatura_min_cm,a.estatura_max_cm
+            FROM evaluacion_entrenamiento_web d
+            LEFT JOIN equipamientos eq USING(id_equipamiento)
+            LEFT JOIN ajustes_ergonomicos_equipo a ON a.id_equipamiento=d.id_equipamiento
+                AND a.identificacion=lower(btrim(d.identificacion))
+            WHERE d.id_usuario=?
+            """,usuario);
         for(var d:declaraciones) {
             long id=((Number)d.get("id_ejercicio")).longValue();
             var fecha=((java.sql.Timestamp)d.get("declarado_en")).toInstant();
@@ -39,6 +54,17 @@ final class EvaluacionJornada {
                 if(valida)variantes.addAll(alternativas);
                 if(ids.contains(id))motivos.add(alternativas.isEmpty()?"VARIANTE_SIN_RELACION":"VARIANTE_SOLICITADA");
             }
+            if (valida && ids.contains(id) && !bloqueados.contains(id) && estatura != null
+                    && d.get("estatura_min_cm") instanceof java.math.BigDecimal min
+                    && d.get("estatura_max_cm") instanceof java.math.BigDecimal max) {
+                ajusteEvaluado.add(id);
+                if (estatura.compareTo(min)<0 || estatura.compareTo(max)>0) {
+                    bloqueados.add(id);
+                    ajusteExcluido.add(id);
+                    razones.add("ESTATURA_FUERA_RANGO_DOCUMENTADO");
+                    motivos.add("ESTATURA_FUERA_RANGO_DOCUMENTADO");
+                }
+            }
             if(valida && "PUEDO".equals(d.get("experiencia")))conocidos.add(id);
             if(!razones.isEmpty())exclusiones.put(id,razones);
         }
@@ -54,7 +80,8 @@ final class EvaluacionJornada {
         }
         if(resultado.stream().anyMatch(e->conocidos.contains(((Number)e.get("id")).longValue())))motivos.add("EXPERIENCIA_DECLARADA");
         return new Resultado(resultado,List.copyOf(motivos),Map.of("declaraciones",calidad,"excluidos",bloqueados,"motivosExclusion",exclusiones,
-                "variantesRelacionadas",variantes,"vigencia","RESTRICCIONES_HASTA_RETIRADA_EXPLICITA"));
+                "variantesRelacionadas",variantes,"vigencia","RESTRICCIONES_HASTA_RETIRADA_EXPLICITA",
+                "ajusteEstaturaEvaluado",ajusteEvaluado,"ajusteEstaturaExcluido",ajusteExcluido));
     }
     private EvaluacionJornada() {}
 }

@@ -25,7 +25,19 @@ final class ContextoFisicoJornada {
                 if(nombre.equals("peso") && dosis!=null)dosis.detalle().forEach((id,d)->{
                     if(Set.of("PESO_ACTUAL_DISTINTO","PESO_ACTUAL_NO_VERIFICABLE").contains(d.historial().estado()))afectados.add(id);
                 });
-                atributo.put("decisionEvaluada",nombre.equals("peso")?"COMPARABILIDAD_CORPORAL":"INFERENCIA_DE_CAPACIDAD");
+                if (nombre.equals("estatura")) {
+                    if (declaraciones.get("ajusteEstaturaExcluido") instanceof Collection<?> ids)
+                        ids.forEach(id->afectados.add(((Number)id).longValue()));
+                    if (declaraciones.get("ajusteEstaturaEvaluado") instanceof Collection<?> ids && !ids.isEmpty()) {
+                        atributo.put("ejerciciosEvaluados",ids);
+                        atributo.put("regla",afectados.isEmpty()?"RANGO_DOCUMENTADO_COMPATIBLE":"ESTATURA_FUERA_RANGO_DOCUMENTADO");
+                    }
+                }
+                atributo.put("decisionEvaluada",switch(nombre) {
+                    case "peso" -> "COMPARABILIDAD_CORPORAL";
+                    case "estatura" -> "AJUSTE_ERGONOMICO";
+                    default -> "INFERENCIA_DE_CAPACIDAD";
+                });
                 atributo.put("decisionModificada",!afectados.isEmpty());atributo.put("ejerciciosAfectados",afectados);
                 if(nombre.equals("peso") && !afectados.isEmpty())atributo.put("regla",pesoVerificable(contexto)?"PESO_CORPORAL_DISTINTO":"PESO_ACTUAL_NO_VERIFICABLE");
                 if(nombre.equals("peso") && afectados.isEmpty() && dosis!=null

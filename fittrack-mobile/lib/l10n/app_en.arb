@@ -238,6 +238,7 @@
   "iaEstimated": "{estimated} min estimated out of {available} available",
   "iaModelDescription": "FitTrack suggested exercises for your goals, experience and available time.",
   "iaUsedEquipment": "We filtered exercises by the equipment you have.",
+  "iaUsedHeightRange": "We skipped exercises when your height was outside the documented range for the identified equipment.",
   "iaUsedComparableHistory": "Comparable sets from your training helped set the number of sets and reps.",
   "iaUsedRecentTraining": "We adjusted sets and rest based on the muscles you trained recently.",
   "iaDomainDescription": "FitTrack used catalog, level and duration rules for this proposal.",

@@ -102,6 +102,7 @@ void main() {
         await reveal(generate);
         await tester.tap(generate);
         await visible(find.text(s.iaResult));
+        await visible(find.text(s.iaUsedHeightRange));
         debugPrint(
           multiple
               ? 'Android IA: propuesta de dos objetivos visible'

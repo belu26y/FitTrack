@@ -35,7 +35,7 @@ class EvaluacionTemporalPostgresTests {
         String user = System.getenv("FITTRACK_TEST_DB_USER");
         String password = System.getenv("FITTRACK_DB_PASSWORD");
         Flyway.configure().dataSource(url,user,password).schemas(SCHEMA).defaultSchema(SCHEMA)
-                .target("23").load().migrate();
+                .load().migrate();
         connection = DriverManager.getConnection(url,user,password);
         connection.setSchema(SCHEMA);
         db = new JdbcTemplate(new SingleConnectionDataSource(connection,true));

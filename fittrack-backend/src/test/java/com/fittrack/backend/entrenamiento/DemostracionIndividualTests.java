@@ -108,20 +108,67 @@ class DemostracionIndividualTests {
     void updateSeries(long id,String assignments,Object value){jdbc.update("UPDATE series_entrenamiento st SET "+assignments+" FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion) WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio AND s.id_usuario=?",value,id);}
 
     record PersonaQa(String nombre,int edad,int peso,int talla,String genero) {}
+    static final List<PersonaQa> CUATRO_PERFILES=List.of(new PersonaQa("Juan",18,75,162,"HOMBRE"),
+        new PersonaQa("Karen",24,60,154,"MUJER"),new PersonaQa("Lucía",49,60,154,"MUJER"),
+        new PersonaQa("Roberto",51,75,162,"HOMBRE"));
+
+    @Test void estaturaUsaSoloElRangoDelEquipoIdentificado() throws Exception {
+        var base=generate(persona(false));
+        long ejercicio=base.at("/dias/0/ejercicios/0/idEjercicio").asLong();
+        long equipo=jdbc.queryForObject("""
+            SELECT q.id_equipamiento FROM ejercicios_equipamientos q JOIN equipamientos e USING(id_equipamiento)
+            WHERE q.id_ejercicio=? AND e.codigo<>'CORPORAL' ORDER BY q.id_equipamiento LIMIT 1
+            """,Long.class,ejercicio);
+        jdbc.update("INSERT INTO ajustes_ergonomicos_equipo VALUES (?,'equipo qa rango',158,180,'Ficha sintética de prueba')",equipo);
+        for(var perfil:CUATRO_PERFILES) {
+            long id=persona(false);
+            aplicarPerfil(id,perfil);
+            jdbc.update("""
+                INSERT INTO evaluacion_entrenamiento_web (id_usuario,id_ejercicio,id_equipamiento,identificacion,ajuste)
+                VALUES (?,?,?,'Equipo QA rango','DESCONOCIDO')
+                """,id,ejercicio,equipo);
+            var propuesta=generate(id);
+            var estatura=propuesta.at("/evaluacionFisica/atributos/estatura");
+            boolean fuera=perfil.talla()==154;
+            assertEquals(fuera,estatura.path("decisionModificada").asBoolean(),perfil.nombre());
+            if (fuera) {
+                assertEquals(ejercicio,estatura.at("/ejerciciosAfectados/0").asLong());
+                assertNotEquals(decision(base),decision(propuesta));
+                for(var e:propuesta.at("/dias/0/ejercicios")) assertNotEquals(ejercicio,e.path("idEjercicio").asLong());
+            } else {
+                assertEquals("RANGO_DOCUMENTADO_COMPATIBLE",estatura.path("regla").asText());
+                assertEquals(decision(base),decision(propuesta));
+            }
+            assertEquals(decision(propuesta),decision(generate(id)),perfil.nombre());
+            record(perfil.nombre(),id,propuesta,"sin ajuste documentado","Ficha de equipo sintética, 158–180 cm");
+            jdbc.update("UPDATE evaluacion_entrenamiento_web SET identificacion='Otro equipo' WHERE id_usuario=?",id);
+            assertEquals(decision(base),decision(generate(id)));
+            if(fuera) {
+                jdbc.update("UPDATE evaluacion_entrenamiento_web SET identificacion='Equipo QA rango',evitar=true WHERE id_usuario=?",id);
+                var evitado=generate(id);
+                assertFalse(evitado.at("/evaluacionFisica/atributos/estatura/decisionModificada").asBoolean());
+                assertTrue(evitado.path("evaluacionFisica").path("exclusiones").path(Long.toString(ejercicio)).toString().contains("EVITAR_DECLARADO"));
+            }
+        }
+        Files.createDirectories(OUT);
+        Files.writeString(OUT.resolve("cuatro-perfiles-ergonomia.json"),json.writerWithDefaultPrettyPrinter().writeValueAsString(cases));
+    }
+
+    private void aplicarPerfil(long id,PersonaQa perfil) {
+        var fecha=java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
+        jdbc.update("UPDATE perfiles SET nombre=?,fecha_nacimiento=?,genero=?,estatura_cm=? WHERE id_usuario=?",
+            perfil.nombre(),fecha.minusYears(perfil.edad()).minusDays(1),perfil.genero(),perfil.talla(),id);
+        jdbc.update("UPDATE mediciones_corporales SET peso_kg=? WHERE id_usuario=?",perfil.peso(),id);
+    }
 
     @Test void cuatroPerfilesConMotorReal() throws Exception {
-        var perfiles=List.of(new PersonaQa("Juan",18,75,162,"HOMBRE"),new PersonaQa("Karen",24,60,154,"MUJER"),
-                new PersonaQa("Lucía",49,60,154,"MUJER"),new PersonaQa("Roberto",51,75,162,"HOMBRE"));
-        var fecha=java.time.LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
         String base=null;
         var resultados=new HashSet<String>();
-        for(int i=0;i<perfiles.size();i++) {
-            var perfil=perfiles.get(i);
+        for(int i=0;i<CUATRO_PERFILES.size();i++) {
+            var perfil=CUATRO_PERFILES.get(i);
             for(boolean individual:List.of(false,true)) {
                 long id=persona(individual && i==1);
-                jdbc.update("UPDATE perfiles SET nombre=?,fecha_nacimiento=?,genero=?,estatura_cm=? WHERE id_usuario=?",
-                        perfil.nombre(),fecha.minusYears(perfil.edad()).minusDays(1),perfil.genero(),perfil.talla(),id);
-                jdbc.update("UPDATE mediciones_corporales SET peso_kg=? WHERE id_usuario=?",perfil.peso(),id);
+                aplicarPerfil(id,perfil);
                 if(individual && i==2) bodyOnly(id);
                 if(individual && i==3) jdbc.update("UPDATE perfiles SET nivel_experiencia='PRINCIPIANTE' WHERE id_usuario=?",id);
                 var propuesta=generate(id);
