@@ -113,7 +113,8 @@ class PersonalizacionBrowserTests {
         Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other),"configured",identity(configurado),"recovery",identity(recuperacion),"login",Map.of("correo",usuarios.findById(id).orElseThrow().getCorreo(),"contrasena",DEMO_PASSWORD))));
         var process=new ProcessBuilder("node","fittrack-frontend/scripts/personalizacion-browser.cjs").directory(root.toFile())
             .redirectErrorStream(true).redirectOutput(output.resolve("browser.log").toFile()).start();
-        try { assertTrue(process.waitFor(180,TimeUnit.SECONDS),"Browser timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
+        long segundos = System.getenv("FITTRACK_ANDROID_SERIAL") == null ? 180 : 360;
+        try { assertTrue(process.waitFor(segundos,TimeUnit.SECONDS),"Browser/Android timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
         finally { if(process.isAlive())process.destroyForcibly();Files.deleteIfExists(output.resolve("runtime.json")); }
     }
     @Test void cuatroEjemplosRealesConDosificacionYAislamiento() throws Exception {

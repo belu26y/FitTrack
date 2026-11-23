@@ -44,8 +44,11 @@ public class EntrenamientoService {
     @Transactional public Map<String,Object> extra(long u,long id,long exercise) { return repository.extra(u,id,exercise); }
     public List<Map<String,Object>> loadHistory(long u,long exercise) { return repository.loadHistory(u,exercise); }
     public ContextoIa contextoIa(com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen u) {
+        return contextoIa(u, false);
+    }
+    public ContextoIa contextoIa(com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen u, boolean permitirSinObjetivos) {
         var p=perfiles.consultar(u);
-        if(p.objetivos().isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Completa tus objetivos en tu perfil para generar una rutina asistida por IA.");
+        if(!permitirSinObjetivos && p.objetivos().isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Completa tus objetivos en tu perfil para generar una rutina asistida por IA.");
         return new ContextoIa(p.objetivos(),p.nivelExperiencia(),p.disponibilidadSemanal(),false,true,
                 ContextoFisicoJornada.faltantesPerfil(p,date("America/La_Paz")));
     }

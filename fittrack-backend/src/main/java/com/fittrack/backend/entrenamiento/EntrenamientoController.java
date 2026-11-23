@@ -37,7 +37,10 @@ public class EntrenamientoController {
     @PutMapping("/sesiones/{id}/ejercicios/{exercise}/sustitucion") public ResponseEntity<?> substitute(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise,@Valid @RequestBody Sustitucion r) { return ok(service.substitute(u.idUsuario(),id,exercise,r)); }
     @GetMapping("/sesiones/{id}/resumen") public ResponseEntity<?> summary(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { return ok(service.session(u.idUsuario(),id)); }
     @PutMapping("/sesiones/{id}/cierre") public ResponseEntity<?> close(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@Valid @RequestBody Cierre r) { return ok(service.close(u.idUsuario(),id,r)); }
-    @GetMapping("/rutinas/contexto-ia") public ResponseEntity<?> context(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.contextoIa(u)); }
+    @GetMapping("/rutinas/contexto-ia") public ResponseEntity<?> context(@AuthenticationPrincipal UsuarioResumen u,
+            @RequestParam(defaultValue="false") boolean permitirSinObjetivos) {
+        return ok(service.contextoIa(u, permitirSinObjetivos));
+    }
     @PostMapping("/sesiones/{id}/ejercicios/{exercise}/series") public ResponseEntity<?> extra(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise) { return ok(service.extra(u.idUsuario(),id,exercise)); }
     @GetMapping("/progreso/ejercicios/{exercise}/carga") public ResponseEntity<?> history(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long exercise) { return ok(service.loadHistory(u.idUsuario(),exercise)); }
     @GetMapping("/progreso") public ResponseEntity<?> progress(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.progress(u.idUsuario(),zona)); }

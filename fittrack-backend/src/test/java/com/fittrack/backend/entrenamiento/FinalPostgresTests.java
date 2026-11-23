@@ -788,6 +788,14 @@ class FinalPostgresTests {
             .andExpect(jsonPath("$.comparaciones[0].ejercicios").isEmpty());
     }
 
+    @Test void contextoAutomaticoPermiteSeleccionarObjetivosSinCambiarContratoAnterior() throws Exception {
+        mvc.perform(get("/api/v1/rutinas/contexto-ia").header("Authorization",bearer))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/rutinas/contexto-ia").param("permitirSinObjetivos","true").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.objetivos").isEmpty())
+            .andExpect(jsonPath("$.faltantes").isNotEmpty());
+    }
+
     @Autowired TendenciaController tendencias;
 
     @Test void resumenMensualCierraDiciembreEnEneroYOmiteMesVacio() throws Exception {

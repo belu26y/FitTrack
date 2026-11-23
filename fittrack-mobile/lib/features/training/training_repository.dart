@@ -74,7 +74,8 @@ class TrainingRepository {
   Future<Json> progress() async =>
       object('progreso', query: {'zona': ?await deviceTimeZone()});
   Future<Json> summary(int id) => object('sesiones/$id/resumen');
-  Future<Json> aiContext() => object('rutinas/contexto-ia');
+  Future<Json> aiContext() =>
+      object('rutinas/contexto-ia', query: {'permitirSinObjetivos': 'true'});
   Future<Json> aiHealth() => object('ml/salud');
   Future<Json> generate(List<int> goals, List<int> groups, int minutes) =>
       object(

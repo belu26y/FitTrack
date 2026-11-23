@@ -29,6 +29,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
   bool generationError = false;
   int? error;
   int minutes = 45;
+  String? requestedLevel;
 
   @override
   void initState() {
@@ -66,10 +67,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
               .where((id) => objectives.any((g) => g['id'] == id)),
         );
       }
-      blocked =
-          missingProfile.isNotEmpty ||
-          context['experiencia'] == null ||
-          initial.isEmpty;
+      blocked = missingProfile.isNotEmpty || context['experiencia'] == null;
       if (!blocked) {
         final health = await widget.repository.aiHealth();
         ready = health['estado'] == 'OK';
@@ -141,10 +139,20 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
           _ => null,
         };
         if (message == null) continue;
+        final groupIds = (notice['grupos'] as List? ?? []).toSet();
+        final muscles = catalog
+            .where((item) => groupIds.contains(item['id']))
+            .map((item) => item['nombre'])
+            .whereType<String>()
+            .join(', ');
         final choice = await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
-            content: Text(message),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [Text(message), if (muscles.isNotEmpty) Text(muscles)],
+            ),
             actions: [
               if (sessionId != null)
                 TextButton(
@@ -181,7 +189,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       goals.first,
       groups.toList(),
       minutes,
-      profile!['experiencia'] as String,
+      requestedLevel ?? profile!['experiencia'] as String,
       acknowledged,
       additionalGoals: goals.skip(1).toList(),
     );
@@ -207,7 +215,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
     final routine = result == null
         ? null
         : (result['dias'] as List).first as Json;
-    final level = switch (profile?['experiencia']) {
+    String levelLabel(Object? level) => switch (level) {
       'PRINCIPIANTE' => s.profilelevels_PRINCIPIANTE,
       'INTERMEDIO' => s.profilelevels_INTERMEDIO,
       'AVANZADO' => s.profilelevels_AVANZADO,
@@ -264,7 +272,26 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                         s.iaProfile,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      Text('${s.iaLevel}: $level'),
+                      DropdownButtonFormField<String>(
+                        initialValue:
+                            requestedLevel ??
+                            profile?['experiencia'] as String?,
+                        decoration: InputDecoration(labelText: s.iaLevel),
+                        items: [
+                          for (final level in [
+                            'PRINCIPIANTE',
+                            'INTERMEDIO',
+                            'AVANZADO',
+                          ])
+                            DropdownMenuItem(
+                              value: level,
+                              child: Text(levelLabel(level)),
+                            ),
+                        ],
+                        onChanged: busy
+                            ? null
+                            : (level) => setState(() => requestedLevel = level),
+                      ),
                       if (profile?['disponibilidad'] case final int days)
                         Text('${s.iaAvailability}: ${s.profileDays(days)}'),
                     ],

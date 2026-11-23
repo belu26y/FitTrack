@@ -258,13 +258,10 @@ void main() {
           if (path.endsWith('/login')) return reply(session);
           if (path.endsWith('/me')) return reply(user);
           if (request.method != 'GET') writes.add(path);
-          if (path.endsWith('/contexto-ia'))
-            return reply({
-              'objetivos': [
-                {'idObjetivo': 1},
-              ],
-              'experiencia': 'PRINCIPIANTE',
-            });
+          if (path.endsWith('/contexto-ia')) {
+            expect(request.url.queryParameters['permitirSinObjetivos'], 'true');
+            return reply({'objetivos': [], 'experiencia': 'PRINCIPIANTE'});
+          }
           if (path.endsWith('/metadata'))
             return reply({
               'grupos': [
@@ -288,6 +285,7 @@ void main() {
           }
           if (path.endsWith('/jornada-automatica')) {
             final body = jsonDecode(request.body) as Map;
+            expect(body['nivel'], 'AVANZADO');
             expect(
               body['sesionesReconocidas'],
               kind == 'INCOMPLETO' ? [71] : [],
@@ -320,6 +318,11 @@ void main() {
       final s = AppLocalizations.of(
         tester.element(find.byType(AiRoutineScreen)),
       )!;
+      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.profilelevels_AVANZADO).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(s.profilegoals_AUMENTAR_FUERZA));
       await tester.tap(find.text('Pecho'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text(s.iaGenerate));
@@ -332,6 +335,13 @@ void main() {
           'PROGRAMADO' => s.iaYesterdayPlanned,
           _ => s.iaYesterdayIncomplete,
         }),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Pecho'),
+        ),
         findsOneWidget,
       );
       expect(writes, isEmpty);

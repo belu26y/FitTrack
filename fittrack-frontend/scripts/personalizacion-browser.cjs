@@ -34,6 +34,10 @@ const server = http.createServer((req, res) => {
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function run() {
+    if (process.env.FITTRACK_ANDROID_SERIAL && process.env.FITTRACK_ANDROID_ONLY === 'true') {
+      await require('./android-local-smoke.cjs')(runtime.login);
+      return;
+    }
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'fittrack-flow-'));
     const chrome = spawn(process.env.FITTRACK_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
     let socket;
