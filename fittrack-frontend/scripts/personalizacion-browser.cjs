@@ -35,7 +35,26 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function run() {
     if (process.env.FITTRACK_ANDROID_SERIAL && process.env.FITTRACK_ANDROID_ONLY === 'true') {
-      await require('./android-local-smoke.cjs')(runtime.login);
+      if (process.env.FITTRACK_ANDROID_FLUTTER_PROJECT) {
+        const sdk = process.env.FITTRACK_FLUTTER_ROOT;
+        const { correo, contrasena } = runtime.login;
+        if (!/^[-\w.]+@example\.test$/.test(correo)) throw Error('Android integration requires a synthetic account');
+        const runner = spawn(path.join(sdk, 'bin/cache/dart-sdk/bin/dart.exe'), [
+          path.join(sdk, 'bin/cache/flutter_tools.snapshot'),
+          'test', 'integration_test/android_local_test.dart', '--no-pub',
+          '-d', process.env.FITTRACK_ANDROID_SERIAL,
+          '--dart-define=FITTRACK_API_URL=http://10.0.2.2:18080',
+          '--dart-define=FITTRACK_TEST_EMAIL=' + correo,
+          '--dart-define=FITTRACK_TEST_PASSWORD=' + contrasena,
+        ], { cwd: process.env.FITTRACK_ANDROID_FLUTTER_PROJECT,
+          env: { ...process.env, FLUTTER_ROOT: sdk }, windowsHide: true, stdio: 'inherit' });
+        await new Promise((resolve, reject) => {
+          runner.once('error', () => reject(Error('Could not start Flutter integration runner')));
+          runner.once('exit', code => code === 0 ? resolve() : reject(Error('Flutter integration failed with exit ' + code)));
+        });
+      } else {
+        await require('./android-local-smoke.cjs')(runtime.login);
+      }
       return;
     }
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'fittrack-flow-'));
