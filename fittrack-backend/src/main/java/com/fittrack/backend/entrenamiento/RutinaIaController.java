@@ -49,7 +49,8 @@ public class RutinaIaController {
     public record JornadaAutomatica(@Positive long objetivo, @Min(20) @Max(180) int minutos,
             @NotBlank @Pattern(regexp="PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivel,
             @Size(max=15) List<@NotNull @Positive Long> grupos,
-            @Size(max=100) List<@NotNull @Positive Long> sesionesReconocidas) {}
+            @Size(max=100) List<@NotNull @Positive Long> sesionesReconocidas,
+            @Size(max=9) List<@NotNull @Positive Long> objetivosAdicionales) {}
 
     @GetMapping("/avisos-ayer")
     public List<EntrenamientoRepository.AvisoAyer> avisosAyer(@AuthenticationPrincipal UsuarioResumen user,
@@ -69,7 +70,10 @@ public class RutinaIaController {
         if (training.avisosAyer(user.idUsuario(),zona,grupos).stream()
                 .anyMatch(aviso->aviso.sesion()!=null && !reconocidas.contains(aviso.sesion())))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Revisa tus entrenamientos pendientes de ayer.");
-        return construirJornada(user, new Jornada(List.of(solicitud.objetivo()), grupos, solicitud.minutos()),
+        var objetivos = new ArrayList<Long>();
+        objetivos.add(solicitud.objetivo());
+        if (solicitud.objetivosAdicionales() != null) objetivos.addAll(solicitud.objetivosAdicionales());
+        return construirJornada(user, new Jornada(objetivos, grupos, solicitud.minutos()),
                 solicitud.nivel(), contexto);
     }
 

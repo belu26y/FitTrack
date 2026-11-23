@@ -95,13 +95,15 @@ class TrainingRepository {
     List<int> groups,
     int minutes,
     String level,
-    List<int> acknowledged,
-  ) async => object(
+    List<int> acknowledged, {
+    List<int> additionalGoals = const [],
+  }) async => object(
     'rutinas/propuestas-ia/jornada-automatica',
     method: 'POST',
     query: {'zona': await deviceTimeZone() ?? 'America/La_Paz'},
     body: {
       'objetivo': goal,
+      if (additionalGoals.isNotEmpty) 'objetivosAdicionales': additionalGoals,
       'grupos': groups,
       'minutos': minutes,
       'nivel': level,

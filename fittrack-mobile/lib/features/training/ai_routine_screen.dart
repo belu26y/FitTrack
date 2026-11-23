@@ -177,19 +177,14 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         if (sessionId != null) acknowledged.add(sessionId);
       }
     }
-    final value = goals.length == 1
-        ? await widget.repository.generateAutomatic(
-            goals.single,
-            groups.toList(),
-            minutes,
-            profile!['experiencia'] as String,
-            acknowledged,
-          )
-        : await widget.repository.generate(
-            goals.toList(),
-            groups.toList(),
-            minutes,
-          );
+    final value = await widget.repository.generateAutomatic(
+      goals.first,
+      groups.toList(),
+      minutes,
+      profile!['experiencia'] as String,
+      acknowledged,
+      additionalGoals: goals.skip(1).toList(),
+    );
     final days = value['dias'];
     if (days is! List || days.isEmpty || days.first is! Json)
       throw const ApiFailure(502);
@@ -314,11 +309,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
-                        onPressed:
-                            busy ||
-                                !ready ||
-                                goals.isEmpty ||
-                                (goals.length > 1 && groups.isEmpty)
+                        onPressed: busy || !ready || goals.isEmpty
                             ? null
                             : generate,
                         child: Text(busy ? s.iaGenerating : s.iaGenerate),

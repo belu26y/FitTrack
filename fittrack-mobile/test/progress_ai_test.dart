@@ -213,6 +213,7 @@ void main() {
         expect(path, endsWith('/jornada-automatica'));
         expect(jsonDecode(request.body), {
           'objetivo': 1,
+          'objetivosAdicionales': [8],
           'grupos': [2, 3],
           'minutos': 45,
           'nivel': 'PRINCIPIANTE',
@@ -224,7 +225,14 @@ void main() {
     final notices = await repo.yesterdayNotices([2, 3]);
     expect(notices.single['sesion'], 71);
     expect(
-      (await repo.generateAutomatic(1, [2, 3], 45, 'PRINCIPIANTE', [71]))['id'],
+      (await repo.generateAutomatic(
+        1,
+        [2, 3],
+        45,
+        'PRINCIPIANTE',
+        [71],
+        additionalGoals: [8],
+      ))['id'],
       7,
     );
     await repo.refreshPeriodSummaries();

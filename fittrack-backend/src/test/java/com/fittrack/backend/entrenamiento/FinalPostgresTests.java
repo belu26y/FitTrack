@@ -428,7 +428,7 @@ class FinalPostgresTests {
              "ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":8,"repsMax":12,"descanso":90}]}
             """.formatted("a".repeat(64),ejercicio)));
         var controller=new RutinaIaController(context.getBean(EntrenamientoService.class),ml,jdbc,mapper);
-        var request=new RutinaIaController.JornadaAutomatica(objetivo,90,"AVANZADO",null,null);
+        var request=new RutinaIaController.JornadaAutomatica(objetivo,90,"AVANZADO",null,null,null);
         var identidad=new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
         var respuesta=mapper.valueToTree(controller.jornadaAutomatica(identidad,request,"America/La_Paz"));
         var revision=respuesta.path("revisionCargas").path(Long.toString(ejercicio));
@@ -473,10 +473,12 @@ class FinalPostgresTests {
         var mapper = new tools.jackson.databind.ObjectMapper();
         var controller = new RutinaIaController(context.getBean(EntrenamientoService.class),proveedor,jdbc,mapper);
         var usuario = new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
-        var solicitud = new RutinaIaController.JornadaAutomatica(goal,90,"AVANZADO",null,null);
+        long hipertrofia = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
+        var solicitud = new RutinaIaController.JornadaAutomatica(goal,90,"AVANZADO",null,null,List.of(hipertrofia));
         org.mockito.Mockito.when(proveedor.generarJornada(org.mockito.ArgumentMatchers.anyMap())).thenAnswer(invocacion -> {
             Map<String,Object> payload = invocacion.getArgument(0);
             assertEquals(Set.of("objetivos","grupos","nivel","minutos","candidatos"),payload.keySet());
+            assertEquals(Set.of("FUERZA","HIPERTROFIA"),new HashSet<>((Collection<?>)payload.get("objetivos")));
             return mapper.readTree("""
               {"modelo":"random_forest_prioridad","version":"%s","reglas":"jornada-v1","modeloAplicado":true,
                "cantidadSolicitada":1,"cantidadGenerada":1,"minutosEstimados":14,"gruposSinCobertura":[],
@@ -722,8 +724,22 @@ class FinalPostgresTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].metrica").value("CARGA"))
             .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("PROGRESO"));
+        long otroEquipo = jdbc.queryForObject(
+            "SELECT min(id_equipamiento) FROM equipamientos WHERE id_equipamiento<>?",Long.class,equipment);
         for (long serie : ids) {
-            jdbc.update("UPDATE configuraciones_carga_serie SET configuracion='Otra' WHERE id_serie=?",serie);
+            jdbc.update("UPDATE configuraciones_carga_serie SET id_equipamiento=? WHERE id_serie=?",otroEquipo,serie);
+        }
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
+        for (long serie : ids) {
+            jdbc.update("UPDATE configuraciones_carga_serie SET id_equipamiento=?,convencion='POR_LADO' WHERE id_serie=?",equipment,serie);
+        }
+        mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
+        for (long serie : ids) {
+            jdbc.update("UPDATE configuraciones_carga_serie SET convencion='TOTAL',configuracion='Otra' WHERE id_serie=?",serie);
         }
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
             .andExpect(status().isOk())
