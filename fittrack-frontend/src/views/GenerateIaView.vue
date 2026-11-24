@@ -124,7 +124,13 @@ async function perform(action: () => Promise<void>, generation = false) {
     const status = e instanceof ApiError ? e.status : 0
     actionError.value = !generation ? 'actionError' : status === 503 ? 'unavailable' : status === 502 ? 'invalid' : status === 422 ? 'noProposal' : status === 428 ? 'profileRequired' : status === 409 ? 'reviewYesterday' : 'actionError'
     if (generation && status === 409) { reviewed.value = false; acknowledgedSessions.value = [] }
-    if (generation && status === 428) await load()
+    if (generation && status === 428) {
+      await load()
+      if (e instanceof ApiError && e.profileFields?.length) {
+        missingFields.value = [...new Set([...missingFields.value, ...e.profileFields])]
+      }
+      if (missingFields.value.length) actionError.value = ''
+    }
     canRetry.value = generation && (status === 0 || status === 503 || status === 504)
     if (canRetry.value) prepareMl()
   } finally { busy.value = false }

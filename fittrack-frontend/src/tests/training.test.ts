@@ -587,6 +587,25 @@ it('refreshes trends and presents a possible plateau', async () => {
   expect(view.text()).toContain('Press banca')
   expect(view.text()).toContain('Posible estancamiento')
 })
+it('uses the fields reported by the 428 when the loaded profile appears complete', async () => {
+  const base = network()
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (new URL(url).pathname.endsWith('/jornada-automatica')) {
+      return response({ detail: 'pesoKg,genero,unexpected' }, 428)
+    }
+    return base(url, init)
+  })
+  const { view } = await page('/app/rutinas/generar-ia', fetch)
+  await view.get('#ia-objective').setValue('1')
+  await view.get('#ia-level').setValue('INTERMEDIO')
+  await view.get('form').trigger('submit'); await flushPromises()
+  const notice = view.get('.ia-notice')
+  expect(notice.findAll('li')).toHaveLength(2)
+  expect(notice.get('a').attributes('href')).toBe('/app/perfil')
+  expect(view.text()).not.toContain('unexpected')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.filter(([url]) => new URL(url).pathname.endsWith('/jornada-automatica'))).toHaveLength(1)
+})
 it('generates for an incomplete profile and lets the user edit the historical load note', async () => {
   const { view, fetch } = await page('/app/rutinas/generar-ia')
   await view.get('#ia-objective').setValue('1')

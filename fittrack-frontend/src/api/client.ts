@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(public status: number, public codigo?: string) { super('API request failed') }
+  constructor(public status: number, public codigo?: string, public profileFields?: string[]) { super('API request failed') }
   get kind() {
     return this.status === 0 ? 'NETWORK_ERROR' : this.status === 401 ? 'AUTH_ERROR'
       : this.status >= 500 ? 'SERVER_ERROR' : 'BUSINESS_ERROR'
@@ -20,13 +20,19 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
     const response = await fetch(`${base}${path}`, { ...options, headers, signal: controller.signal, cache: 'no-store', credentials: 'omit' })
     if (!response.ok) {
       let codigo: string | undefined
+      let profileFields: string[] | undefined
       try {
         const problem = await response.json()
+        if (response.status === 428 && path.startsWith('/api/v1/rutinas/propuestas-ia/jornada-automatica?')
+          && typeof problem.detail === 'string') {
+          profileFields = problem.detail.split(',').filter((field: string) =>
+            ['fechaNacimiento', 'pesoKg', 'estaturaCm', 'genero', 'nivelExperiencia'].includes(field))
+        }
         if (typeof problem.codigo === 'string' && /^IMAGEN_[A-Z_]+$/.test(problem.codigo)) codigo = problem.codigo
         if (path === '/api/v1/usuarios/login' && response.status === 403
           && problem.detail === 'Debes verificar tu correo electrónico antes de iniciar sesión.') codigo = 'EMAIL_NOT_VERIFIED'
       } catch { /* Non-JSON errors retain their HTTP status. */ }
-      throw new ApiError(response.status, codigo)
+      throw new ApiError(response.status, codigo, profileFields)
     }
     return response.status === 204 ? undefined as T : response.headers.get('Content-Type')?.startsWith('image/') ? await response.blob() as T : await response.json() as T
   } catch (cause) {
