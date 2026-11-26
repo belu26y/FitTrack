@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ExerciseVisual from '../components/ExerciseVisual.vue'
@@ -15,6 +15,11 @@ const exercise = ref<Exercise>(), catalog = ref<Metadata>(), editing = ref(false
 const loading = ref(true), saving = ref(false), error = ref('')
 let sequence = 0, alive = true
 function name(o: Option) { return o.codigo && te(`ex.options.${o.codigo}`) ? t(`ex.options.${o.codigo}`) : o.nombre }
+const customEquipment = computed(() => {
+  const customName = exercise.value?.otroEquipamiento?.trim()
+  const other = exercise.value?.equipamientos.find(option => option.codigo === 'OTRO')
+  return customName && other ? `${name(other)} (${customName})` : ''
+})
 async function load() {
   const current = ++sequence; loading.value = true; error.value = ''; exercise.value = undefined; catalog.value = undefined; editing.value = false; confirming.value = false
   try {
@@ -85,12 +90,15 @@ onUnmounted(() => { alive = false; sequence++ })
         </ul>
       </details>
       <h2>{{ t('ex.descripcion') }}</h2><p>{{ exercise.descripcion || t('ex.noDescription') }}</p>
+      <p v-if="customEquipment">
+        {{ t('ex.descriptionEquipment', { equipment: customEquipment }) }}
+      </p>
       <h2>{{ t('ex.instrucciones') }}</h2><p class="exercise-instructions">
         {{ exercise.instrucciones || t('ex.noInstructions') }}
       </p>
       <dl>
         <template v-for="kind in (['principales', 'secundarios', 'equipamientos'] as const)" :key="kind">
-          <dt>{{ t(`ex.${kind}`) }}</dt><dd>{{ exercise[kind].map(name).join(', ') || t('ex.none') }}</dd>
+          <dt>{{ t(`ex.${kind}`) }}</dt><dd>{{ exercise[kind].map(option => kind === 'equipamientos' && option.codigo === 'OTRO' && customEquipment ? customEquipment : name(option)).join(', ') || t('ex.none') }}</dd>
         </template>
       </dl>
       <div v-if="exercise.editable" class="profile-actions">
@@ -102,7 +110,7 @@ onUnmounted(() => { alive = false; sequence++ })
       </div>
       <div v-if="confirming" class="profile-invitation" role="group" :aria-label="t('ex.archive')">
         <p>{{ t('ex.confirmArchive') }}</p><div class="profile-actions">
-          <button class="primary" :disabled="saving" @click="archive">
+          <button class="primary" :aria-busy="saving" :disabled="saving" @click="archive">
             {{ t('ex.confirm') }}
           </button><button class="secondary" :disabled="saving" @click="confirming = false">
             {{ t('ex.cancel') }}

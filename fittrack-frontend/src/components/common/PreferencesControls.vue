@@ -2,7 +2,7 @@
 import { nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePreferencesStore, type Theme } from '../../stores/preferences'
-defineProps<{ showLabel?: boolean }>()
+defineProps<{ showLabel?: boolean; settingsLink?: boolean }>()
 const position = ref({ left: '12px', top: '12px' })
 async function place() {
   await nextTick()
@@ -81,7 +81,14 @@ watch(locale, () => { if (open.value) void place() })
             </button>
           </div>
         </fieldset>
+        <RouterLink v-if="settingsLink" class="text-button settings-link" to="/app/preferencias" @click="open = false">
+          {{ t('preferences.manage') }}
+        </RouterLink>
       </section>
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.settings-link { display: inline-block; margin-top: 1rem; }
+</style>

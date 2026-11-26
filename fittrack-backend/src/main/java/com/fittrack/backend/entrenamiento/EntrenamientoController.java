@@ -44,6 +44,15 @@ public class EntrenamientoController {
     @PostMapping("/sesiones/{id}/ejercicios/{exercise}/series") public ResponseEntity<?> extra(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise) { return ok(service.extra(u.idUsuario(),id,exercise)); }
     @GetMapping("/progreso/ejercicios/{exercise}/carga") public ResponseEntity<?> history(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long exercise) { return ok(service.loadHistory(u.idUsuario(),exercise)); }
     @GetMapping("/progreso") public ResponseEntity<?> progress(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.progress(u.idUsuario(),zona)); }
+    @GetMapping("/progreso/dashboard")
+    public ResponseEntity<?> dashboard(@AuthenticationPrincipal UsuarioResumen u,
+            @RequestParam(defaultValue="America/La_Paz") String zona,
+            @RequestParam(defaultValue="DIA") EntrenamientoService.AlcanceProgreso periodo,
+            @RequestParam(required=false) java.time.LocalDate fecha,
+            @RequestParam(required=false) Long ejercicio,
+            @RequestParam(required=false) Long antes) {
+        return ok(service.dashboard(u.idUsuario(), zona, periodo, fecha, ejercicio, antes));
+    }
     @ExceptionHandler({MethodArgumentNotValidException.class,HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class}) public ProblemDetail invalid() { return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Revisa los campos y valores permitidos."); }
     @ExceptionHandler(ResponseStatusException.class) public ProblemDetail controlled(ResponseStatusException e) { return ProblemDetail.forStatusAndDetail(e.getStatusCode(),e.getReason()); }
     @ExceptionHandler(DataIntegrityViolationException.class) public ProblemDetail conflict() { return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,"Existe un nombre o guardado en conflicto. Recarga e inténtalo de nuevo."); }

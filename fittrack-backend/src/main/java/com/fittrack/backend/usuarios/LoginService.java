@@ -42,14 +42,22 @@ public class LoginService {
 
     @Transactional(noRollbackFor = ResponseStatusException.class)
     public LoginResponse login(LoginRequest solicitud) {
+        return login(solicitud, true);
+    }
+
+    LoginResponse login(LoginRequest solicitud, boolean limitePorCuenta) {
         Usuario usuario = usuarios.findByCorreo(solicitud.correo()).orElse(null);
         OffsetDateTime ahora = OffsetDateTime.now(ZoneOffset.UTC);
-        confirmarContrasena(usuario, solicitud.contrasena(), ahora);
+        confirmarContrasena(usuario, solicitud.contrasena(), ahora, limitePorCuenta);
         return crearSesion(usuario, solicitud.dispositivo(), ahora);
     }
 
     void confirmarContrasena(Usuario usuario, String contrasena, OffsetDateTime ahora) {
-        if (usuario != null && usuario.getBloqueadoHasta() != null) {
+        confirmarContrasena(usuario, contrasena, ahora, true);
+    }
+
+    private void confirmarContrasena(Usuario usuario, String contrasena, OffsetDateTime ahora, boolean limitePorCuenta) {
+        if (limitePorCuenta && usuario != null && usuario.getBloqueadoHasta() != null) {
             if (usuario.getBloqueadoHasta().isAfter(ahora)) {
                 encoder.matches("intento bloqueado", dummyHash);
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas.");
@@ -61,7 +69,7 @@ public class LoginService {
         boolean sinPassword = usuario == null || usuario.getContrasenaHash() == null;
         boolean coincide = encoder.matches(longitudValida ? password : "", sinPassword ? dummyHash : usuario.getContrasenaHash());
         if (sinPassword || !coincide || !longitudValida) {
-            if (usuario != null) usuario.falloLogin(ahora, limite, bloqueo);
+            if (limitePorCuenta && usuario != null) usuario.falloLogin(ahora, limite, bloqueo);
             org.slf4j.LoggerFactory.getLogger(LoginService.class).info("Intento de login rechazado.");
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciales inválidas.");
         }
@@ -77,10 +85,10 @@ public class LoginService {
 
     // El llamador mantiene la transacción de autenticación, identidad y sesión.
     LoginResponse crearSesion(Usuario usuario, String dispositivo, OffsetDateTime ahora) {
-        String access = tokens.accessToken(usuario, ahora.toInstant());
         String refresh = tokens.refreshToken();
-        sesiones.saveAndFlush(new SesionUsuario(usuario, tokens.hashRefresh(refresh),
+        var sesion = sesiones.saveAndFlush(new SesionUsuario(usuario, tokens.hashRefresh(refresh),
                 dispositivo, ahora, ahora.plus(refreshDuration)));
+        String access = tokens.accessToken(usuario, sesion.getIdSesion(), ahora.toInstant());
         return new LoginResponse(access, refresh, "Bearer", TokenService.ACCESS_SECONDS,
                 new LoginResponse.UsuarioResumen(usuario.getIdUsuario(), usuario.getCorreo(), usuario.getRol().getNombre()));
     }

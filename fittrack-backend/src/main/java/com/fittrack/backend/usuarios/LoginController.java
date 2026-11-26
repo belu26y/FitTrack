@@ -1,6 +1,7 @@
 package com.fittrack.backend.usuarios;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,19 +11,24 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class LoginController {
-    private final LoginService servicio;
+    private final LimitesAcceso limites;
+    private final OrigenSolicitud origen;
 
-    public LoginController(LoginService servicio) { this.servicio = servicio; }
+    public LoginController(LimitesAcceso limites, OrigenSolicitud origen) {
+        this.limites = limites;
+        this.origen = origen;
+    }
 
     @PostMapping("/api/v1/usuarios/login")
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest solicitud) {
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest solicitud, HttpServletRequest peticion) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.PRAGMA, "no-cache").body(servicio.login(solicitud));
+                .header(HttpHeaders.PRAGMA, "no-cache").body(limites.ingresar(solicitud, origen.resolver(peticion)));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ProblemDetail errorControlado(ResponseStatusException error) {
-        return ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason());
+    public ResponseEntity<ProblemDetail> errorControlado(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).headers(error.getHeaders())
+                .body(ProblemDetail.forStatusAndDetail(error.getStatusCode(), error.getReason()));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})

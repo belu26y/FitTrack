@@ -56,6 +56,28 @@ function network(state: Today['estado'] = 'RUTINA', running = false, progress = 
     if (path.endsWith('/sustitucion')) { current!.ejercicios[0]!.nombre = 'Sustituido'; current!.ejercicios[0]!.sustitucion = true; return response(current) }
     if (path.endsWith('/cierre')) { current!.estado = JSON.parse(init!.body as string).estado; current!.fin = '2026-11-10T12:10:00Z'; current!.duracion = 600; return response(current) }
     if (path.endsWith('/sesiones/4')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600 })
+    if (path.endsWith('/progreso/dashboard')) {
+      const params = new URL(url).searchParams, scope = params.get('periodo')
+      const day = '2026-11-10', start = params.get('fecha') || (scope === 'SEMANA' ? '2026-11-09' : day)
+      const history = { id: 4, fecha: day, nombre: 'Rutina A', estado: 'COMPLETADO', duracion: 600, volumen: 200, ejercicios: 1 }
+      const muscle = { codigo: 'PECHO', nombre: 'Pecho', realizados: 2 }
+      const entry = { id: 2, nombre: 'Press banca', nombreEn: 'Bench press', estado: 'PROGRESO',
+        metrica: 'REPETICIONES', referencia: 20, antes: 10, despues: 12 }
+      const activity = [{ fecha: '2026-09-01', sesiones: 1 }, { fecha: day, sesiones: 2 }]
+      if (params.has('ejercicio')) return response({ evolucion: [{ fecha: '2026-09-01', carga: 20, repeticiones: 10 }, { fecha: day, carga: 25, repeticiones: 12 }] })
+      return response({ hoy: day, inicio: start, fin: day,
+        totales: { sesiones: progress ? 2 : 0, dias: progress ? 2 : 0, primera: progress ? '2026-09-01' : null, segundos: 600, ejercicios: 1, series: 2, repeticiones: 12, volumen: 200 },
+        musculos: progress ? [muscle] : [], sesiones: progress ? [history] : [],
+        ejerciciosDia: [{ ...entry, id: 5, idEjercicio: 2, sesion: 4, series: 2, repeticiones: 12, carga: 20, asistencia: null }],
+        cambiosDia: [{ ...entry, sesion: 4, fecha: '2026-11-09' }], historial: progress ? [history] : [],
+        actividad: activity, frecuencia: activity, ejercicios: [entry],
+        comparacion: scope === 'DIA' ? undefined : { anterior: { inicio:'2026-10-01', fin:'2026-10-31', sesiones: 2 },
+          reciente: { inicio:'2026-11-01', fin:day, sesiones:3 },
+          ejercicios:[entry, { ...entry, id:3, nombre:'Remo', nombreEn:'Row', estado:'DESCENSO', antes:12, despues:10 },
+            { id:4, nombre:'Zancadas', nombreEn:'Lunges', estado:'DATOS_INSUFICIENTES' }] },
+        pesoCorporal: scope === 'HISTORICO' && progress ? [{fecha:'2026-09-01', peso:70},{fecha:day, peso:71}] : undefined,
+      })
+    }
     if (path.endsWith('/progreso')) return response({ completados: progress ? 2 : 0, volumen: progress ? 200 : 0, segundos: progress ? 1200 : 0, semana: progress ? 2 : 0, mes: progress ? 2 : 0, historial: progress ? [{ id: 4, nombre: 'Rutina A', fecha: '2026-11-10', estado: 'COMPLETADO', duracion: 600, volumen: 100, ejercicios: 1 }] : [], evolucion: progress ? [{ fecha: '2026-11-10', volumen: 100 }, { fecha: '2026-11-09', volumen: 100 }] : [] })
     throw Error(`Unexpected request ${path}`)
   })
@@ -159,37 +181,129 @@ it('has seven desktop destinations including exercises', async () => {
   expect(view.findAll('.app-links a').map(a => a.text())).toEqual(['Inicio', 'Rutinas', 'Ejercicios', 'Entrenar', 'Progreso', 'Notificaciones', 'Perfil'])
   expect(view.find('.app-links a[href="/app/ejercicios"]').exists()).toBe(true)
   expect(view.text()).toContain('¡Hola, Yara!'); expect(view.text()).toContain('Rutina A'); expect(view.text()).toContain('Pecho')
+  for (const [locale, title, subtitle] of [
+    ['es', 'Entrenamiento de hoy', 'Tu rutina de hoy'],
+    ['en', 'Today’s workout', 'Today’s routine'],
+  ] as const) {
+    i18n.global.locale.value = locale
+    await flushPromises()
+    const panel = view.get('.today-panel')
+    expect(panel.get('h2').text()).toBe(title)
+    expect(panel.text()).not.toContain(subtitle)
+    expect(panel.text()).toContain('Press banca')
+    expect(panel.find('a[href="/app/entrenar"]').exists()).toBe(true)
+    expect(panel.find('a[href="/app/perfil"]').exists()).toBe(false)
+  }
 })
 it.each(['SIN_PLAN', 'DESCANSO'] as const)('home shows real state %s', async state => {
   const { view } = await page('/app', network(state))
   expect(view.text()).toContain(state === 'SIN_PLAN' ? 'No tienes un entrenamiento programado' : 'Hoy es día de descanso')
   expect(view.find('a[href="/app/rutinas"]').exists()).toBe(true)
 })
-it('lists routines and edits the weekly schedule', async () => {
+it.each([['es', 'Cambios guardados'], ['en', 'Changes saved']] as const)('saves the weekly schedule and shows one temporary toast in %s', async (locale, message) => {
   const { view, fetch } = await page('/app/rutinas')
   expect(view.text()).toContain('Rutina A'); expect(view.text()).toContain('Martes')
-  await view.get('.week-grid select').setValue(3); await view.get('form').trigger('submit'); await flushPromises()
+  i18n.global.locale.value = locale
+  vi.useFakeTimers()
+  const originalFetch = fetch.getMockImplementation()!
+  let finishSave!: () => void
+  const pending = new Promise<void>(resolve => { finishSave = resolve })
+  fetch.mockImplementationOnce(async (...args) => {
+    await pending
+    return originalFetch(...args)
+  })
+  const saveButton = view.get<HTMLButtonElement>('.plan-save')
+  await view.get('.week-grid select').setValue(3); await view.get('form').trigger('submit')
+  expect(saveButton.element.disabled).toBe(true)
+  expect(saveButton.attributes('aria-busy')).toBe('true')
+  expect(saveButton.text()).toBe(locale === 'es' ? 'Guardando…' : 'Saving…')
+  expect(view.find('.app-toast').exists()).toBe(false)
+  finishSave(); await flushPromises()
+  expect(saveButton.element.disabled).toBe(false)
+  expect(saveButton.text()).toBe(locale === 'es' ? 'Guardar plan' : 'Save plan')
   const call = fetch.mock.calls.find(c => c[1]?.method === 'PUT')!
   expect(new URL(call[0]).searchParams.get('zona')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
   expect(JSON.parse(call[1]!.body as string).dias[0]).toEqual({ dia: 'LUNES', idRutina: 3, descanso: false })
-  expect(view.text()).toContain('Cambios guardados')
+  expect(view.get('.app-toast').text()).toBe(message)
+  expect(view.get('form').text()).not.toContain(message)
+  await vi.advanceTimersByTimeAsync(2000)
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.findAll('.app-toast')).toHaveLength(1)
+  await vi.advanceTimersByTimeAsync(2999)
+  expect(view.get('.app-toast').text()).toBe(message)
+  await vi.advanceTimersByTimeAsync(1)
+  expect(view.find('.app-toast').exists()).toBe(false)
+})
+it('shows the weekly schedule error without a success toast when saving fails', async () => {
+  const base = network()
+  const fetch = vi.fn((url: string, init?: RequestInit) =>
+    init?.method === 'PUT' ? Promise.resolve(response({}, 500)) : base(url, init))
+  const { view } = await page('/app/rutinas', fetch)
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('No se pudo guardar.')
+  expect(view.get<HTMLButtonElement>('.plan-save').element.disabled).toBe(false)
+  expect(view.get('.plan-save').text()).toBe('Guardar plan')
+  expect(view.find('.app-toast').exists()).toBe(false)
 })
 it('archives a routine only after confirmation', async () => {
   const { view, fetch } = await page('/app/rutinas')
   await button(view, 'Archivar rutina').trigger('click'); expect(fetch.mock.calls.some(c => c[1]?.method === 'DELETE')).toBe(false)
   await button(view, 'Confirmar archivo').trigger('click'); await flushPromises(); expect(fetch.mock.calls.some(c => c[1]?.method === 'DELETE')).toBe(true)
 })
-it('creates a routine with catalog exercises and day assignment', async () => {
+it.each([
+  ['', '', null, null, 'es'], ['8', '', 8, null, 'en'],
+  ['', '12', null, 12, 'es'], ['8', '12', 8, 12, 'en'],
+] as const)('creates a routine with planned reps %s to %s', async (minInput, maxInput, repsMin, repsMax, locale) => {
   const { view, fetch, router } = await page('/app/rutinas/nueva')
   await view.get('.goal-choice input').setValue(true)
   await button(view, 'Agregar ejercicio').trigger('click'); await flushPromises()
   await view.get('.picker-results button').trigger('click')
   await view.get('#routine-name').setValue('Nueva jornada')
   const monday = view.findAll('.goal-choice').find(label => label.text() === 'Lunes')!; await monday.get('input').setValue(true)
+  const [series, min, max] = view.findAll<HTMLInputElement>('.training-inputs input[type="number"]')
+  expect(series!.element.value).toBe('3')
+  expect(min!.element.value).toBe(''); expect(max!.element.value).toBe('')
+  await min!.setValue(minInput); await max!.setValue(maxInput)
+  i18n.global.locale.value = locale
+  vi.useFakeTimers()
   await view.get('.routine-form').trigger('submit'); await flushPromises()
   const body = JSON.parse(fetch.mock.calls.find(c => c[1]?.method === 'POST')![1]!.body as string)
   expect(body.nombre).toBe('Nueva jornada'); expect(body.ejercicios[0].idEjercicio).toBe(2)
+  expect(body.ejercicios[0]).toMatchObject({ series: 3, repsMin, repsMax })
   expect(body.idUsuario).toBeUndefined(); expect(router.currentRoute.value.path).toBe('/app/rutinas')
+  expect(view.get('.app-toast').text()).toBe(locale === 'es' ? 'Rutina guardada' : 'Routine saved')
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(view.find('.app-toast').exists()).toBe(false)
+})
+it('reopens an unbounded routine, rejects invalid fields and preserves the save error', async () => {
+  const base = network()
+  let finishSave!: (result: Response) => void
+  const pending = new Promise<Response>(resolve => { finishSave = resolve })
+  const fetch = vi.fn((url: string, init?: RequestInit) => {
+    if (!url.endsWith('/rutinas/3')) return base(url, init)
+    if (init?.method === 'PUT') return pending
+    return Promise.resolve(response({ ...routine, ejercicios: [{ ...routine.ejercicios[0], repsMin: null, repsMax: null }] }))
+  })
+  const { view } = await page('/app/rutinas/3', fetch)
+  const [series, min, max] = view.findAll<HTMLInputElement>('.training-inputs input[type="number"]')
+  expect(min!.element.value).toBe(''); expect(max!.element.value).toBe('')
+  for (const [setsValue, minValue, maxValue] of [['', '', ''], ['0', '', ''], ['3', '12', '8']] as const) {
+    await series!.setValue(setsValue); await min!.setValue(minValue); await max!.setValue(maxValue)
+    await view.get('form').trigger('submit'); await flushPromises()
+    expect(view.get('[role="alert"]').text()).toContain('series')
+  }
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
+  await min!.setValue(''); await max!.setValue('')
+  await view.get('form').trigger('submit')
+  expect(view.get('button.primary').text()).toBe('Guardando…')
+  expect(view.get('button.primary').attributes('disabled')).toBeDefined()
+  await view.get('form').trigger('submit')
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1)
+  finishSave(response({}, 500)); await flushPromises()
+  const write = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')!
+  expect(JSON.parse(write[1]!.body as string).ejercicios[0]).toMatchObject({ series: 3, repsMin: null, repsMax: null })
+  expect(view.get('[role="alert"]').text()).toContain('No se pudo guardar')
+  expect(view.find('.app-toast').exists()).toBe(false)
 })
 it('reorders and removes exercises while editing', async () => {
   const { view, fetch } = await page('/app/rutinas/3')
@@ -206,13 +320,24 @@ it('validates routine before posting', async () => {
   expect(view.get('[role="alert"]').text()).toContain('Revisa nombre')
   expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
 })
-it('starts today and records a real set', async () => {
-  const { view, fetch } = await page('/app/entrenar')
-  await button(view, 'Iniciar entrenamiento').trigger('click'); await flushPromises()
+it('starts without planned reps and records only the reps entered', async () => {
+  const base = network()
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const result = await base(url, init)
+    if (!url.includes('/sesiones?') || init?.method !== 'POST') return result
+    const started: Session = await result.json()
+    return response({ ...started, ejercicios: started.ejercicios.map(e => ({ ...e, repsMin: null, repsMax: null })) })
+  })
+  const { view } = await page('/app/entrenar', fetch)
+  const modal = finishModal(view)
+  await button(view, 'Iniciar entrenamiento').trigger('click')
+  await modal.get('.finish-actions .primary').trigger('click'); await flushPromises()
   expect(view.findAll('.set-form')).toHaveLength(2)
-  await view.get('.set-form input').setValue(20); await view.get('.set-form').trigger('submit'); await flushPromises()
+  const reps = view.get('.set-form').findAll('label').find(label => label.text() === 'Repeticiones')!.get<HTMLInputElement>('input')
+  expect(reps.element.value).toBe('')
+  await reps.setValue(20); await view.get('.set-form').trigger('submit'); await flushPromises()
   expect(view.text()).toContain('1 de 2 series registradas')
-  expect(fetch.mock.calls.find(c => c[0].includes('/series/1'))?.[1]?.body).toContain('20')
+  expect(JSON.parse(fetch.mock.calls.find(c => c[0].includes('/series/1'))![1]!.body as string).repeticiones).toBe(20)
   expect(view.text()).toContain('Descanso:')
 })
 it('saving one set keeps unsaved values in another set', async () => {
@@ -234,28 +359,157 @@ it('substitutes before recording a set', async () => {
   await button(view, 'Sustituir ejercicio').trigger('click'); await flushPromises(); await view.get('.picker-results button').trigger('click'); await flushPromises()
   expect(fetch.mock.calls.some(c => c[0].endsWith('/sustitucion'))).toBe(true); expect(view.text()).toContain('Planificado: Press banca')
 })
+function finishModal(view: VueWrapper) {
+  const modal = view.get<HTMLDialogElement>('.finish-dialog')
+  // jsdom lacks native modal methods. Chrome covers focus and top-layer behavior.
+  Object.assign(modal.element, {
+    showModal() { modal.element.open = true },
+    close() { modal.element.open = false },
+  })
+  return modal
+}
+it.each([
+  ['es', 'Iniciar entrenamiento', '¿Comenzar entrenamiento?', '¿Quieres iniciar esta rutina?', '1 ejercicio', 'Cancelar', 'Confirmar'],
+  ['en', 'Start workout', 'Start workout?', 'Would you like to start this routine?', '1 exercise', 'Cancel', 'Confirm'],
+] as const)('confirms routine start in %s before writing a session', async (locale, start, title, question, count, cancel, confirm) => {
+  i18n.global.locale.value = locale
+  const { view, fetch } = await page('/app/entrenar')
+  const modal = finishModal(view)
+  await button(view, start).trigger('click')
+  expect(modal.element.open).toBe(true)
+  expect(modal.get('h2').text()).toBe(title)
+  expect(modal.get('#finish-description').text()).toBe(question)
+  expect(modal.get('#finish-sets strong').text()).toBe(routine.nombre)
+  expect(modal.get('#finish-sets').text()).toContain(count)
+  expect(modal.get('.finish-actions .secondary').text()).toBe(cancel)
+  expect(modal.get('.finish-actions .primary').text()).toBe(confirm)
+  await modal.get('.finish-actions .secondary').trigger('click')
+  expect(modal.element.open).toBe(false)
+  await button(view, start).trigger('click')
+  await modal.trigger('cancel')
+  expect(modal.element.open).toBe(false)
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+})
+it('blocks duplicate starts and keeps the confirmation open after a network error', async () => {
+  const base = network()
+  let fail!: (error: Error) => void
+  let attempts = 0
+  const fetch = vi.fn((url: string, init?: RequestInit) => {
+    if (url.includes('/sesiones?') && init?.method === 'POST' && ++attempts === 1) {
+      return new Promise<Response>((_, reject) => { fail = reject })
+    }
+    return base(url, init)
+  })
+  const { view } = await page('/app/entrenar', fetch)
+  const modal = finishModal(view)
+  await button(view, 'Iniciar entrenamiento').trigger('click')
+  const confirm = modal.get<HTMLButtonElement>('.finish-actions .primary')
+  confirm.element.click()
+  confirm.element.click()
+  await flushPromises()
+  expect(attempts).toBe(1)
+  expect(confirm.element.disabled).toBe(true)
+  expect(confirm.text()).toBe('Iniciando…')
+  await modal.trigger('cancel')
+  expect(modal.element.open).toBe(true)
+  fail(new TypeError('Failed to fetch')); await flushPromises()
+  expect(modal.get('[role="alert"]').text()).toContain('No pudimos iniciar el entrenamiento')
+  expect(confirm.element.disabled).toBe(false)
+  await confirm.trigger('click'); await flushPromises()
+  expect(attempts).toBe(2)
+  expect(modal.element.open).toBe(false)
+  expect(view.findAll('.set-form')).toHaveLength(2)
+})
 it('finishes with confirmation and shows a read-only snapshot', async () => {
   const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
   await view.get('.set-form input').setValue(20)
   await view.get('.set-form').trigger('submit'); await flushPromises()
-  await button(view, 'Finalizar entrenamiento').trigger('click'); await button(view, 'Confirmar').trigger('click'); await flushPromises()
+  const modal = finishModal(view)
+  await button(view, 'Finalizar entrenamiento').trigger('click')
+  expect(modal.element.open).toBe(true)
+  expect(modal.get('#finish-sets').text()).toBe('1 de 2 series registradas')
+  expect(view.find('.flow-panel[role="group"]').exists()).toBe(false)
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/cierre'))).toBe(false)
+  await modal.get('.finish-actions .primary').trigger('click'); await flushPromises()
   expect(view.text()).toContain('Completado'); expect(view.find('.set-form').exists()).toBe(false); expect(view.find('.session-summary').exists()).toBe(true)
   expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('COMPLETADO')
 })
+it.each(['es', 'en'] as const)('dismisses all workout confirmations in %s without changing the workout', async locale => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  await view.get('.set-form input').setValue(20)
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  const modal = finishModal(view)
+  i18n.global.locale.value = locale
+  await flushPromises()
+  const actions = locale === 'es'
+    ? [['Finalizar entrenamiento', 'Confirmar'], ['Completar datos después', 'Guardar y salir'], ['Cancelar entrenamiento', 'Confirmar cancelación']]
+    : [['Finish workout', 'Confirm'], ['Complete details later', 'Save and exit'], ['Cancel workout', 'Confirm cancellation']]
+  for (const dismiss of [
+    () => modal.get('.finish-actions .secondary').trigger('click'),
+    () => modal.get('.finish-dismiss').trigger('click'),
+    () => modal.trigger('cancel'),
+  ]) {
+    for (const [title, confirm] of actions) {
+      await button(view, title!).trigger('click')
+      expect(modal.element.open).toBe(true)
+      expect(modal.get('h2').text()).toBe(title)
+      expect(modal.get('.finish-actions .primary').text()).toBe(confirm)
+      expect(modal.get('.finish-actions .secondary').text()).toBe(locale === 'es' ? 'Volver' : 'Back')
+      await dismiss()
+      expect(modal.element.open).toBe(false)
+    }
+  }
+  expect(view.find('.set-form.completed').exists()).toBe(true)
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/cierre'))).toBe(false)
+})
+it.each(['Finalizar entrenamiento', 'Completar datos después', 'Cancelar entrenamiento'])('blocks duplicate confirmation and preserves the workout on failure for %s', async title => {
+  const base = network('RUTINA', true)
+  let finish!: (result: Response) => void
+  const pending = new Promise<Response>(resolve => { finish = resolve })
+  const fetch = vi.fn((url: string, init?: RequestInit) => url.endsWith('/cierre') ? pending : base(url, init))
+  const { view } = await page('/app/entrenar', fetch)
+  await view.get('.set-form input').setValue(20)
+  await view.get('.set-form').trigger('submit'); await flushPromises()
+  const modal = finishModal(view)
+  await button(view, title).trigger('click')
+  const confirm = modal.get<HTMLButtonElement>('.finish-actions .primary')
+  confirm.element.click()
+  confirm.element.click()
+  await flushPromises()
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/cierre'))).toHaveLength(1)
+  expect(modal.findAll('button').every(button => button.attributes('disabled') !== undefined)).toBe(true)
+  await modal.trigger('cancel')
+  expect(modal.element.open).toBe(true)
+  finish(response({}, 500)); await flushPromises()
+  expect(modal.get('[role="alert"]').text()).toContain('No se pudo guardar')
+  expect(modal.element.open).toBe(true)
+  expect(confirm.element.disabled).toBe(false)
+  expect(view.find('.set-form.completed').exists()).toBe(true)
+})
 it('cancels without discarding recorded history', async () => {
   const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
-  await button(view, 'Cancelar entrenamiento').trigger('click'); await button(view, 'Confirmar').trigger('click'); await flushPromises()
+  const modal = finishModal(view)
+  await button(view, 'Cancelar entrenamiento').trigger('click')
+  expect(modal.element.open).toBe(true)
+  expect(modal.get('.finish-actions .primary').text()).toBe('Confirmar cancelación')
+  await modal.get('.finish-actions .primary').trigger('click'); await flushPromises()
   expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('CANCELADO'); expect(view.text()).toContain('Cancelado')
 })
 it('shows empty progress without fictitious chart', async () => {
   const { view } = await page('/app/progreso')
-  expect(view.text()).toContain('Todavía no hay suficientes entrenamientos'); expect(view.find('.flow-panel canvas').exists()).toBe(false)
+  expect(view.text()).toContain('No hay un entrenamiento completado para esta fecha.')
+  expect(view.find('.metric-chart').exists()).toBe(false)
+  await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
   expect(view.text()).toContain('Todavía no hay entrenamientos registrados')
 })
 it('renders real progress, chart values and session history', async () => {
   const { view } = await page('/app/progreso', network('RUTINA', false, true))
-  expect(view.find('canvas[role="img"]').exists()).toBe(true); expect(view.text()).toContain('200')
+  expect(view.findAll('.metric-chart')).toHaveLength(5)
+  expect(view.text()).toContain('De 10 a 12 repeticiones con 20 kg')
+  expect(view.get('.progress-page a[href="/app/entrenamientos/4/resumen"]').text()).toBe('Rutina A')
+  await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
   expect(view.get('.history-list a').attributes('href')).toBe('/app/entrenamientos/4/resumen')
+  expect(view.text()).toContain('Peso corporal')
 })
 it('completed session detail disables recording controls', async () => {
   const { view } = await page('/app/progreso/sesiones/4')
@@ -291,26 +545,19 @@ it('translates a persisted weekly summary after changing language', async () => 
   expect(view.get('.notification-item a').attributes('href')).toBe('/app/progreso')
 })
 
-it.each(['es', 'en'] as const)('renders period comparisons alongside progress in %s', async locale => {
-  const base = network('RUTINA', false, true)
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    const result = await base(url, init)
-    if (!new URL(url).pathname.endsWith('/progreso')) return result
-    return response({ ...await result.json(), comparaciones: [{
-      tipo: 'semanaActual',
-      anterior: { inicio: '2026-11-09', fin: '2026-11-11', sesiones: 2, dias: 2, ejercicios: 1, volumen: 200 },
-      reciente: { inicio: '2026-11-16', fin: '2026-11-18', sesiones: 3, dias: 2, ejercicios: 1, volumen: null },
-      ejercicios: [{ id: 2, nombre: 'Sentadilla', nombreEn: 'Squat', estado: 'PROGRESO',
-        metrica: 'REPETICIONES', referencia: 20, antes: 10, despues: 12, diasAntes: 2, diasDespues: 2 }]
-    }] })
-  })
-  const { view } = await page('/app/progreso', fetch)
+it.each(['es', 'en'] as const)('shows weekly and monthly comparisons in %s', async locale => {
+  const { view, fetch } = await page('/app/progreso', network('RUTINA', false, true))
   i18n.global.locale.value = locale
   await flushPromises()
-  expect(view.text()).toContain(locale === 'es' ? 'Semana en curso' : 'Week in progress')
-  expect(view.text()).toContain(locale === 'es' ? 'Repeticiones con 20 kg: 10 → 12' : 'Reps at 20 kg: 10 → 12')
+  await button(view, locale === 'es' ? 'Semana' : 'Week').trigger('click'); await flushPromises()
+  expect(view.text()).toContain(locale === 'es' ? 'Frecuencia semanal' : 'Weekly workout frequency')
+  expect(view.text()).toContain(locale === 'es' ? 'De 10 a 12 repeticiones con 20 kg' : 'From 10 to 12 reps at 20 kg')
   expect(view.text()).toContain('+1')
-  expect(view.text()).toContain('Rutina A')
+  await button(view, locale === 'es' ? 'Mes' : 'Month').trigger('click'); await flushPromises()
+  await view.get('input[type="month"]').setValue('2026-09'); await flushPromises()
+  expect(fetch.mock.calls.some(([url]) => url.includes('periodo=MES&fecha=2026-09-01'))).toBe(true)
+  expect(view.text()).toContain(locale === 'es' ? 'Descenso observado' : 'Decrease recorded')
+  expect(view.text()).toContain(locale === 'es' ? 'Datos insuficientes' : 'Not enough data')
 })
 
 it.each(['/app/rutinas', '/app/rutinas/nueva', '/app/entrenar', '/app/progreso', '/app/progreso/sesiones/4'])('guards private route %s', async path => {
@@ -403,7 +650,11 @@ it('removes a drop before completion and adds a session-only extra set', async (
 })
 it('defers an empty workout, opens a pending summary and resumes data entry', async () => {
   const { view, router, fetch } = await page('/app/entrenar', network('RUTINA', true))
-  await button(view, 'Completar datos después').trigger('click'); await button(view, 'Confirmar').trigger('click'); await flushPromises()
+  const modal = finishModal(view)
+  await button(view, 'Completar datos después').trigger('click')
+  expect(modal.element.open).toBe(true)
+  expect(modal.get('.finish-actions .primary').text()).toBe('Guardar y salir')
+  await modal.get('.finish-actions .primary').trigger('click'); await flushPromises()
   expect(router.currentRoute.value.path).toBe('/app/entrenamientos/4/pendiente')
   expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('PENDIENTE_COMPLETAR')
   await router.push('/app/entrenamientos/4/completar'); await flushPromises()
@@ -581,12 +832,11 @@ it('shows complete proposal in English and restricts replacement to the selected
   await button(view, 'Remove').trigger('click')
   expect(button(view, 'Save routine').attributes('disabled')).toBeDefined()
 })
-it('refreshes trends and presents a possible plateau', async () => {
-  const { view } = await page('/app/progreso')
-  await button(view, 'Actualizar análisis').trigger('click'); await flushPromises()
-  expect(view.text()).toContain('Press banca')
-  expect(view.text()).toContain('Posible estancamiento')
+it('does not refresh notification analyses when opening the dashboard', async () => {
+  const { fetch } = await page('/app/progreso')
+  expect(fetch.mock.calls.some(([url]) => url.includes('/progreso/tendencias'))).toBe(false)
 })
+
 it('uses the fields reported by the 428 when the loaded profile appears complete', async () => {
   const base = network()
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -611,7 +861,7 @@ it('generates for an incomplete profile and lets the user edit the historical lo
   await view.get('#ia-objective').setValue('1')
   await view.get('#ia-level').setValue('INTERMEDIO')
   await view.get('form').trigger('submit'); await flushPromises()
-  expect(view.text()).toContain('trabajo muscular reciente')
+  expect(view.text()).toContain('tus entrenamientos recientes')
   expect(view.text()).toContain('20 kg')
   await button(view, 'Copiar referencia a notas').trigger('click')
   await view.get('.ia-edit textarea').setValue('Referencia ajustada: 18 kg')
@@ -626,18 +876,74 @@ it('home has local artwork and footer without quick actions', async () => {
   expect(view.text()).not.toContain('Acciones rápidas'); expect(view.get('footer').text()).toContain('FitTrack')
   expect(view.get('.today-art img').attributes('src')).toBe(fullArt)
 })
-it('renders frequency, muscle and load charts from real API shapes', async () => {
+it('charts historical frequency, muscles, body weight and full exercise observations', async () => {
+  const { view, fetch } = await page('/app/progreso', network('RUTINA', false, true))
+  await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
+  expect(view.text()).toContain('Primer entrenamiento')
+  expect(view.text()).toContain('Entrenamientos acumulados')
+  const count = view.findAll('.metric-chart').length
+  await view.get('#load-exercise').setValue('2'); await flushPromises()
+  expect(view.findAll('.metric-chart')).toHaveLength(count + 2)
+  expect(fetch.mock.calls.some(([url]) => url.includes('periodo=HISTORICO&ejercicio=2'))).toBe(true)
+  expect(view.text()).toContain('Pecho')
+})
+it.each([0, 3, 5, 6, 10, 12, 30])('shows recent history in groups of five with %i workouts', async count => {
   const base = network('RUTINA', false, true)
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (new URL(url).pathname.endsWith('/progreso')) return response({ completados: 2, volumen: 143, segundos: 600, semana: 2, mes: 2, historial: [], evolucion: [{ fecha: '2026-11-10', volumen: 80 }, { fecha: '2026-11-09', volumen: 63 }], frecuencia: [{ fecha: '2026-11-09', sesiones: 2 }], distribucion: [{ codigo: 'PECHO', nombre: 'Pecho', realizados: 2 }], ejercicios: [{ id: 2, nombre: 'Press banca' }] })
-    if (url.endsWith('/carga')) return response([{ fecha: '2026-11-10', carga: 10 }, { fecha: '2026-11-09', carga: 8 }])
-    return base(url, init)
+    if (url.includes('&antes=')) return response({ historial: [] })
+    const result = await base(url, init)
+    if (!url.includes('periodo=HISTORICO')) return result
+    const data = await result.json()
+    return response({ ...data, historial: Array.from({ length: count }, (_, index) => ({
+      ...data.historial[0], id: count - index, nombre: 'Rutina ' + (count - index),
+      estado: index === 2 ? 'CANCELADO' : 'COMPLETADO',
+    })) })
   })
   const { view } = await page('/app/progreso', fetch)
-  expect(view.findAll('.metric-chart')).toHaveLength(3)
-  await view.get('#load-exercise').setValue('2'); await flushPromises()
-  expect(view.findAll('.metric-chart')).toHaveLength(4)
-  expect(view.text()).toContain('143'); expect(view.text()).toContain('Pecho'); expect(view.findAll('table')).toHaveLength(4)
+  const english = count === 12
+  if (english) { i18n.global.locale.value = 'en'; await flushPromises() }
+  await button(view, english ? 'All time' : 'Todo el tiempo').trigger('click'); await flushPromises()
+  const rows = () => view.findAll('.history-list li')
+  const more = () => button(view, english ? 'Show more' : 'Ver más')
+  const less = () => button(view, english ? 'Show less' : 'Ver menos')
+  expect(rows()).toHaveLength(Math.min(count, 5))
+  expect(Boolean(more())).toBe(count > 5)
+  expect(less()).toBeUndefined()
+  for (let shown = 5; shown < count; shown += 5) {
+    await more().trigger('click'); await flushPromises()
+    expect(rows()).toHaveLength(Math.min(count, shown + 5))
+  }
+  expect(more()).toBeUndefined()
+  expect(rows().map(row => row.get('a').text())).toEqual(Array.from({ length: count }, (_, i) => 'Rutina ' + (count - i)))
+  if (count >= 3) expect(rows()[2]!.text()).toContain(english ? 'Cancelled' : 'Cancelado')
+  if (count > 5) {
+    await less().trigger('click')
+    expect(rows()).toHaveLength(5)
+    expect(more()).toBeDefined()
+    expect(less()).toBeUndefined()
+  }
+  expect(fetch.mock.calls.filter(([url]) => url.includes('&antes='))).toHaveLength(count === 30 ? 1 : 0)
+})
+it('pages through older workouts without reloading the historical charts', async () => {
+  const base = network('RUTINA', false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('antes=1')) return response({ historial: [{ id: 42, fecha: '2025-04-02', nombre: 'Primera rutina', estado: 'COMPLETADO', duracion: 30 }] })
+    const result = await base(url, init)
+    if (!url.includes('periodo=HISTORICO')) return result
+    const summary = await result.json()
+    return response({ ...summary, historial: Array.from({ length: 30 }, (_, index) => ({ ...summary.historial[0], id: 30 - index })) })
+  })
+  const { view } = await page('/app/progreso', fetch)
+  await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
+  expect(view.findAll('.history-list li')).toHaveLength(5)
+  const charts = view.findAll('.metric-chart').length
+  for (let i = 0; i < 6; i++) {
+    await button(view, 'Ver más').trigger('click'); await flushPromises()
+  }
+  expect(view.findAll('.history-list li')).toHaveLength(31)
+  expect(view.get('.history-list').text()).toContain('Primera rutina')
+  expect(view.findAll('.metric-chart')).toHaveLength(charts)
+  expect(button(view, 'Ver más')).toBeUndefined()
 })
 it('previews and uploads a device image using multipart without a JSON content type', async () => {
   vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:preview'); static revokeObjectURL = vi.fn() })
@@ -840,7 +1146,8 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   const base = network('RUTINA', false, false, true)
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (new URL(url).pathname.endsWith('/propuestas-ia/jornada-automatica')) return response({
-      id: 42, dias: [structuredClone(routine)], motivos: [], cargasOrientativas: {},
+      id: 42, dias: [structuredClone(routine)], cargasOrientativas: {},
+      motivos: ['PUNTO_DE_PARTIDA', 'FOCO_SEMANAL', 'DISTRIBUCION_SEMANAL', 'NIVEL_TIEMPO', 'TRABAJO_RECIENTE'],
       ajustesEstatura: { 2: { es: 'Ajusta el asiento.', en: 'Adjust the seat.' }, 99: { es: 'No mostrar', en: 'Do not display' } },
       modeloAplicado: true, minutosEstimados: 23, gruposSinCobertura: [], version: 'test', cantidadGenerada: 1, cantidadSolicitada: 1,
       evaluacionFisica: { version: 'contexto-fisico-v1', fase: 'ANTES_SELECCION_Y_DOSIFICACION',
@@ -849,9 +1156,9 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
           peso: { valor: 70, estado: 'SIN_FECHA', regla: 'PESO_ACTUAL_NO_VERIFICABLE', decisionModificada: true, ejerciciosAfectados: [2] },
           estatura: { valor: 165, estado: 'VALIDO', regla: 'ESTATURA_FUERA_RANGO_DOCUMENTADO', decisionModificada: true, ejerciciosAfectados: [99] },
           genero: { valor: 'MUJER', estado: 'VALIDO', regla: 'GENERO_NO_DETERMINA_CAPACIDAD', decisionModificada: false, ejerciciosAfectados: [] }
-        }, experienciaRegistrada: 'PRINCIPIANTE', nivelConfirmado: 'INTERMEDIO', nivelAplicado: 'PRINCIPIANTE', equipoLimitado: true,
-        declaraciones: [{ ejercicio: 2, experiencia: 'NO_PROBADO', estado: 'DECLARADO_NO_CERTIFICADO', ajuste: 'DESCONOCIDO' }],
-        exclusiones: { 99: ['ESTATURA_FUERA_RANGO_DOCUMENTADO', 'PESO_SUPERA_LIMITE_EQUIPO'] }, seriesHistoricasConsultadas: 9, exposicionesConsultadas: 0,
+        }, experienciaRegistrada: 'PRINCIPIANTE', nivelConfirmado: 'INTERMEDIO', nivelAplicado: 'PRINCIPIANTE', equipoLimitado: false,
+        declaraciones: [],
+        exclusiones: { 99: ['ESTATURA_FUERA_RANGO_DOCUMENTADO', 'PESO_SUPERA_LIMITE_EQUIPO'] }, seriesHistoricasConsultadas: 200, exposicionesConsultadas: 0,
         reglasDosificacion: ['PESO_ACTUAL_NO_VERIFICABLE'] }
     })
     return base(url, init)
@@ -860,6 +1167,18 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   i18n.global.locale.value = locale
   expect(view.findAll('.ia-grid select')).toHaveLength(3)
   await view.get('form').trigger('submit'); await flushPromises()
+  const exercise = view.get('.ia-exercise').element
+  const explanation = view.get('.ia-personalization').element
+  const save = view.get('button.primary').element
+  expect(exercise.compareDocumentPosition(explanation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(explanation.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(explanation.textContent).toContain(locale === 'es' ? '¿Cómo preparamos tu rutina?' : 'How did we build your routine?')
+  expect(explanation.textContent).toContain(locale === 'es' ? 'Revisamos tus entrenamientos anteriores.' : 'We reviewed your past workouts.')
+  expect(explanation.textContent).not.toMatch(/como referencia para las series|as a guide for sets/)
+  expect(explanation.textContent).not.toMatch(/Experiencia registrada:|Recorded experience:|Sin una limitación de equipo|No equipment restriction|Revisamos 200 series|We reviewed 200 sets|Puedes indicar en tu perfil|Tell us which exercises/)
+  expect(view.findAll('.ia-motivos li').map(item => item.text())).toEqual([
+    i18n.global.t('routineIa.reasons.TRABAJO_RECIENTE'),
+  ])
   const text = view.get('.ia-physical-evaluation').text()
   expect(text).toContain(locale === 'es' ? '66 años' : '66 years')
   expect(text).toContain('70 kg'); expect(text).toContain('165 cm')

@@ -40,7 +40,15 @@ public class MlClient {
     }
 
     public MlHealthResponse salud() {
-        MlHealthResponse response = restClient.get().uri("/api/v1/salud")
+        return salud(restClient);
+    }
+
+    public MlHealthResponse saludAdministrativa() {
+        return salud(restClient.mutate().requestFactory(requestFactory(Duration.ofSeconds(2))).build());
+    }
+
+    private static MlHealthResponse salud(RestClient client) {
+        MlHealthResponse response = client.get().uri("/api/v1/salud")
                 .retrieve().body(MlHealthResponse.class);
         if (response == null || !"OK".equals(response.estado())
                 || response.servicio() == null || response.servicio().isBlank()

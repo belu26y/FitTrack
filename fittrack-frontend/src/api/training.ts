@@ -33,8 +33,33 @@ export interface ProgressComparison {
   ejercicios: { id: number; nombre: string; nombreEn?: string; estado: string; metrica?: 'CARGA' | 'REPETICIONES'; referencia?: number; antes?: number; despues?: number; diasAntes?: number; diasDespues?: number }[]
 }
 export interface Progress { comparaciones?: ProgressComparison[]; completados: number; segundos: number; volumen: number; semana: number; mes: number; historial: History[]; evolucion: { fecha: string; volumen: number }[]; frecuencia?: { fecha: string; sesiones: number }[]; distribucion?: { codigo: string; nombre: string; realizados: number }[]; ejercicios?: { id: number; nombre: string; nombreEn?: string }[] }
+export type DashboardPeriod = 'DIA' | 'SEMANA' | 'MES' | 'HISTORICO'
+export type DashboardSignal = ProgressComparison['ejercicios'][number] & { sesion?: number; fecha?: string }
+export interface ProgressDashboard {
+  hoy: string
+  inicio: string
+  fin: string
+  totales: { sesiones: number; dias: number; primera: string | null; segundos: number | null; ejercicios: number; series: number; repeticiones: number | null; volumen: number | null }
+  musculos: { codigo: string; nombre: string; realizados: number }[]
+  sesiones?: Pick<History, 'id' | 'fecha' | 'nombre' | 'duracion' | 'estado'>[]
+  ejerciciosDia?: { id: number; idEjercicio: number; sesion: number; nombre: string; nombreEn?: string; series: number; repeticiones: number | null; carga: number | null; asistencia: number | null }[]
+  cambiosDia?: DashboardSignal[]
+  actividad?: { fecha: string; sesiones: number; dias: number }[]
+  frecuencia?: { fecha: string; sesiones: number }[]
+  ejercicios?: { id: number; nombre: string; nombreEn?: string }[]
+  comparacion?: Omit<ProgressComparison, 'tipo'>
+  historial?: History[]
+  pesoCorporal?: { fecha: string; peso: number }[]
+}
+export interface ProgressObservation { fecha: string; repeticiones: number | null; carga: number | null }
 const api = <T>(path: string, method = 'GET', body?: unknown) => useAuthStore().authorized<T>(`/api/v1/${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const zone = () => `zona=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/La_Paz')}`
+const dashboardPath = (period: DashboardPeriod, date: string) => `progreso/dashboard?${zone()}&periodo=${period}${date ? '&fecha=' + encodeURIComponent(date) : ''}`
+export const getProgressDashboard = (period: DashboardPeriod, date: string) => api<ProgressDashboard>(dashboardPath(period, date))
+export const getProgressObservations = (period: DashboardPeriod, date: string, exercise: number) =>
+  api<{ evolucion: ProgressObservation[] }>(`${dashboardPath(period, date)}&ejercicio=${exercise}`)
+export const getOlderWorkouts = (before: number) =>
+  api<{ historial: History[] }>(`${dashboardPath('HISTORICO', '')}&antes=${before}`)
 export const getRoutines = () => api<RoutineSummary[]>('rutinas')
 export const getRoutine = (id: string) => api<Routine>(`rutinas/${encodeURIComponent(id)}`)
 export const saveRoutine = (r: Routine) => api<Routine>(`rutinas${r.id ? `/${r.id}` : ''}`, r.id ? 'PUT' : 'POST', r)
@@ -56,7 +81,9 @@ export const getTrends = (refresh = false) => api<Trend[]>(refresh ? `progreso/t
 export function routineValid(r: Routine) {
   return !!r.nombre.trim() && r.nombre.trim().length <= 150 && (r.descripcion?.length ?? 0) <= 300 && r.grupos.length > 0 && r.ejercicios.length > 0 && r.ejercicios.length <= 40
     && r.ejercicios.every(e => Number.isInteger(e.series) && e.series > 0 && e.series <= 50 && Number.isInteger(e.descanso) && e.descanso >= 0 && e.descanso <= 3600
-      && (e.repsMin === null && e.repsMax === null || Number.isInteger(e.repsMin) && Number.isInteger(e.repsMax) && e.repsMin! > 0 && e.repsMax! >= e.repsMin! && e.repsMax! <= 1000))
+      && (e.repsMin === null || Number.isInteger(e.repsMin) && e.repsMin >= 1 && e.repsMin <= 1000)
+      && (e.repsMax === null || Number.isInteger(e.repsMax) && e.repsMax >= 1 && e.repsMax <= 1000)
+      && (e.repsMin === null || e.repsMax === null || e.repsMin <= e.repsMax))
 }
 function segmentValid(s: SegmentInput) {
   return (s.carga !== null && s.carga > 0 || s.repeticiones !== null && Number.isInteger(s.repeticiones) && s.repeticiones > 0 && s.repeticiones <= 1000 || s.duracion !== null && Number.isInteger(s.duracion) && s.duracion > 0 && s.duracion <= 86400)

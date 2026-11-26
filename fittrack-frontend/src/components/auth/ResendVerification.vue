@@ -38,7 +38,7 @@ async function submit() {
       <p v-if="done" class="account-status" role="status">
         {{ t('account.resendResult') }}
       </p>
-      <button class="secondary" type="submit" :disabled="loading || remaining > 0">
+      <button class="secondary" type="submit" :aria-busy="loading" :disabled="loading || remaining > 0">
         {{ t(loading ? 'account.processing' : 'account.resend') }}
       </button>
       <p v-if="remaining" class="session-note">

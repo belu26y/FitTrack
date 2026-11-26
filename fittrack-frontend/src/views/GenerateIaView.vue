@@ -41,6 +41,9 @@ const visuals = ref<Record<number, Exercise>>({})
 const goals = ref<Awaited<ReturnType<typeof getGoals>>>([])
 const chosenGoal = computed(() => goals.value.find(g => g.idObjetivo === objective.value))
 const routine = computed(() => proposal.value?.dias[0])
+const visibleReasons = computed(() => proposal.value?.motivos?.filter(reason =>
+  !['PUNTO_DE_PARTIDA', 'FOCO_SEMANAL', 'DISTRIBUCION_SEMANAL', 'NIVEL_TIEMPO'].includes(reason)
+  && te('routineIa.reasons.' + reason)) ?? [])
 const groups = computed(() => routine.value?.grupos ?? [])
 const chosenGroups = computed(() => options.value?.grupos.filter(g => groups.value.includes(g.id)) ?? [])
 const validPreferences = computed(() => !missingFields.value.length && !!chosenGoal.value && levels.includes(experience.value)
@@ -192,7 +195,9 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
       <header class="ia-heading">
         <BackLink to="/app/rutinas" />
         <h1>{{ t('round.generateIa') }}</h1>
-        <p>{{ t('routineIa.subtitle') }}</p>
+        <p v-if="!proposal">
+          {{ t('routineIa.subtitle') }}
+        </p>
       </header>
       <div v-if="mlState === 'preparing'" class="ia-panel ia-notice" role="status">
         <progress :aria-label="t('routineIa.preparing')" />
@@ -295,8 +300,8 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 {{ t('routineIa.skipYesterday') }}
               </button>
             </aside>
-            <div class="ia-actions">
-              <button v-if="!pendingNotice" ref="generateButton" class="primary" :disabled="busy || !validPreferences || mlState !== 'ready'">
+            <div class="ia-actions ia-generate-actions">
+              <button v-if="!pendingNotice" ref="generateButton" class="primary" :aria-busy="busy" :disabled="busy || !validPreferences || mlState !== 'ready'">
                 <span v-if="busy" class="ia-spinner" aria-hidden="true" />
                 {{ t(busy ? 'routineIa.generating' : notices.length ? 'routineIa.generateAnyway' : 'routineIa.generate') }}
               </button>
@@ -308,112 +313,19 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
         <form v-if="routine && proposal" class="ia-result" @submit.prevent="save">
           <section class="ia-panel">
             <header class="ia-result-heading">
-              <div>
-                <h2 ref="title" tabindex="-1">
-                  {{ t('routineIa.result') }}
-                </h2><p>{{ t('routineIa.proposalDescription') }}</p>
-              </div>
+              <h2 ref="title" tabindex="-1">
+                {{ t('routineIa.result') }}
+              </h2>
               <span class="ia-chip">{{ t(partial ? 'routineIa.partial' : 'routineIa.complete') }}</span>
             </header>
-            <details v-if="proposal.contextoIndividual || proposal.evaluacionFisica" class="ia-context">
-              <summary>{{ t('routineIa.contextTitle') }}</summary>
-              <section v-if="proposal.evaluacionFisica" class="ia-physical-evaluation">
-                <ul>
-                  <li v-for="(attribute, name) in proposal.evaluacionFisica.atributos" :key="name" class="ia-physical-attribute">
-                    <strong>{{ t('routineIa.attributes.' + name) }}: {{ physicalValue(String(name), attribute) }}</strong>
-                    <p v-if="attribute.fecha || !['VALIDO', 'AUSENTE'].includes(attribute.estado)">
-                      <span v-if="!['VALIDO', 'AUSENTE'].includes(attribute.estado)">{{ t('physicalContext.states.' + attribute.estado) }} </span>
-                      <span v-if="attribute.fecha">{{ t('physicalContext.measuredAt', { date: new Date(attribute.fecha).toLocaleDateString(locale) }) }}</span>
-                    </p>
-                    <p v-if="name !== 'estatura'">{{ t('physicalContext.rules.' + attribute.regla) }}</p>
-                    <p v-if="name !== 'estatura' && attribute.decisionModificada">
-                      {{ t('physicalContext.evidenceChanged', { exercises: attribute.ejerciciosAfectados.map(contextExerciseName).join(', ') }) }}
-                    </p>
-                    <p v-else-if="name !== 'estatura' && attribute.regla !== 'PESO_CORPORAL_COMPATIBLE'">
-                      {{ t('physicalContext.noChange') }}
-                    </p>
-                  </li>
-                </ul>
-                <p v-if="proposal.evaluacionFisica.nivelAplicado && proposal.evaluacionFisica.nivelAplicado !== proposal.evaluacionFisica.nivelConfirmado">
-                  {{ t('physicalContext.appliedExperience', { level: t('ex.levels.' + proposal.evaluacionFisica.nivelAplicado) }) }}
-                </p>
-                <p>{{ t('physicalContext.experience', { registered: proposal.evaluacionFisica.experienciaRegistrada === 'DESCONOCIDA' ? t('routineIa.attributeMissing') : t('ex.levels.' + proposal.evaluacionFisica.experienciaRegistrada), confirmed: t('ex.levels.' + proposal.evaluacionFisica.nivelConfirmado) }) }}</p>
-                <p>{{ t(proposal.evaluacionFisica.equipoLimitado ? 'physicalContext.limitedEquipment' : 'physicalContext.unrestrictedEquipment') }}</p>
-                <p>{{ t('physicalContext.history', { sets: proposal.evaluacionFisica.seriesHistoricasConsultadas, exposures: proposal.evaluacionFisica.exposicionesConsultadas }) }}</p>
-                <ul v-if="usedDeclarations.length">
-                  <li v-for="declaration in usedDeclarations" :key="declaration.ejercicio">
-                    {{ contextExerciseName(declaration.ejercicio) }}: {{ t('physicalContext.capabilities.' + declaration.experiencia) }} · {{ t('physicalContext.declarations.' + declaration.estado) }}
-                  </li>
-                </ul>
-                <p v-else>
-                  {{ t('physicalContext.noCapability') }}
-                </p>
-                <ul v-if="Object.keys(proposal.evaluacionFisica.exclusiones).length">
-                  <li v-for="(reasons, id) in proposal.evaluacionFisica.exclusiones" :key="id">
-                    {{ contextExerciseName(Number(id)) }}: {{ reasons.map(reason => t('physicalContext.exclusions.' + reason)).join('; ') }}
-                  </li>
-                </ul>
-              </section>
-              <ul v-else>
-                <li v-for="(attribute, name) in proposal.contextoIndividual?.atributosFisicos" :key="name">
-                  {{ t('routineIa.attributes.' + name) }}:
-                  {{ t('routineIa.attributeUse.' + attribute.uso) }}
-                  <span v-if="!attribute.presente"> {{ t('routineIa.attributeMissing') }}</span>
-                </li>
-              </ul>
-            </details>
-            <ul v-if="proposal.motivos?.length" class="ia-motivos">
-              <li v-for="reason in proposal.motivos" :key="reason">
-                {{ t(`routineIa.reasons.${reason}`) }}
-              </li>
-            </ul>
-            <p v-if="proposal.gruposSinCobertura.length" role="status">
-              {{ t('routineIa.uncovered', { groups: proposal.gruposSinCobertura.map(coverageName).join(', ') }) }}
-            </p>
-            <p>{{ t('routineIa.contextLimits') }}</p>
-            <p>{{ t('routineIa.estimateBasis') }}</p>
-            <aside v-if="proposal.presupuestoTiempo" class="ia-time-explanation">
-              <p>{{ t('dosage.timeLimit', { available: minutes, selected: routine.ejercicios.length }) }}</p>
-            </aside>
-            <dl class="ia-facts ia-result-facts">
-              <div><dt>{{ t('routineIa.goal') }}</dt><dd>{{ chosenGoal ? nameOf(chosenGoal.nombre) : '—' }}</dd></div>
-              <div><dt>{{ t('ex.group') }}</dt><dd>{{ chosenGroups.map(catalogName).join(", ") }}</dd></div>
-              <div><dt>{{ t('routineIa.level') }}</dt><dd>{{ level }}</dd></div>
-              <div><dt>{{ t('routineIa.duration') }}</dt><dd>{{ t('routineIa.estimated', { estimated, available: minutes }) }}</dd></div>
-              <div><dt>{{ t('flow.exercises') }}</dt><dd>{{ routine.ejercicios.length }}</dd></div>
-            </dl>
+            <p>{{ t('routineIa.estimated', { estimated, available: minutes }) }}</p>
           </section>
-          <section v-if="partial" class="ia-panel ia-notice ia-partial">
-            <h3>{{ t('routineIa.partial') }}</h3>
-            <p role="status">
-              {{ t('routineIa.partialDescription', { found: proposal.cantidadGenerada, requested: proposal.cantidadSolicitada }) }}
-            </p>
-            <div class="ia-actions">
-              <button type="button" class="secondary" @click="nameInput?.focus()">
-                {{ t('routineIa.continue') }}
-              </button>
-              <button type="button" class="secondary" :disabled="busy" @click="edited ? confirmDiscard = true : discard()">
-                {{ t('routineIa.adjust') }}
-              </button>
-            </div>
-          </section>
-          <aside class="ia-panel ia-notice">
-            <p>{{ t('routineIa.guidance') }}</p>
-          </aside>
           <fieldset :disabled="busy">
             <legend class="sr-only">
               {{ t('routineIa.result') }}
             </legend>
-            <section class="ia-panel">
-              <label for="ia-name">{{ t('routineIa.name') }}</label>
-              <input id="ia-name" ref="nameInput" v-model="routine.nombre" maxlength="150" required>
-            </section>
             <div class="ia-exercises">
               <article v-for="(e, index) in routine.ejercicios" :key="e.idEjercicio" class="ia-panel ia-exercise">
-                <p v-if="proposal.ajustesEstatura?.[e.idEjercicio]">
-                  {{ proposal.ajustesEstatura[e.idEjercicio][locale.startsWith('es') ? 'es' : 'en'] }}
-                  {{ t('physicalContext.heightAlternative') }}
-                </p>
                 <header>
                   <ExerciseVisual :exercise="visuals[e.idEjercicio] ?? { nombre: e.nombre ?? '', principales: chosenGroups }" />
                   <div>
@@ -427,6 +339,10 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <div><dt>{{ t('routineIa.reps') }}</dt><dd>{{ e.repsMin }}–{{ e.repsMax }}</dd></div>
                   <div><dt>{{ t('routineIa.rest') }}</dt><dd>{{ e.descanso }} s</dd></div>
                 </dl>
+                <p v-if="proposal.ajustesEstatura?.[e.idEjercicio]">
+                  {{ proposal.ajustesEstatura[e.idEjercicio][locale.startsWith('es') ? 'es' : 'en'] }}
+                  {{ t('physicalContext.heightAlternative') }}
+                </p>
                 <div v-if="dosage(e)" class="ia-dosage">
                   <p>{{ t('dosage.duration', { seconds: dosage(e)?.segundos }) }}</p>
                   <p>{{ t('dosage.history', { state: t('dosage.states.' + dosage(e)?.historial.estado), days: dosage(e)?.historial.dias }) }}</p>
@@ -445,7 +361,7 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                       <li v-for="reason in dosage(e)?.seleccion.filter(reason => te('dosage.reasons.' + reason))" :key="reason">
                         {{ t('dosage.reasons.' + reason) }}
                       </li>
-                      <li v-for="reason in dosage(e)?.motivos" :key="reason">
+                      <li v-for="reason in dosage(e)?.motivos.filter(reason => te('dosage.reasons.' + reason))" :key="reason">
                         {{ t('dosage.reasons.' + reason) }}
                       </li>
                     </ul>
@@ -502,11 +418,116 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                 </div>
               </article>
             </div>
+            <section class="ia-panel ia-personalization">
+              <h3>{{ t('routineIa.contextTitle') }}</h3>
+              <p v-if="chosenGroups.length">
+                {{ t('routineIa.targetMuscles', { groups: chosenGroups.map(catalogName).join(', ') }) }}
+              </p>
+              <p>
+                {{ t('routineIa.personalization', {
+                  goal: chosenGoal ? nameOf(chosenGoal.nombre) : '—',
+                  level: proposal.evaluacionFisica?.nivelAplicado ? t('ex.levels.' + proposal.evaluacionFisica.nivelAplicado) : level,
+                  minutes,
+                }) }}
+              </p>
+              <template v-if="proposal.evaluacionFisica">
+                <p>{{ t('routineIa.reviewedMeasurements') }}</p>
+                <p v-if="!proposal.evaluacionFisica.seriesHistoricasConsultadas && !proposal.evaluacionFisica.exposicionesConsultadas">
+                  {{ t('routineIa.noHistory') }}
+                </p>
+                <p v-else>
+                  {{ t('routineIa.historyReviewed') }}
+                </p>
+              </template>
+              <p v-if="routine.ejercicios.some(e => dosage(e)?.motivos.includes('DESEMPENO_COMPARABLE_SIN_SUBIR_KG'))">
+                {{ t('routineIa.historyUsed') }}
+              </p>
+              <details v-if="proposal.contextoIndividual || proposal.evaluacionFisica" class="ia-context">
+                <summary>{{ t('routineIa.contextDetails') }}</summary>
+                <section v-if="proposal.evaluacionFisica" class="ia-physical-evaluation">
+                  <ul>
+                    <li v-for="(attribute, name) in proposal.evaluacionFisica.atributos" :key="name" class="ia-physical-attribute">
+                      <strong>{{ t('routineIa.attributes.' + name) }}: {{ physicalValue(String(name), attribute) }}</strong>
+                      <p v-if="attribute.fecha || !['VALIDO', 'AUSENTE'].includes(attribute.estado)">
+                        <span v-if="!['VALIDO', 'AUSENTE'].includes(attribute.estado)">{{ t('physicalContext.states.' + attribute.estado) }} </span>
+                        <span v-if="attribute.fecha">{{ t('physicalContext.measuredAt', { date: new Date(attribute.fecha).toLocaleDateString(locale) }) }}</span>
+                      </p>
+                      <p v-if="name !== 'estatura'">
+                        {{ t('physicalContext.rules.' + attribute.regla) }}
+                      </p>
+                      <p v-if="name !== 'estatura' && attribute.decisionModificada">
+                        {{ t('physicalContext.evidenceChanged', { exercises: attribute.ejerciciosAfectados.map(contextExerciseName).join(', ') }) }}
+                      </p>
+                      <p v-else-if="name !== 'estatura' && attribute.regla !== 'PESO_CORPORAL_COMPATIBLE'">
+                        {{ t('physicalContext.noChange') }}
+                      </p>
+                    </li>
+                  </ul>
+                  <p v-if="proposal.evaluacionFisica.nivelAplicado && proposal.evaluacionFisica.nivelAplicado !== proposal.evaluacionFisica.nivelConfirmado">
+                    {{ t('physicalContext.appliedExperience', { level: t('ex.levels.' + proposal.evaluacionFisica.nivelAplicado) }) }}
+                  </p>
+                  <p v-if="proposal.evaluacionFisica.equipoLimitado">
+                    {{ t('physicalContext.limitedEquipment') }}
+                  </p>
+                  <ul v-if="usedDeclarations.length">
+                    <li v-for="declaration in usedDeclarations" :key="declaration.ejercicio">
+                      {{ contextExerciseName(declaration.ejercicio) }}: {{ t('physicalContext.capabilities.' + declaration.experiencia) }} · {{ t('physicalContext.declarations.' + declaration.estado) }}
+                    </li>
+                  </ul>
+                  <ul v-if="Object.keys(proposal.evaluacionFisica.exclusiones).length">
+                    <li v-for="(reasons, id) in proposal.evaluacionFisica.exclusiones" :key="id">
+                      {{ contextExerciseName(Number(id)) }}: {{ reasons.map(reason => t('physicalContext.exclusions.' + reason)).join('; ') }}
+                    </li>
+                  </ul>
+                </section>
+                <ul v-else>
+                  <li v-for="(attribute, name) in proposal.contextoIndividual?.atributosFisicos" :key="name">
+                    {{ t('routineIa.attributes.' + name) }}:
+                    {{ t('routineIa.attributeUse.' + attribute.uso) }}
+                    <span v-if="!attribute.presente"> {{ t('routineIa.attributeMissing') }}</span>
+                  </li>
+                </ul>
+              </details>
+              <ul v-if="visibleReasons.length" class="ia-motivos">
+                <li v-for="reason in visibleReasons" :key="reason">
+                  {{ t(`routineIa.reasons.${reason}`) }}
+                </li>
+              </ul>
+              <p v-if="proposal.gruposSinCobertura.length" role="status">
+                {{ t('routineIa.uncovered', { groups: proposal.gruposSinCobertura.map(coverageName).join(', ') }) }}
+              </p>
+              <p>{{ t('routineIa.contextLimits') }}</p>
+              <p>{{ t('routineIa.estimateBasis') }}</p>
+              <aside v-if="proposal.presupuestoTiempo" class="ia-time-explanation">
+                <p>{{ t('dosage.timeLimit', { available: minutes, selected: routine.ejercicios.length }) }}</p>
+              </aside>
+            </section>
+            <section v-if="partial" class="ia-panel ia-notice ia-partial">
+              <h3>{{ t('routineIa.partial') }}</h3>
+              <p role="status">
+                {{ t('routineIa.partialDescription', { found: proposal.cantidadGenerada, requested: proposal.cantidadSolicitada }) }}
+              </p>
+              <div class="ia-actions">
+                <button type="button" class="secondary" @click="nameInput?.focus()">
+                  {{ t('routineIa.continue') }}
+                </button>
+                <button type="button" class="secondary" :disabled="busy" @click="edited ? confirmDiscard = true : discard()">
+                  {{ t('routineIa.adjust') }}
+                </button>
+              </div>
+            </section>
+            <aside class="ia-panel ia-notice">
+              <p>{{ t('routineIa.guidance') }}</p>
+            </aside>
+            <section class="ia-panel">
+              <label for="ia-name">{{ t('routineIa.name') }}</label>
+              <input id="ia-name" ref="nameInput" v-model="routine.nombre" maxlength="150" required>
+            </section>
             <p v-if="estimated > minutes" role="status">
               {{ t('routineIa.overBudget') }}
             </p>
             <div class="ia-panel ia-actions">
-              <button class="primary" :disabled="busy || !canSave">
+              <button class="primary" :aria-busy="busy" :disabled="busy || !canSave">
                 {{ t('routineIa.save') }}
               </button>
               <button type="button" class="secondary" @click="edited ? confirmDiscard = true : discard()">
@@ -537,6 +558,7 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
 .ia-page p { margin: 0; color: var(--muted); }
 .ia-panel { display: grid; gap: .9rem; padding: clamp(1rem, 2.4vw, 1.6rem); background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; min-width: 0; }
 .ia-panel h2, .ia-panel h3 { margin: 0; }
+.ia-context summary { cursor: pointer; }
 .ia-page fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
 .ia-grid, .ia-exercises { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
 .ia-page label { display: grid; align-content: start; gap: .4rem; }
@@ -549,9 +571,10 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
 .ia-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .32rem .7rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-secondary); color: var(--text); font-size: .86rem; }
 .ia-page .ia-choice .ia-chip { display: inline-flex; align-items: center; cursor: pointer; }
 .ia-choice legend { margin-bottom: .4rem; }
+.ia-generate-actions { margin-top: .75rem; }
 .ia-grid + .ia-actions { margin-top: 1rem; }
 .ia-result, .ia-result > fieldset { display: grid; gap: 1rem; }
-.ia-result-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: .65rem; }
+.ia-result-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
 .ia-exercise { align-content: start; }
 .ia-exercise header { display: flex; align-items: center; gap: .8rem; overflow-wrap: anywhere; }
 .ia-exercise :deep(.exercise-visual) { flex: 0 0 3.5rem; width: 3.5rem; height: 3.5rem; min-height: 0; }

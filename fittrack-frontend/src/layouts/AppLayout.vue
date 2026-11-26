@@ -14,6 +14,7 @@ const auth = useAuthStore()
 const notifications = useNotificationsStore()
 const router = useRouter()
 const route = useRoute()
+const admin = computed(() => auth.user?.rol === 'ADMINISTRADOR')
 const active = computed(() => navigationSection(route.path))
 const destinations = [
   { to: '/app', label: 'flow.home', icon: 'm3 10 9-7 9 7v10H3zM9 20v-8h6v8' },
@@ -29,18 +30,19 @@ async function logout() { await auth.logout(); await router.replace('/login') }
 <template>
   <div class="authenticated-layout" :style="{ '--app-gym-image': `url(${gymBackground})` }">
     <nav class="app-nav app-sidebar" :aria-label="t('dashboard.navigation')">
-      <RouterLink class="sidebar-brand" to="/app"><BrandLogo /></RouterLink>
-      <div class="app-links">
+      <RouterLink class="sidebar-brand" :to="admin ? '/admin' : '/app'"><BrandLogo /></RouterLink>
+      <div v-if="!admin" class="app-links">
         <RouterLink v-for="destination in destinations" :key="destination.to" :to="destination.to" active-class="" exact-active-class="" :class="[destination.class, { active: active === destination.to }]" :aria-current="active === destination.to ? 'page' : undefined">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="destination.icon" /></svg><span class="nav-label">{{ t(destination.label) }}</span><span v-if="destination.to === '/app/notificaciones' && notifications.count" class="notification-badge">{{ notifications.count }}</span>
         </RouterLink>
       </div>
       <div class="shell-tools">
-        <div class="mobile-shortcuts">
+        <div v-if="!admin" class="mobile-shortcuts">
           <RouterLink to="/app/ejercicios" :aria-current="active === '/app/ejercicios' ? 'page' : undefined">{{ t('ex.title') }}</RouterLink><RouterLink to="/app/notificaciones" :aria-current="active === '/app/notificaciones' ? 'page' : undefined">{{ t('final.notifications') }}<span v-if="notifications.count" class="notification-badge">{{ notifications.count }}</span></RouterLink>
         </div>
-        <PreferencesControls show-label />
-        <button class="secondary" :disabled="auth.loading" @click="logout">
+        <PreferencesControls show-label :settings-link="!admin" />
+        <RouterLink v-if="admin" class="secondary admin-entry" to="/admin">{{ t('admin.title') }}</RouterLink>
+        <button class="secondary" :aria-busy="auth.loading" :disabled="auth.loading" @click="logout">
           {{ t(auth.loading ? 'dashboard.signingOut' : 'dashboard.logout') }}
         </button>
       </div>

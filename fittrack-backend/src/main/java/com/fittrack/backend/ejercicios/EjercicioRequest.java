@@ -12,7 +12,8 @@ public record EjercicioRequest(
         @NotEmpty @Size(max = 30) List<@NotNull @Positive Long> principales,
         @NotNull @Size(max = 30) List<@NotNull @Positive Long> secundarios,
         @NotEmpty @Size(max = 20) List<@NotNull @Positive Long> equipamientos,
-        @NotNull @Size(max = 8) List<@NotNull @Valid Multimedia> multimedia, IconoEjercicio icono) {
+        @NotNull @Size(max = 8) List<@NotNull @Valid Multimedia> multimedia, IconoEjercicio icono,
+        String otroEquipamiento) {
     public enum Dificultad { PRINCIPIANTE, INTERMEDIO, AVANZADO }
     public enum Tipo { IMAGEN, GIF, VIDEO }
     public record Multimedia(@NotNull Tipo tipo, @NotBlank @Size(max = 500) String recursoUrl,

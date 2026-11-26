@@ -3,6 +3,8 @@ import { createPinia } from 'pinia'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import AccountView from '../views/AccountView.vue'
+import LoginView from '../views/LoginView.vue'
+import AdminView from '../views/AdminView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
 import ResendVerification from '../components/auth/ResendVerification.vue'
 import { i18n } from '../i18n'
@@ -113,8 +115,55 @@ it('recovery uses non-enumerative result for any successful response', async () 
     expect(JSON.parse(network.mock.lastCall![1].body)).toEqual({ correo })
   }
 })
+it.each(['es', 'en'] as const)('resends recovery to the same address with the configured wait in %s', async locale => {
+  i18n.global.locale.value = locale
+  vi.useFakeTimers()
+  const { wrapper } = await account('recover')
+  const button = (key: string) => wrapper.findAll('button').find(item => item.text() === i18n.global.t(key))!
+  const email = 'test@example.com'
+  network.mockResolvedValueOnce(response({ esperaSegundos: 8 }))
+  await wrapper.get('input').setValue(email)
+  await wrapper.get('form').trigger('submit'); await flushPromises()
+  expect(button('account.recoverResend').attributes('disabled')).toBeDefined()
+  await vi.advanceTimersByTimeAsync(8000)
+  let complete!: (result: Response) => void
+  network.mockImplementationOnce(() => new Promise<Response>(resolve => { complete = resolve }))
+  const resend = button('account.recoverResend')
+  ;(resend.element as HTMLButtonElement).click()
+  ;(resend.element as HTMLButtonElement).click()
+  await flushPromises()
+  expect(button('account.recoverSending').attributes('disabled')).toBeDefined()
+  expect(network).toHaveBeenCalledTimes(2)
+  expect(network.mock.lastCall![0]).toContain('/contrasena/recuperacion/solicitar')
+  expect(JSON.parse(network.mock.lastCall![1].body)).toEqual({ correo: email })
+  complete(response({ esperaSegundos: 8 })); await flushPromises()
+  expect(wrapper.get('.app-toast').text()).toBe(i18n.global.t('account.recoverResent'))
+  await button('account.recoverEditEmail').trigger('click')
+  expect(wrapper.get<HTMLInputElement>('#account-email').element.value).toBe(email)
+  expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+  await wrapper.get('#account-email').setValue('corrected@example.com')
+  expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
+})
+it('honors Retry-After and shows no resend success on a refusal or network error', async () => {
+  vi.useFakeTimers()
+  network.mockResolvedValueOnce(response({ esperaSegundos: 2 }))
+  const { wrapper } = await account('recover')
+  await wrapper.get('input').setValue('test@example.com')
+  await wrapper.get('form').trigger('submit'); await flushPromises(); await vi.advanceTimersByTimeAsync(2000)
+  const resend = () => wrapper.get('.profile-actions .primary')
+  network.mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '7' } }))
+  await resend().trigger('click'); await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('account.recoverLimited'))
+  expect(wrapper.get('#recovery-wait').text()).toContain('7 segundos')
+  expect(wrapper.find('.app-toast').exists()).toBe(false)
+  await vi.advanceTimersByTimeAsync(7000)
+  network.mockRejectedValueOnce(new TypeError('offline'))
+  await resend().trigger('click'); await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe(i18n.global.t('errors.connection'))
+  expect(wrapper.find('.app-toast').exists()).toBe(false)
+})
 it.each([
-  [0, 'errors.connection'], [400, 'account.requestError'], [429, 'account.requestError'], [500, 'errors.connection'],
+  [0, 'errors.connection'], [400, 'account.requestError'], [429, 'account.recoverLimited'], [500, 'errors.connection'],
 ] as const)('recovery reports the correct error for status %s', async (status, message) => {
   if (status === 0) network.mockRejectedValue(new DOMException('timeout', 'AbortError'))
   else network.mockResolvedValue(response({}, status))
@@ -144,6 +193,210 @@ it('keeps new auth routes public, redirects guests-only routes and supports emai
   auth.user = { idUsuario: 1, correo: 'test@example.com', rol: 'USUARIO' }; auth.accessToken = 'test'
   for (const path of ['/login', '/registro', '/recuperar-contrasena']) { await router.push(path); expect(router.currentRoute.value.path).toBe('/app') }
   await router.push('/restablecer-contrasena'); expect(router.currentRoute.value.path).toBe('/restablecer-contrasena')
+})
+
+it('redirects guests and members away from the administrative route', async () => {
+  const pinia = createPinia(), auth = useAuthStore(pinia)
+  const router = createRouter({ history: createMemoryHistory(), routes: appRouter.options.routes })
+  router.beforeEach(sessionGuard(auth))
+  await router.push('/admin?seccion=usuarios')
+  expect(router.currentRoute.value.path).toBe('/login')
+  auth.user = { idUsuario: 1, correo: 'test@example.com', rol: 'USUARIO' }; auth.accessToken = 'test'
+  await router.push('/admin?seccion=usuarios')
+  expect(router.currentRoute.value.path).toBe('/app')
+  auth.user.rol = 'ADMINISTRADOR'
+  await router.push('/admin?seccion=usuarios')
+  expect(router.currentRoute.value.path).toBe('/admin')
+  await router.push('/app/rutinas')
+  expect(router.currentRoute.value.path).toBe('/admin')
+})
+
+function nativeDialog(wrapper: VueWrapper) {
+  const dialog = wrapper.get<HTMLDialogElement>('dialog')
+  Object.assign(dialog.element, {
+    showModal() { dialog.element.open = true },
+    close() { dialog.element.open = false },
+  })
+  return dialog
+}
+
+it('searches and paginates admin users and reports failed state changes without success', async () => {
+  i18n.global.locale.value = 'en'
+  vi.useFakeTimers()
+  const ctx = await context('/admin?seccion=usuarios')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.com', rol: 'ADMINISTRADOR' }; auth.accessToken = 'test'
+  const user = { id: 2, nombre: 'Alex', correo: 'alex@example.com', rol: 'USUARIO', estado: 'ACTIVO', correoVerificado: true, fechaRegistro: '2026-11-01T12:00:00Z' }
+  let finishOld!: (result: Response) => void
+  network.mockImplementation(async (url, init) => {
+    if (init?.method === 'PATCH') return response({}, 500)
+    const query = new URL(url).searchParams.get('buscar')
+    if (query === 'old') return new Promise<Response>(resolve => { finishOld = resolve })
+    if (query === 'absent') return response({ usuarios: [], hayMas: false, total: 0 })
+    return response({ usuarios: [user], hayMas: true, total: 21 })
+  })
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  const button = (text: string) => wrapper.findAll('button').find(item => item.text() === text)!
+  const dialog = nativeDialog(wrapper)
+  const search = wrapper.get('#admin-search')
+  await search.setValue('old'); await vi.advanceTimersByTimeAsync(275)
+  await search.setValue('Alex'); await vi.advanceTimersByTimeAsync(275); await flushPromises()
+  finishOld(response({ usuarios: [], hayMas: false, total: 0 })); await flushPromises()
+  expect(wrapper.get('.admin-results').text()).toContain('Alex')
+  await button('Next').trigger('click'); await flushPromises()
+  expect(network.mock.lastCall![0]).toContain('buscar=Alex&pagina=1')
+  await button('Suspend account').trigger('click')
+  await dialog.get('.secondary').trigger('click')
+  expect(network.mock.calls.some(([, init]) => init.method === 'PATCH')).toBe(false)
+  await button('Suspend account').trigger('click')
+  await dialog.get('.primary').trigger('click'); await flushPromises()
+  expect(dialog.element.open).toBe(true)
+  expect(dialog.get('[role="alert"]').text()).toBe(i18n.global.t('admin.changeError'))
+  expect(wrapper.find('.app-toast').exists()).toBe(false)
+  await dialog.get('.secondary').trigger('click')
+  await search.setValue('absent'); await vi.advanceTimersByTimeAsync(275); await flushPromises()
+  expect(wrapper.text()).toContain('No users found with those details')
+  await button('Clear').trigger('click'); await flushPromises()
+  expect(network.mock.lastCall![0]).toContain('buscar=&pagina=0')
+  expect(wrapper.get('.admin-results').text()).toContain('Alex')
+})
+
+it('offers support after throttling and submits only support fields', async () => {
+  const ctx = await context('/login')
+  network.mockResolvedValueOnce(response({}, 429)).mockResolvedValueOnce(new Response(null, { status: 204 }))
+  const wrapper = mount(LoginView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  const dialog = nativeDialog(wrapper)
+  await wrapper.get('#correo').setValue('help@example.com')
+  await wrapper.get('#contrasena').setValue('private password')
+  await wrapper.get('form').trigger('submit'); await flushPromises()
+  expect(wrapper.get('#auth-error').text()).toBe(i18n.global.t('support.loginLimited'))
+  await wrapper.get('button[aria-haspopup="dialog"]').trigger('click')
+  await dialog.get('textarea').setValue('No puedo acceder.')
+  await dialog.get('form').trigger('submit'); await flushPromises()
+  expect(network.mock.lastCall![0]).toContain('/api/v1/ayuda')
+  expect(JSON.parse(network.mock.lastCall![1].body)).toEqual({ correo: 'help@example.com', descripcion: 'No puedo acceder.' })
+  expect(wrapper.get('.app-toast').text()).toBe(i18n.global.t('support.sent'))
+})
+
+it('displays support messages and notes as text and separates empty results from errors', async () => {
+  const ctx = await context('/admin?seccion=ayuda')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.com', rol: 'ADMINISTRADOR' }; auth.accessToken = 'test'
+  const ticket = { id: 12, correo: 'qa@example.com', descripcion: '<img src=x onerror=alert(1)>', fecha: '2026-11-26T06:00:00Z', estado: 'PENDIENTE' }
+  let fail = true
+  let notes: unknown[] = []
+  network.mockImplementation(async (url: string, init?: RequestInit) => {
+    const path = new URL(url)
+    if (path.pathname.endsWith('/no-leidas')) return response({ noLeidas: 0 })
+    if (path.pathname.endsWith('/notas')) {
+      notes = [{ id: 1, administrador: 1, fecha: ticket.fecha, nota: JSON.parse(init!.body as string).nota }]
+      return new Response(null, { status: 204 })
+    }
+    if (path.pathname.endsWith('/12')) return response({ solicitud: ticket, historial: notes })
+    if (fail) return response({}, 500)
+    return response({ solicitudes: path.searchParams.get('estado') ? [] : [ticket], conteos: { pendientes: 1, enRevision: 0, resueltas: 0 }, hayMas: false })
+  })
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toBe('No pudimos cargar las solicitudes.')
+  fail = false
+  await wrapper.findAll('button').find(button => button.text() === i18n.global.t('ex.retry'))!.trigger('click')
+  await flushPromises()
+  await wrapper.get('#help-state').setValue('RESUELTA'); await flushPromises()
+  expect(wrapper.text()).toContain('No encontramos solicitudes.')
+  await wrapper.get('#help-state').setValue(''); await flushPromises()
+  await wrapper.get('.help-list button').trigger('click'); await flushPromises()
+  expect(wrapper.get('.help-message').text()).toBe(ticket.descripcion)
+  expect(wrapper.find('.help-message img').exists()).toBe(false)
+  await wrapper.get('#help-internal-note').setValue('<b>Nota privada</b>')
+  await wrapper.get('form:has(#help-internal-note)').trigger('submit'); await flushPromises()
+  expect(wrapper.findAll('.help-message').at(-1)?.text()).toBe('<b>Nota privada</b>')
+  expect(wrapper.find('.help-message b').exists()).toBe(false)
+})
+
+it('refreshes system status and distinguishes missing checks from a server connection error', async () => {
+  const ctx = await context('/admin?seccion=sistema')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.com', rol: 'ADMINISTRADOR' }; auth.accessToken = 'test'
+  const ok = { estado: 'OPERATIVO', motivo: 'RESPUESTA' }
+  network.mockImplementation(async (url: string) => new URL(url).pathname.endsWith('/admin/estado')
+    ? response({ backend: ok, baseDatos: ok, comprobadoEn: '2026-11-26T07:00:00Z' }) : response({ noLeidas: 0 }))
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  const states = () => wrapper.findAll('.status-card strong').map(card => card.attributes('data-state'))
+  expect(states()).toEqual(['OPERATIVO', 'OPERATIVO', 'OPERATIVO', 'SIN_VERIFICAR'])
+  network.mockRejectedValueOnce(new TypeError('offline'))
+  await wrapper.findAll('button').find(button => button.text() === 'Actualizar estado')!.trigger('click')
+  await flushPromises()
+  expect(states()).toEqual(['OPERATIVO', 'PROBLEMAS', 'SIN_VERIFICAR', 'SIN_VERIFICAR'])
+  expect(wrapper.text()).toContain('Última comprobación')
+})
+
+const emptyOverview = {
+  usuarios: 17, activos30: 2, entrenamientos: 0, propuestas: 0, rutinasManuales: 0, rutinasIa: 0,
+  desde: '2026-06-01', hasta: '2026-11-26', serie: [],
+}
+
+it('loads administrative statistics, retries a failed period and shows genuine empty activity', async () => {
+  const ctx = await context('/admin')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.com', rol: 'ADMINISTRADOR' }; auth.accessToken = 'test'
+  let fail = true
+  network.mockImplementation(async (url: string) => {
+    const parsed = new URL(url)
+    if (!parsed.pathname.endsWith('/admin/dashboard')) return response({ noLeidas: 0 })
+    return parsed.searchParams.get('periodo') === '30d' && fail ? response({}, 500) : response(emptyOverview)
+  })
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  expect(wrapper.findAll('.overview-card strong').map(card => card.text())).toEqual(['17', '2', '0', '0'])
+  expect(wrapper.text()).toContain('Sin actividad registrada en este período.')
+  await wrapper.get('#admin-period').setValue('30d'); await flushPromises()
+  expect(wrapper.get('[role="alert"]').text()).toContain('No pudimos cargar las estadísticas')
+  expect(wrapper.find('.overview-card').exists()).toBe(false)
+  fail = false
+  await wrapper.get('.admin-dashboard button').trigger('click'); await flushPromises()
+  expect(wrapper.findAll('.overview-card')).toHaveLength(4)
+  expect(network.mock.lastCall![0]).toContain('periodo=30d')
+})
+
+it('groups the complete catalog and searches without paging', async () => {
+  const ctx = await context('/admin?seccion=catalogo')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.com', rol: 'ADMINISTRADOR' }; auth.accessToken = 'test'
+  const chest = { id: 1, codigo: 'PECHO', nombre: 'Pecho' }
+  const back = { id: 2, codigo: 'ESPALDA', nombre: 'Espalda' }
+  const catalogCalls = () => network.mock.calls.filter(([url]) => new URL(url).pathname === '/api/v1/admin/ejercicios')
+  network.mockImplementation(async (url: string) => {
+    if (new URL(url).pathname.endsWith('/no-leidas')) return response({ noLeidas: 0 })
+    if (new URL(url).pathname.endsWith('/admin/dashboard')) return response(emptyOverview)
+    expect(new URL(url).searchParams.has('texto')).toBe(false)
+    return response([
+      { id: 1, nombre: 'Z press', nombreAlternativo: 'Curl de bíceps', principales: [chest, back] },
+      { id: 2, nombre: 'A press', principales: [chest] },
+      { id: 3, nombre: 'Sin grupo', principales: [] },
+    ])
+  })
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  expect(wrapper.get('footer').text()).toContain('FitTrack')
+  const groups = wrapper.findAll('details')
+  expect(groups).toHaveLength(3)
+  const chestGroup = groups.find(group => group.get('summary').text().includes('Pecho'))!
+  expect(chestGroup.get('summary').text()).toContain('2 ejercicios')
+  expect(chestGroup.findAll('li > span').map(row => row.text())).toEqual(['A press', 'Z press'])
+  expect(groups.filter(group => group.text().includes('Z press'))).toHaveLength(2)
+  expect(groups.at(-1)?.text()).toContain('Sin músculo principal')
+  await wrapper.get('#catalog-search').setValue('BICEPS')
+  const url = new URL(catalogCalls()[0]![0])
+  expect(url.pathname).toBe('/api/v1/admin/ejercicios')
+  expect(Object.fromEntries(url.searchParams)).toEqual({ idioma: 'es' })
+  expect(wrapper.findAll('button').some(button => button.text() === 'Siguiente')).toBe(false)
+  expect(wrapper.findAll('.catalog-exercises li > span').map(item => item.text())).toEqual(['Z press', 'Z press'])
+  expect(wrapper.findAll('details').every(item => item.attributes('open') !== undefined)).toBe(true)
+  await wrapper.get('#catalog-search').setValue('no existe')
+  expect(wrapper.text()).toContain('No encontramos ejercicios con ese nombre')
+  await wrapper.get('.catalog-clear').trigger('click')
+  expect(wrapper.findAll('details')).toHaveLength(3)
+  expect(catalogCalls()).toHaveLength(1)
+  await ctx.router.push('/admin'); await flushPromises()
+  expect(wrapper.get('footer').text()).toContain('FitTrack')
 })
 
 for (const mode of ['register', 'reset'] as const) {

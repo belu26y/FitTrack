@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import ExerciseVisual from '../components/ExerciseVisual.vue'
@@ -12,7 +12,45 @@ import ExercisePicker from '../components/ExercisePicker.vue'
 import { addSet, blankSegment, closeSession, currentSession, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
 const { t } = useI18n(), route = useRoute(), router = useRouter()
 const notifications = useNotificationsStore()
-const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<'COMPLETADO' | 'CANCELADO' | 'PENDIENTE_COMPLETAR'>()
+const closeLabels = {
+  COMPLETADO: { title: 'flow.finish', description: 'flow.finishDescription', confirm: 'flow.confirm' },
+  PENDIENTE_COMPLETAR: { title: 'round.defer', description: 'flow.deferDescription', confirm: 'flow.confirmDefer' },
+  CANCELADO: { title: 'flow.cancelWorkout', description: 'flow.cancelDescription', confirm: 'flow.confirmCancel' },
+}
+type CloseAction = keyof typeof closeLabels
+const startLabels = { title: 'flow.startTitle', description: 'flow.startDescription', confirm: 'flow.confirm' }
+const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<CloseAction | 'START'>()
+const dialogLabels = shallowRef(closeLabels.COMPLETADO)
+const isStartDialog = computed(() => dialogLabels.value === startLabels)
+const finishDialog = ref<HTMLDialogElement>()
+let startTrigger: HTMLElement | undefined
+watch(confirmation, action => {
+  const dialog = finishDialog.value
+  if (!dialog) return
+  if (action && !dialog.open) dialog.showModal()
+  else if (!action && dialog.open) {
+    dialog.close()
+    startTrigger?.focus()
+    startTrigger = undefined
+  }
+}, { flush: 'post' })
+function openConfirmation(action: CloseAction | 'START', event?: MouseEvent) {
+  if (saving.value || confirmation.value) return
+  error.value = ''
+  startTrigger = action === 'START' && event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  dialogLabels.value = action === 'START' ? startLabels : closeLabels[action]
+  confirmation.value = action
+}
+function dismissFinish() {
+  if (saving.value) return
+  if (confirmation.value === 'START') error.value = ''
+  confirmation.value = undefined
+}
+function finishEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !finishDialog.value?.open) return
+  event.preventDefault()
+  dismissFinish()
+}
 const now = ref(Date.now()), restUntil = ref(0)
 const drafts = reactive<Record<string, SetInput>>({})
 const editing = reactive<Record<string, boolean>>({})
@@ -43,7 +81,15 @@ async function load() {
     else { const [s, d] = await Promise.all([currentSession(), getToday()]); if (alive) { if (s.id) await loaded(s); today.value = d } }
   } catch { if (alive) error.value = 'flow.loadError' } finally { if (alive) loading.value = false }
 }
-async function start() { saving.value = true; error.value = ''; try { const s = await startSession(); if (alive) await loaded(s) } catch { if (alive) error.value = 'flow.saveError' } finally { saving.value = false } }
+async function start() {
+  if (confirmation.value !== 'START' || saving.value || session.value?.id) return
+  saving.value = true; error.value = ''
+  try {
+    const s = await startSession()
+    if (alive) { await loaded(s); confirmation.value = undefined }
+  } catch { if (alive) error.value = 'flow.startError' }
+  finally { saving.value = false }
+}
 function nullable(value: unknown) { return value === '' || value === null || value === undefined ? null : Number(value) }
 async function record(number: number) {
   const e = exercise.value, s = session.value
@@ -76,7 +122,7 @@ async function replace(id: number) {
   try { const s = await substitute(session.value.id, exercise.value.id, id); if (alive) { accept(s, undefined, true); changing.value = false } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
 async function close() {
-  if (!session.value?.id || !confirmation.value) return
+  if (!session.value?.id || !confirmation.value || confirmation.value === 'START' || saving.value) return
   saving.value = true; error.value = ''
   try { const s = await closeSession(session.value.id, confirmation.value); if (s.estado === 'COMPLETADO') void notifications.refresh(); if (alive) { accept(s, undefined, true); confirmation.value = undefined; restUntil.value = 0; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
@@ -87,21 +133,29 @@ async function extra() {
 }
 function hasRecord(number: number) { return exercise.value?.registros.some(r => r.numero === number) ?? false }
 function drop(number: number) { const key = `${exercise.value!.id}-${number}`; const d = drafts[key]!; if (!d.segmentos) d.segmentos = []; if (d.segmentos.length < 63) d.segmentos.push(blankSegment()) }
-onMounted(() => { void load(); timer = setInterval(() => { now.value = Date.now() }, 1000) })
-onUnmounted(() => { alive = false; clearInterval(timer) })
+onMounted(() => {
+  void load()
+  timer = setInterval(() => { now.value = Date.now() }, 1000)
+  document.addEventListener('keydown', finishEscape)
+})
+onUnmounted(() => {
+  alive = false
+  clearInterval(timer)
+  document.removeEventListener('keydown', finishEscape)
+})
 </script>
 <template>
   <AppLayout>
     <BackLink v-if="route.params.id" :to="`/app/entrenamientos/${route.params.id}/pendiente`" /><h1>{{ t(route.name === 'session-complete' ? 'final.completeData' : 'flow.train') }}</h1><p v-if="loading" role="status">
       {{ t('ex.loading') }}
-    </p><p v-if="error" class="error" role="alert">
+    </p><p v-if="error && !confirmation" class="error" role="alert">
       {{ t(error) }} <button class="text-button" @click="load">
         {{ t('ex.retry') }}
       </button>
     </p>
     <section v-if="!loading && !session?.id && today" class="flow-panel">
       <h2>{{ t(`flow.todayStates.${today.estado}`) }}</h2><template v-if="today.rutina">
-        <h3>{{ today.rutina.nombre }}</h3><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }}</p><button class="primary" :disabled="saving" @click="start">
+        <h3>{{ today.rutina.nombre }}</h3><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }}</p><button class="primary" aria-haspopup="dialog" :disabled="saving" @click="openConfirmation('START', $event)">
           {{ t('flow.start') }}
         </button>
       </template><RouterLink v-else class="primary exercise-action" to="/app/rutinas">{{ t('flow.planTraining') }}</RouterLink>
@@ -179,22 +233,46 @@ onUnmounted(() => { alive = false; clearInterval(timer) })
         </section>
       </div>
       <div v-if="!readonly" class="profile-actions">
-        <button class="primary" :disabled="saving || !completed" @click="confirmation = 'COMPLETADO'">
+        <button class="primary" aria-haspopup="dialog" :disabled="saving || !completed" @click="openConfirmation('COMPLETADO')">
           {{ t('flow.finish') }}
-        </button><button class="secondary defer-workout" :disabled="saving" @click="confirmation = 'PENDIENTE_COMPLETAR'">
+        </button><button class="secondary defer-workout" aria-haspopup="dialog" :disabled="saving" @click="openConfirmation('PENDIENTE_COMPLETAR')">
           {{ t('round.defer') }}
-        </button><button class="secondary" :disabled="saving" @click="confirmation = 'CANCELADO'">
+        </button><button class="secondary" aria-haspopup="dialog" :disabled="saving" @click="openConfirmation('CANCELADO')">
           {{ t('flow.cancelWorkout') }}
         </button>
       </div>
-      <section v-if="confirmation" class="flow-panel" role="group" :aria-label="t('flow.confirmClose')">
-        <p>{{ t('flow.confirmClose') }}</p><p>{{ t('flow.completedSets', { done: completed, total }) }}</p><button class="primary" :disabled="saving" @click="close">
-          {{ t('flow.confirm') }}
-        </button> <button class="secondary" :disabled="saving" @click="confirmation = undefined">
-          {{ t('ex.cancel') }}
-        </button>
-      </section>
       <RouterLink v-if="readonly" class="text-button" to="/app/progreso">{{ t('flow.progress') }}</RouterLink>
     </template>
+    <dialog ref="finishDialog" class="finish-dialog" aria-labelledby="finish-title" aria-describedby="finish-description finish-sets" @cancel.prevent="dismissFinish">
+      <header>
+        <h2 id="finish-title">
+          {{ t(dialogLabels.title) }}
+        </h2>
+        <button type="button" class="secondary finish-dismiss" :aria-label="t('flow.dismissFinish')" :disabled="saving" @click="dismissFinish">
+          ×
+        </button>
+      </header>
+      <p id="finish-description">
+        {{ t(dialogLabels.description) }}
+      </p>
+      <p v-if="isStartDialog && today?.rutina" id="finish-sets">
+        <strong>{{ today.rutina.nombre }}</strong><br>
+        {{ t('flow.startExerciseCount', today.rutina.ejercicios.length) }}
+      </p>
+      <p v-else id="finish-sets">
+        {{ t('flow.completedSets', { done: completed, total }) }}
+      </p>
+      <p v-if="error && confirmation" class="error" role="alert">
+        {{ t(error) }}
+      </p>
+      <div class="finish-actions">
+        <button type="button" class="secondary" autofocus :disabled="saving" @click="dismissFinish">
+          {{ t(isStartDialog ? 'ex.cancel' : 'final.back') }}
+        </button>
+        <button type="button" class="primary" :aria-busy="saving" :disabled="saving" @click="isStartDialog ? start() : close()">
+          {{ t(saving ? (isStartDialog ? 'flow.starting' : 'ex.saving') : dialogLabels.confirm) }}
+        </button>
+      </div>
+    </dialog>
   </AppLayout>
 </template>

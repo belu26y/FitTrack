@@ -119,7 +119,7 @@ onUnmounted(() => { alive = false; sequence++; clearTimeout(searchTimer) })
             <ExerciseVisual :exercise="exercise" />
             <div class="exercise-card-body">
               <small>{{ t(`ex.origins.${exercise.origen}`) }}</small><h2><RouterLink :to="`/app/ejercicios/${exercise.id}`">{{ exercise.nombre }}</RouterLink></h2><p>{{ exercise.principales.map(name).join(', ') }}</p><div class="exercise-tags">
-                <span>{{ t(`ex.levels.${exercise.dificultad}`) }}</span><span v-for="e in exercise.equipamientos" :key="e.id">{{ name(e) }}</span>
+                <span>{{ t(`ex.levels.${exercise.dificultad}`) }}</span><span v-for="e in exercise.equipamientos" :key="e.id">{{ e.codigo === 'OTRO' && exercise.otroEquipamiento ? exercise.otroEquipamiento : name(e) }}</span>
               </div>
             </div>
           </article>

@@ -42,7 +42,8 @@ public class GoogleLoginService {
             identidad = new IdentidadFederada(usuario, claims, ahora);
             identidades.saveAndFlush(identidad);
         } else {
-            usuario = identidad.getUsuario();
+            usuario = usuarios.findByIdForUpdate(identidad.getUsuario().getIdUsuario())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Cuenta no disponible."));
             if (usuario.getEstado() != EstadoUsuario.ACTIVO || usuario.getRol() == null || !usuario.getRol().isActivo())
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cuenta no disponible.");
             identidad.registrarLogin(claims, ahora);

@@ -71,7 +71,7 @@ class EntrenamientoPostgresTests {
     long createUser() {
         return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
     }
-    String bearer(long id) { return tx.execute(s -> "Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now())); }
+    String bearer(long id) { return tx.execute(s -> "Bearer "+com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,usuarios.findById(id).orElseThrow())); }
 
     String routineBody() {
         long e=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
@@ -149,6 +149,29 @@ class EntrenamientoPostgresTests {
         mvc.perform(get("/api/v1/rutinas").header("Authorization",bearer)).andExpect(jsonPath("$.length()").value(0));
         assertEquals(7,jdbc.queryForObject("SELECT count(*) FROM plan_dias WHERE es_descanso AND id_plan IN(SELECT id_plan FROM planes_entrenamiento WHERE id_usuario=?)",Integer.class,user));
     }
+    @ParameterizedTest @CsvSource({"null,null","8,null","null,12","8,12"})
+    void repeticionesPrevistasOpcionales(String min, String max) throws Exception {
+        String body=routineBody().replace("\"repsMin\":8,\"repsMax\":12","\"repsMin\":"+min+",\"repsMax\":"+max);
+        long routine=id(write("POST","/api/v1/rutinas",body).andExpect(status().isCreated()));
+        String path="/api/v1/rutinas/"+routine;
+        write("PUT",path,body).andExpect(status().isOk());
+        var read=mvc.perform(get(path).header("Authorization",bearer)).andExpect(status().isOk());
+        var mapper=new tools.jackson.databind.ObjectMapper();
+        var exercise=mapper.readTree(read.andReturn().getResponse().getContentAsString()).get("ejercicios").get(0);
+        assertEquals(min,exercise.get("repsMin").toString());
+        assertEquals(max,exercise.get("repsMax").toString());
+        write("PUT","/api/v1/plan-actual",plan(routine,false)).andExpect(status().isOk());
+        var started=write("POST","/api/v1/sesiones","{}").andExpect(status().isOk());
+        long session=id(started);
+        var planned=mapper.readTree(started.andReturn().getResponse().getContentAsString()).get("ejercicios").get(0);
+        assertEquals(min,planned.get("repsMin").toString());
+        assertEquals(max,planned.get("repsMax").toString());
+        started.andExpect(jsonPath("$.ejercicios[0].registros.length()").value(0));
+        write("PUT",seriesPath(session,exercise(session),1),set()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].repeticiones").value(10));
+        write("PUT","/api/v1/sesiones/"+session+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+    }
+
     @ParameterizedTest @CsvSource({"series,0","series,51","repsMin,0","repsMax,5","descanso,-1","descanso,3601"})
     void invalidRoutineNumbers(String field,String value) throws Exception {
         write("POST","/api/v1/rutinas",routineBody().replaceAll("\""+field+"\":[0-9]+","\""+field+"\":"+value)).andExpect(status().isBadRequest());

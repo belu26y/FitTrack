@@ -8,10 +8,12 @@ export interface Exercise {
   id: number; icono?: string; iconoElegido?: string | null; nombre: string; descripcion: string | null; instrucciones: string | null
   dificultad: Level; origen: 'SISTEMA' | 'PERSONALIZADO'; editable: boolean
   principales: Option[]; secundarios: Option[]; equipamientos: Option[]; multimedia: Media[]
+  otroEquipamiento?: string | null
 }
 export interface ExerciseInput {
   nombre: string; icono?: string | null; descripcion: string; instrucciones: string; dificultad: Level
   principales: number[]; secundarios: number[]; equipamientos: number[]; multimedia: Media[]
+  otroEquipamiento?: string
 }
 export interface Metadata { grupos: Option[]; equipamientos: Option[] }
 export interface ExercisePage { contenido: Exercise[]; total: number; pagina: number; tamano: number }
@@ -22,6 +24,20 @@ export const listExercises = (params: URLSearchParams) => {
 }
 export const getExercise = (id: string) => useAuthStore().authorized<Exercise>(`/api/v1/ejercicios/${encodeURIComponent(id)}?idioma=${i18n.global.locale.value}`)
 export const saveExercise = (input: ExerciseInput, id?: number) => useAuthStore().authorized<Exercise>(`/api/v1/ejercicios${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) })
+const catalogPath = '/api/v1/admin/ejercicios'
+export const saveCatalogExercise = (input: ExerciseInput, id?: number) => useAuthStore().authorized<Exercise>(
+  id ? `${catalogPath}/${id}` : catalogPath, { method: id ? 'PUT' : 'POST', body: JSON.stringify(input) },
+)
+export const getCatalogExercise = (id: number) => useAuthStore().authorized<Exercise>(`${catalogPath}/${id}`)
+export const setCatalogAvailability = (id: number, activo: boolean) => useAuthStore().authorized<void>(
+  `${catalogPath}/${id}/estado`, { method: 'PATCH', body: JSON.stringify({ activo }) },
+)
+export type CatalogExercise = Pick<Exercise, 'id' | 'nombre' | 'principales'> & { nombreAlternativo?: string | null }
+export const adminCatalog = (archived = false) => {
+  const params = new URLSearchParams({ idioma: i18n.global.locale.value })
+  if (archived) params.set('archivados','true')
+  return useAuthStore().authorized<CatalogExercise[]>(`${catalogPath}?${params}`)
+}
 export const archiveExercise = (id: number) => useAuthStore().authorized<void>(`/api/v1/ejercicios/${id}`, { method: 'DELETE' })
 export function exerciseErrors(input: ExerciseInput): string[] {
   const errors: string[] = []

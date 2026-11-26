@@ -71,7 +71,70 @@ class EjercicioPostgresTests {
     long createUser() {
         return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
     }
-    String bearer(long id) { return tx.execute(s -> "Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now())); }
+    String bearer(long id) { return tx.execute(s -> "Bearer "+com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,usuarios.findById(id).orElseThrow())); }
+    @Test @org.springframework.transaction.annotation.Transactional
+    void soloAdminAgregaEjercicioVisibleEnCatalogoGeneral() throws Exception {
+        long admin = createUser();
+        jdbc.update("UPDATE usuarios SET id_rol=(SELECT id_rol FROM roles WHERE nombre='ADMINISTRADOR') WHERE id_usuario=?", admin);
+        String input = body();
+        mvc.perform(post("/api/v1/admin/ejercicios").header("Authorization", bearer).contentType("application/json").content(input))
+                .andExpect(status().isForbidden());
+        var result = mvc.perform(post("/api/v1/admin/ejercicios").header("Authorization", bearer(admin)).contentType("application/json").content(input))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.origen").value("SISTEMA"))
+                .andReturn().getResponse().getContentAsString();
+        int id = com.jayway.jsonpath.JsonPath.read(result, "$.id");
+        mvc.perform(get("/api/v1/ejercicios/" + id).header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.editable").value(false));
+        jdbc.update("UPDATE ejercicios SET nombre_en='QA full search unique' WHERE id_ejercicio=?", id);
+        mvc.perform(get("/api/v1/admin/ejercicios").header("Authorization", bearer)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/admin/ejercicios").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(jdbc.queryForObject(
+                    "SELECT count(*) FROM ejercicios WHERE activo AND es_catalogo_sistema", Integer.class)));
+        mvc.perform(get("/api/v1/admin/ejercicios").param("texto", "full search unique").param("idioma", "en").header("Authorization", bearer(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nombre").value("QA full search unique"))
+                .andExpect(jsonPath("$[0].principales[0].id").value((int) group));
+        String adminBearer = bearer(admin), adminExercise = "/api/v1/admin/ejercicios/" + id;
+        String edited = input.replace("Description", "Descripción editada");
+        mvc.perform(put(adminExercise).header("Authorization",bearer).contentType("application/json").content(edited))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(adminExercise).header("Authorization",adminBearer).contentType("application/json").content(edited))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.descripcion").value("Descripción editada"));
+        String routine = """
+                {"nombre":"Rutina ejercicio global","grupos":[%d],"ejercicios":[{"idEjercicio":%d,"series":3,
+                "descanso":60,"unidad":"KG","notas":""}]}
+                """.formatted(group,id);
+        var saved = mvc.perform(post("/api/v1/rutinas").header("Authorization",bearer).contentType("application/json").content(routine))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        int routineId = com.jayway.jsonpath.JsonPath.read(saved,"$.id");
+        String days = Arrays.stream(com.fittrack.backend.entrenamiento.EntrenamientoDto.Dia.values())
+                .map(day -> "{\"dia\":\""+day+"\",\"idRutina\":"+routineId+",\"descanso\":false}")
+                .collect(java.util.stream.Collectors.joining(","));
+        mvc.perform(put("/api/v1/plan-actual").header("Authorization",bearer).contentType("application/json").content("{\"nombre\":\"Plan\",\"dias\":["+days+"]}"))
+                .andExpect(status().isOk());
+        for (String token : List.of(bearer,adminBearer))
+            mvc.perform(patch(adminExercise+"/estado").header("Authorization",token).contentType("application/json").content("{\"activo\":false}"))
+                .andExpect(token.equals(bearer) ? status().isForbidden() : status().isNoContent());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/admin/ejercicios").param("archivados","true").param("texto","full search unique").header("Authorization",adminBearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+        mvc.perform(get(adminExercise).header("Authorization",adminBearer)).andExpect(status().isOk());
+        mvc.perform(post("/api/v1/rutinas").header("Authorization",bearer).contentType("application/json").content(routine.replace("Rutina ejercicio global","Otra rutina")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/rutinas/"+routineId).header("Authorization",bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].idEjercicio").value(id));
+        mvc.perform(post("/api/v1/sesiones").header("Authorization",bearer).contentType("application/json").content("{}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("EN_PROGRESO"));
+        mvc.perform(patch(adminExercise+"/estado").header("Authorization",adminBearer).contentType("application/json").content("{\"activo\":true}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isOk());
+        assertEquals(List.of("CREAR","EDITAR","ARCHIVAR","RESTAURAR"),jdbc.queryForList(
+                "SELECT accion FROM auditoria_catalogo_general WHERE id_ejercicio=? AND id_administrador=? ORDER BY id",String.class,id,admin));
+        mvc.perform(put("/api/v1/ejercicios/" + id).header("Authorization", bearer).contentType("application/json").content(input))
+                .andExpect(status().isNotFound());
+    }
     String body() {
         return """
           {"nombre":"Custom %s","descripcion":"Description","instrucciones":"Instructions","dificultad":"INTERMEDIO","principales":[%d],"secundarios":[],"equipamientos":[%d],"multimedia":[]}
@@ -84,6 +147,34 @@ class EjercicioPostgresTests {
     long create() throws Exception {
         var content=save("POST",null,body()).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return new tools.jackson.databind.ObjectMapper().readTree(content).get("id").asLong();
+    }
+
+    @Test void equipoOtroSeGuardaPorEjercicioYEsCompatibleConClientesAnteriores() throws Exception {
+        long otro=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='OTRO'",Long.class);
+        String normal=body();
+        String anterior=normal.replace("\"equipamientos\":["+equipment+"]","\"equipamientos\":["+equipment+","+otro+"]");
+        String nuevo=anterior.replace("\"multimedia\":[]","\"otroEquipamiento\":\"  Trineo   de arrastre  \",\"multimedia\":[]");
+        var resultado=save("POST",null,nuevo).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.otroEquipamiento").value("Trineo de arrastre"))
+            .andExpect(jsonPath("$.equipamientos.length()").value(2)).andReturn();
+        long id=new tools.jackson.databind.ObjectMapper().readTree(resultado.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(get("/api/v1/ejercicios/"+id).param("idioma","en").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.otroEquipamiento").value("Trineo de arrastre"));
+        mvc.perform(get("/api/v1/ejercicios").param("origen","PERSONALIZADO").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.contenido[0].otroEquipamiento").value("Trineo de arrastre"));
+        save("PUT",id,anterior).andExpect(status().isOk()).andExpect(jsonPath("$.otroEquipamiento").value("Trineo de arrastre"));
+        save("PUT",id,nuevo.replace("Trineo   de arrastre","Cuerda de escalada")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.otroEquipamiento").value("Cuerda de escalada"));
+        for (String invalido : List.of("   ","Barra","Other","a".repeat(101))) {
+            save("PUT",id,nuevo.replace("  Trineo   de arrastre  ",invalido)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codigo").value("EQUIPAMIENTO_PERSONALIZADO_INVALIDO"));
+        }
+        save("PUT",id,nuevo.replace("\"equipamientos\":["+equipment+","+otro+"]","\"equipamientos\":["+equipment+"]"))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codigo").value("EQUIPAMIENTO_PERSONALIZADO_INVALIDO"));
+        save("PUT",id,normal).andExpect(status().isOk()).andExpect(jsonPath("$.otroEquipamiento").isEmpty())
+            .andExpect(jsonPath("$.equipamientos.length()").value(1));
+        save("PUT",id,anterior).andExpect(status().isOk()).andExpect(jsonPath("$.otroEquipamiento").isEmpty());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM equipamientos WHERE nombre IN ('Trineo de arrastre','Cuerda de escalada')",Integer.class));
     }
 
     @Test void catalogoInicialRelacionesYMetadata() throws Exception {

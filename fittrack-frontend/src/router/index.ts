@@ -4,7 +4,10 @@ export function sessionGuard(auth: ReturnType<typeof useAuthStore>): NavigationG
   return async to => {
     await auth.bootstrap()
     if (to.meta.requiresAuth && !auth.authenticated) return '/login'
-    if ((to.name === 'login' || to.meta.guestOnly) && auth.authenticated) return '/app'
+    const admin = auth.user?.rol === 'ADMINISTRADOR'
+    if (to.meta.adminOnly && !admin) return '/app'
+    if (admin && (to.path === '/app' || to.path.startsWith('/app/'))) return '/admin'
+    if ((to.name === 'login' || to.meta.guestOnly) && auth.authenticated) return admin ? '/admin' : '/app'
     return true
   }
 }
@@ -21,7 +24,9 @@ export const router = createRouter({ history: createWebHistory(), routes: [
   { path: '/verificar-correo', component: verifyEmailView },
   { path: '/verificar-correo.html', component: verifyEmailView },
   { path: '/app', name: 'dashboard', meta: { requiresAuth: true }, component: () => import('../views/DashboardView.vue') },
+  { path: '/admin', meta: { requiresAuth: true, adminOnly: true }, component: () => import('../views/AdminView.vue') },
   { path: '/app/perfil', name: 'profile', meta: { requiresAuth: true }, component: () => import('../views/ProfileView.vue') },
+  { path: '/app/preferencias', meta: { requiresAuth: true }, component: () => import('../views/PreferencesView.vue') },
   { path: '/app/rutinas', meta: { requiresAuth: true }, component: () => import('../views/RoutinesView.vue') },
   { path: '/app/rutinas/nueva', meta: { requiresAuth: true }, component: () => import('../views/RoutineEditorView.vue') },
   { path: '/app/rutinas/generar-ia', meta: { requiresAuth: true }, component: () => import('../views/GenerateIaView.vue') },

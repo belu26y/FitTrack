@@ -8,12 +8,18 @@ import ExercisePicker from '../components/ExercisePicker.vue'
 import { metadata, type Exercise, type Metadata } from '../api/exercises'
 import { exerciseName, days, emptyDays, getPlan, getRoutine, routineValid, savePlan, saveRoutine, type Day, type Routine } from '../api/training'
 import { ApiError } from '../api/client'
+import { useToastStore } from '../stores/toast'
 const { t, te } = useI18n(), route = useRoute(), router = useRouter()
+const toast = useToastStore()
 const form = reactive<Routine>({ nombre: '', descripcion: '', grupos: [], ejercicios: [] })
 const catalog = ref<Metadata>({ grupos: [], equipamientos: [] }), selectedDays = ref<Day[]>([])
 const loading = ref(true), saving = ref(false), error = ref(''), picker = ref(false)
 let alive = true
-function add(e: Exercise) { if (form.ejercicios.length < 40 && !form.ejercicios.some(item => item.idEjercicio === e.id)) form.ejercicios.push({ idEjercicio: e.id, nombre: e.nombre, series: 3, repsMin: 8, repsMax: 12, descanso: 60, unidad: 'KG', notas: '' }) }
+function add(e: Exercise) { if (form.ejercicios.length < 40 && !form.ejercicios.some(item => item.idEjercicio === e.id)) form.ejercicios.push({ idEjercicio: e.id, nombre: e.nombre, series: 3, repsMin: null, repsMax: null, descanso: 60, unidad: 'KG', notas: '' }) }
+function optionalReps(event: Event) {
+  const input = event.target as HTMLInputElement
+  return input.value === '' && !input.validity.badInput ? null : input.valueAsNumber
+}
 function move(i: number, delta: number) { const e = form.ejercicios.splice(i, 1)[0]!; form.ejercicios.splice(i + delta, 0, e) }
 async function load() {
   try {
@@ -23,9 +29,11 @@ async function load() {
   } catch { if (alive) error.value = 'flow.loadError' } finally { if (alive) loading.value = false }
 }
 async function submit() {
+  if (saving.value) return
   error.value = ''
   if (!routineValid(form)) { error.value = 'flow.invalidRoutine'; return }
   saving.value = true
+  if (toast.message === 'flow.routineSaved') toast.clear()
   let routineSaved = false
   try {
     const saved = await saveRoutine(form); Object.assign(form, saved); routineSaved = true
@@ -36,7 +44,10 @@ async function submit() {
       return { dia, idRutina, descanso: idRutina === null }
     })
     if (selectedDays.value.length || p.id) await savePlan({ nombre: p.nombre || t('flow.weeklyPlan'), dias: planDays })
-    if (alive) await router.push('/app/rutinas')
+    if (alive) {
+      await router.push('/app/rutinas')
+      toast.show('flow.routineSaved', 3000)
+    }
   } catch (e) { if (alive) error.value = routineSaved ? 'flow.assignmentError' : e instanceof ApiError && e.status === 409 ? 'flow.duplicate' : 'flow.saveError' }
   finally { saving.value = false }
 }
@@ -72,7 +83,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
                 {{ t('flow.remove') }}
               </button>
             </div><div class="training-inputs">
-              <label>{{ t('flow.sets') }}<input v-model.number="e.series" type="number" min="1" max="50" required :disabled="saving"></label><label>{{ t('flow.repsMin') }}<input v-model.number="e.repsMin" type="number" min="1" max="1000" :disabled="saving"></label><label>{{ t('flow.repsMax') }}<input v-model.number="e.repsMax" type="number" min="1" max="1000" :disabled="saving"></label><label>{{ t('flow.restSeconds') }}<input v-model.number="e.descanso" type="number" min="0" max="3600" required :disabled="saving"></label><label>{{ t('flow.unit') }}<select v-model="e.unidad" :disabled="saving"><option>KG</option><option>LB</option></select></label><label>{{ t('flow.notes') }}<input v-model="e.notas" maxlength="1000" :disabled="saving"></label>
+              <label>{{ t('flow.sets') }}<input v-model.number="e.series" type="number" min="1" max="50" required :disabled="saving"></label><label>{{ t('flow.repsMin') }}<input :value="e.repsMin" type="number" min="1" max="1000" :disabled="saving" @input="e.repsMin = optionalReps($event)"></label><label>{{ t('flow.repsMax') }}<input :value="e.repsMax" type="number" min="1" max="1000" :disabled="saving" @input="e.repsMax = optionalReps($event)"></label><label>{{ t('flow.restSeconds') }}<input v-model.number="e.descanso" type="number" min="0" max="3600" required :disabled="saving"></label><label>{{ t('flow.unit') }}<select v-model="e.unidad" :disabled="saving"><option>KG</option><option>LB</option></select></label><label>{{ t('flow.notes') }}<input v-model="e.notas" maxlength="1000" :disabled="saving"></label>
             </div>
           </article>
         </section>
@@ -81,7 +92,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
             <label v-for="d in days" :key="d" class="goal-choice"><input v-model="selectedDays" type="checkbox" :value="d">{{ t(`flow.days.${d}`) }}</label>
           </div><p class="profile-note">
             {{ t('flow.replaceDay') }}
-          </p><button class="primary" :disabled="saving">
+          </p><button class="primary" :aria-busy="saving" :disabled="saving">
             {{ t(saving ? 'ex.saving' : 'ex.save') }}
           </button>
         </fieldset>

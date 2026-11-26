@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppFooter from '../components/common/AppFooter.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { exerciseName, trainingRegion, getToday, type Today } from '../api/training'
@@ -54,7 +55,9 @@ onMounted(() => { void profile.load(); void loadToday() })
         <div class="avatar-fallback" aria-hidden="true">
           {{ name.slice(0, 1).toUpperCase() }}
         </div>
-        <RouterLink class="text-button" to="/app/perfil">{{ t('flow.editProfile') }}</RouterLink>
+        <RouterLink v-if="profile.profile && !profile.completeForWeb && profile.deferred" class="text-button" to="/app/perfil">
+          {{ t('profile.complete') }}
+        </RouterLink>
         <h2>{{ t('flow.today') }}</h2>
         <p v-if="todayError" class="error" role="alert">
           {{ t('flow.loadError') }} <button class="text-button" @click="loadToday">
@@ -65,7 +68,9 @@ onMounted(() => { void profile.load(); void loadToday() })
           {{ t('ex.loading') }}
         </p>
         <template v-else>
-          <h3>{{ t(`flow.todayStates.${today.estado}`) }}</h3>
+          <h3 v-if="today.estado !== 'RUTINA'">
+            {{ t(`flow.todayStates.${today.estado}`) }}
+          </h3>
           <template v-if="today.rutina">
             <h2>{{ today.rutina.nombre }}</h2><p>{{ today.rutina.musculos }}</p><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }} · {{ t('flow.estimatedMinutes', { count: today.minutosEstimados }) }}</p><ul>
               <li v-for="(e, i) in today.rutina.ejercicios" :key="i">
@@ -79,8 +84,8 @@ onMounted(() => { void profile.load(); void loadToday() })
         <img :src="regionImage" :alt="t(`round.regions.${region}`)">
       </figure>
     </section>
-    <footer class="app-footer">
-      <strong>FitTrack</strong><p>{{ t('round.footer') }}</p><div><RouterLink to="/app/ejercicios">{{ t('ex.title') }}</RouterLink> · <RouterLink to="/app/perfil">{{ t('flow.profile') }}</RouterLink></div><small>© {{ new Date().getFullYear() }} FitTrack</small>
-    </footer>
+    <AppFooter>
+      <div><RouterLink to="/app/ejercicios">{{ t('ex.title') }}</RouterLink> · <RouterLink to="/app/perfil">{{ t('flow.profile') }}</RouterLink></div>
+    </AppFooter>
   </AppLayout>
 </template>

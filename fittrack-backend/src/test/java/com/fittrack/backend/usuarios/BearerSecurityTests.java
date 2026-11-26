@@ -31,8 +31,9 @@ class BearerSecurityTests {
     static class Config {
         @Bean TokenService tokens() { return new TokenService(KEY); }
         @Bean UsuarioRepository usuarios() { return mock(UsuarioRepository.class); }
-        @Bean AccessService access(TokenService t, UsuarioRepository u) { return new AccessService(t, u); }
-        @Bean LoginService login() { return mock(LoginService.class); }
+        @Bean SesionUsuarioRepository sessionRows() { return mock(SesionUsuarioRepository.class); }
+        @Bean AccessService access(TokenService t, UsuarioRepository u, SesionUsuarioRepository s) { return new AccessService(t, u, s); }
+        @Bean LimitesAcceso limites() { return mock(LimitesAcceso.class); }
         @Bean GoogleLoginService google() { return mock(GoogleLoginService.class); }
         @Bean UsuarioService registro() { return mock(UsuarioService.class); }
         @Bean VerificacionCorreoService correo() { return mock(VerificacionCorreoService.class); }
@@ -69,8 +70,11 @@ class BearerSecurityTests {
         usuario.setCorreoVerificado(true);
         var rol = new Rol(); rol.setNombre("USUARIO"); usuario.setRol(rol);
         when(usuarios.findById(7L)).thenReturn(Optional.of(usuario));
+        when(context.getBean(SesionUsuarioRepository.class)
+                .existsByIdSesionAndUsuario_IdUsuarioAndFechaRevocacionIsNullAndFechaExpiracionAfter(eq(1L),eq(7L),any()))
+                .thenReturn(true);
     }
-    String bearer() { return "Bearer " + tokens.accessToken(usuario, Instant.now()); }
+    String bearer() { return "Bearer " + tokens.accessToken(usuario, 1L, Instant.now()); }
 
     @Test void vincularGoogleExigeBearerYUsaSuIdentidad() throws Exception {
         var ruta = "/api/v1/usuarios/google/vincular";
@@ -151,8 +155,8 @@ class BearerSecurityTests {
     }
     @Test void tokensInvalidos() throws Exception {
         for (String header : List.of("Bearer", "Bearer ", "Bearer mal", "Basic abc", "Bearer a.b.c",
-                "Bearer " + tokens.accessToken(usuario, Instant.now().minusSeconds(901)),
-                "Bearer " + new TokenService(KEY + "OTRA").accessToken(usuario, Instant.now())))
+                "Bearer " + tokens.accessToken(usuario, 1L, Instant.now().minusSeconds(901)),
+                "Bearer " + new TokenService(KEY + "OTRA").accessToken(usuario, 1L, Instant.now())))
             mvc.perform(get("/api/v1/usuarios/me").header("Authorization", header))
                     .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.detail").value("Autenticación requerida."));
         mvc.perform(get("/api/v1/usuarios/me").header("Authorization", bearer(), bearer()))

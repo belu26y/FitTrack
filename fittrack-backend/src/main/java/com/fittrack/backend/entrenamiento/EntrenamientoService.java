@@ -62,5 +62,42 @@ public class EntrenamientoService {
         catch (DateTimeException e) { throw EntrenamientoRepository.invalid(); }
         return repository.contextoAutomatico(usuario.idUsuario(), perfiles.consultar(usuario), ZonedDateTime.now(zone));
     }
+    public enum AlcanceProgreso { DIA, SEMANA, MES, HISTORICO, ULTIMO }
+
+    public Map<String,Object> dashboard(long usuario, String zona, AlcanceProgreso alcance, LocalDate fecha, Long ejercicio, Long antes) {
+        LocalDate hoy = date(zona);
+        if (antes != null) {
+            if (antes < 1 || alcance != AlcanceProgreso.HISTORICO || ejercicio != null) throw EntrenamientoRepository.invalid();
+            return Map.of("historial", repository.historialProgreso(usuario, antes));
+        }
+        LocalDate seleccionada = fecha == null ? hoy : fecha;
+        if (seleccionada.isAfter(hoy) || seleccionada.getYear() < 1 || (ejercicio != null && ejercicio < 1))
+            throw EntrenamientoRepository.invalid();
+        if (alcance == AlcanceProgreso.ULTIMO) seleccionada = repository.ultimoDiaCompletado(usuario, hoy);
+        var lunes = seleccionada.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        var mes = seleccionada.withDayOfMonth(1);
+        var inicio = switch (alcance) {
+            case SEMANA -> lunes;
+            case MES -> mes;
+            case HISTORICO -> LocalDate.of(1, 1, 1);
+            default -> seleccionada;
+        };
+        var fin = switch (alcance) {
+            case SEMANA -> lunes.plusDays(6);
+            case MES -> mes.plusMonths(1).minusDays(1);
+            case HISTORICO -> hoy;
+            default -> seleccionada;
+        };
+        if (fin.isAfter(hoy)) fin = hoy;
+        var rango = new ComparacionProgreso.Periodo(inicio, fin);
+        ComparacionProgreso.Ventana comparacion = ejercicio != null ? null : switch (alcance) {
+            case SEMANA -> new ComparacionProgreso.Ventana("semana", new ComparacionProgreso.Periodo(inicio.minusWeeks(1), fin.minusWeeks(1)), rango);
+            case MES -> ComparacionProgreso.meses(seleccionada, hoy);
+            case HISTORICO -> ComparacionProgreso.meses(fecha == null ? repository.ultimoDiaCompletado(usuario, hoy) : seleccionada, hoy);
+            default -> null;
+        };
+        return repository.dashboard(usuario, zona, hoy, alcance, rango, comparacion, ejercicio);
+    }
+
     public Map<String,Object> progress(long u,String zone) { return repository.progress(u,date(zone)); }
 }

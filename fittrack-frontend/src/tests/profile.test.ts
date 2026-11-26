@@ -8,6 +8,8 @@ import { useToastStore } from '../stores/toast'
 import { sessionGuard } from '../router'
 import { i18n } from '../i18n'
 import ProfileView from '../views/ProfileView.vue'
+import PreferencesView from '../views/PreferencesView.vue'
+import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import DashboardView from '../views/DashboardView.vue'
 import { profileErrors } from '../api/profile'
 import type { Profile, ProfileInput } from '../types/profile'
@@ -41,6 +43,7 @@ async function page(path: string, fetch = network(), authenticated = true) {
   if (authenticated) { auth.user = user; auth.accessToken = 'test-access' }
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/app', component: DashboardView, meta: { requiresAuth: true } },
+    { path: '/app/preferencias', component: PreferencesView, meta: { requiresAuth: true } },
     { path: '/app/perfil', component: ProfileView, meta: { requiresAuth: true } },
     { path: '/app/:pathMatch(.*)*', component: { template: '<p>Module</p>' }, meta: { requiresAuth: true } },
     { path: '/login', name: 'login', component: { template: '<p>Login</p>' } },
@@ -76,6 +79,7 @@ it('shows incomplete onboarding without blocking overview and allows completing 
   expect(store.deferred).toBe(true)
   expect(view.find('.profile-invitation').exists()).toBe(false)
   expect(view.find('.today-panel').exists()).toBe(true)
+  expect(view.get('.today-panel a[href="/app/perfil"]').text()).toBe('Completar perfil')
 })
 it('complete later from profile navigates to overview without a redirect loop', async () => {
   const { view, router } = await page('/app/perfil')
@@ -253,6 +257,23 @@ it('clears success notifications when logging out', async () => {
 })
 
 
+it('keeps profile personal and opens training and account options from Preferences', async () => {
+  const { view, router } = await page('/app/perfil', network(complete))
+  expect(view.find('.profile-form').exists()).toBe(true)
+  expect(view.find('details').exists()).toBe(false)
+  expect(view.text()).not.toContain('Vincular cuenta de Google')
+  await view.get('.preferences-trigger').trigger('click')
+  const settings = view.get('.preferences-popover a[href="/app/preferencias"]')
+  await settings.trigger('click')
+  await flushPromises()
+  expect(router.currentRoute.value.path).toBe('/app/preferencias')
+  expect(view.find('.preferences-popover').exists()).toBe(false)
+  expect(view.findAll('details')).toHaveLength(2)
+  expect(view.get('#account-access').text()).toBe('Cuenta y acceso')
+  await view.get('section[aria-labelledby="account-access"] button').trigger('click')
+  expect(view.getComponent(GoogleSignIn).props('linking')).toBe(true)
+})
+
 it('loads and saves voluntary training preferences without submitting the main profile', async () => {
   const standard = network(complete)
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
@@ -261,7 +282,7 @@ it('loads and saves voluntary training preferences without submitting the main p
       ? JSON.parse(init.body as string) : { inicioGradual: false, limitarEquipo: false, equipos: [] })
     return standard(url, init)
   })
-  const { view } = await page('/app/perfil', fetch)
+  const { view } = await page('/app/preferencias', fetch)
   const details = view.get('details')
   details.element.setAttribute('open', '')
   await details.trigger('toggle'); await flushPromises()
@@ -277,7 +298,7 @@ it('loads and saves voluntary training preferences without submitting the main p
   expect(details.get('[role="status"]').text()).toBe('Cambios guardados correctamente')
 })
 
-it.each([['es', 'Evaluación inicial de entrenamiento'], ['en', 'Initial training assessment']] as const)('saves optional exercise declarations and withdraws them in %s', async (locale, title) => {
+it.each([['es', 'Ejercicios que ya conoces'], ['en', 'Exercises you know']] as const)('saves optional exercise declarations and withdraws them in %s', async (locale, title) => {
   i18n.global.locale.value = locale
   let stored: unknown[] = []
   const standard = network(complete)
@@ -289,7 +310,7 @@ it.each([['es', 'Evaluación inicial de entrenamiento'], ['en', 'Initial trainin
     }
     return standard(url, init)
   })
-  const { view } = await page('/app/perfil', fetch)
+  const { view } = await page('/app/preferencias', fetch)
   expect(view.text()).toContain(title)
   const details = view.get('.training-assessment')
   details.element.setAttribute('open', '')
@@ -308,7 +329,7 @@ it.each([['es', 'Evaluación inicial de entrenamiento'], ['en', 'Initial trainin
   await details.get('.assessment-entry button').trigger('click')
   await details.get('form').trigger('submit'); await flushPromises()
   expect(stored).toEqual([])
-  expect(view.find('#profile-genero').exists()).toBe(true)
+  expect(view.find('#profile-genero').exists()).toBe(false)
 })
 it('preserves assessment entries on failed save and allows retry', async () => {
   const standard = network(complete)
@@ -321,7 +342,7 @@ it('preserves assessment entries on failed save and allows retry', async () => {
     }
     return standard(url, init)
   })
-  const { view } = await page('/app/perfil', fetch)
+  const { view } = await page('/app/preferencias', fetch)
   const details = view.get('.training-assessment')
   details.element.setAttribute('open', '')
   await details.trigger('toggle'); await flushPromises()

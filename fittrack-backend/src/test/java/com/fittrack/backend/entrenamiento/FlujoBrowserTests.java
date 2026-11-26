@@ -41,7 +41,7 @@ class FlujoBrowserTests {
     Map<String,Object> identity(long id) {
         return tx.execute(s -> {
             var u=usuarios.findById(id).orElseThrow();
-            return Map.of("accessToken",tokens.accessToken(u,Instant.now()),"refreshToken","BROWSER-QA-ONLY","tipoToken","Bearer",
+            return Map.of("accessToken",com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,u),"refreshToken","BROWSER-QA-ONLY","tipoToken","Bearer",
                 "usuario",Map.of("idUsuario",id,"correo",u.getCorreo(),"rol","USUARIO"));
         });
     }

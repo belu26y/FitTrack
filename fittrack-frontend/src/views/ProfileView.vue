@@ -2,10 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import TrainingProfilePreferences from '../components/TrainingProfilePreferences.vue'
-import TrainingAssessment from '../components/TrainingAssessment.vue'
 import AppLayout from '../layouts/AppLayout.vue'
-import GoogleSignIn from '../components/auth/GoogleSignIn.vue'
 import { ApiError } from '../api/client'
 import { getGoals, localDate, profileErrors, profileGenders } from '../api/profile'
 import { useProfileStore } from '../stores/profile'
@@ -21,7 +18,6 @@ const loadError = ref(false)
 const submitted = ref(false)
 const error = ref('')
 const result = ref<HTMLElement | null>(null)
-const showGoogleLink = ref(false)
 let alive = true
 const form = reactive<ProfileInput>({ nombre: '', apellidos: '', nombreUsuario: '', fechaNacimiento: '', estaturaCm: null, pesoKg: null, nivelExperiencia: null, disponibilidadSemanal: null, idsObjetivos: [], genero: null })
 const personalFields = ['nombre', 'apellidos', 'nombreUsuario', 'fechaNacimiento'] as const
@@ -166,7 +162,7 @@ onUnmounted(() => { alive = false })
         {{ t(error) }}
       </p>
       <div class="profile-actions">
-        <button class="primary" type="submit" :disabled="store.saving">
+        <button class="primary" type="submit" :aria-busy="store.saving" :disabled="store.saving">
           {{ t(store.saving ? 'profile.saving' : 'profile.save') }}
         </button>
         <button class="text-button" type="button" :disabled="store.saving" @click="later">
@@ -174,13 +170,5 @@ onUnmounted(() => { alive = false })
         </button>
       </div>
     </form>
-    <TrainingProfilePreferences v-if="ready" />
-    <TrainingAssessment v-if="ready" />
-    <section>
-      <button class="text-button" type="button" :aria-expanded="showGoogleLink" @click="showGoogleLink = !showGoogleLink">
-        {{ t('google.link') }}
-      </button>
-      <GoogleSignIn v-if="showGoogleLink" linking />
-    </section>
   </AppLayout>
 </template>

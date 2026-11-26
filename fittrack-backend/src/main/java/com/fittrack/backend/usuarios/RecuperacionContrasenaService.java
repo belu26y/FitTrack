@@ -42,10 +42,11 @@ public class RecuperacionContrasenaService {
     record Notificacion(String correo) {
         @Override public String toString() { return "Notificacion[contenido protegido]"; }
     }
+    long esperaSegundos() { return cooldown.toSeconds() + (cooldown.getNano() == 0 ? 0 : 1); }
     @Transactional
     public void solicitar(String direccion) {
         var usuario = usuarios.findByCorreo(direccion.trim().toLowerCase(java.util.Locale.ROOT)).orElse(null);
-        if (usuario == null || usuario.getContrasenaHash() == null) return;
+        if (usuario == null || usuario.getEstado() != EstadoUsuario.ACTIVO || usuario.getContrasenaHash() == null) return;
         var ahora = OffsetDateTime.now(ZoneOffset.UTC);
         var anteriores = repositorio.findByUsuarioOrderByFechaCreacionDesc(usuario);
         if (!anteriores.isEmpty() && anteriores.getFirst().getFechaCreacion().plus(cooldown).isAfter(ahora)) return;
@@ -67,7 +68,7 @@ public class RecuperacionContrasenaService {
         var token = pendientes.stream().filter(t -> t.getTokenHash().equals(hash)).findFirst()
                 .orElseThrow(RecuperacionContrasenaService::invalido);
         var ahora = OffsetDateTime.now(ZoneOffset.UTC);
-        if (usuario.getContrasenaHash() == null || !token.activo(ahora)) throw invalido();
+        if (usuario.getEstado() != EstadoUsuario.ACTIVO || usuario.getContrasenaHash() == null || !token.activo(ahora)) throw invalido();
         String password = PasswordConfig.normalizar(solicitud.nuevaContrasena());
         blocklist.validar(password);
         usuario.setContrasenaHash(encoder.encode(password));

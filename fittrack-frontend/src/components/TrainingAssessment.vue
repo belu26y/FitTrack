@@ -55,7 +55,6 @@ async function save() {
   <details class="training-assessment" @toggle="($event.target as HTMLDetailsElement).open && load()">
     <summary>{{ t('assessment.title') }}</summary>
     <p>{{ t('assessment.help') }}</p>
-    <p>{{ t('assessment.preferences') }}</p>
     <form v-if="data" @submit.prevent="save">
       <fieldset :disabled="busy">
         <legend>{{ t('assessment.declarations') }}</legend>

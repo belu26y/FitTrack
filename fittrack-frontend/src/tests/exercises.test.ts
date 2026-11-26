@@ -57,6 +57,25 @@ async function fill(view: VueWrapper) {
 }
 function button(view: VueWrapper, text: string) { return view.findAll('button').find(b => b.text() === text)! }
 
+it.each(['es', 'en'] as const)('puts Other last and keeps multiple selections in %s', async locale => {
+  i18n.global.locale.value = locale
+  const base = network()
+  const fetch = vi.fn((url: string, init?: RequestInit) => url.endsWith('/metadata')
+    ? Promise.resolve(reply({ ...meta, equipamientos: [
+      { id: 4, codigo: 'OTRO', nombre: 'Otro' }, equipment, { id: 6, codigo: 'BANCO', nombre: 'Banco' },
+    ] }))
+    : base(url, init))
+  const { view } = await page('/app/ejercicios/nuevo', fetch)
+  const options = view.findAll<HTMLInputElement>('#exercise-equipamientos input')
+  expect(options.map(option => option.element.value)).toEqual(['2', '6', '4'])
+  expect(view.findAll('#exercise-equipamientos label').at(-1)?.text()).toBe(locale === 'es' ? 'Otro' : 'Other')
+  await fill(view)
+  await options[1]!.setValue(true)
+  await view.get('form').trigger('submit'); await flushPromises()
+  const write = fetch.mock.calls.find(([, request]) => request?.method === 'POST')!
+  expect(JSON.parse(write[1]!.body as string).equipamientos).toEqual([2, 6])
+})
+
 it('loads paginated cards with Bearer and a visual fallback', async () => {
   const { view, fetch } = await page()
   expect(view.text()).toContain('25 ejercicios'); expect(view.findAll('.exercise-card')).toHaveLength(1)
@@ -112,12 +131,93 @@ it('creates a custom exercise without a client user id', async () => {
   expect(call[1]!.body).not.toContain('idUsuario'); expect(router.currentRoute.value.path).toBe('/app/ejercicios/5')
   expect(view.text()).toContain('Ejercicio guardado correctamente')
 })
+it('validates, saves, reopens and removes the custom equipment name', async () => {
+  const other = { id: 4, codigo: 'OTRO', nombre: 'Otro' }
+  const base = network(true)
+  let stored: Exercise = { ...exercise, editable: true, origen: 'PERSONALIZADO' }
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = new URL(url).pathname
+    if (path.endsWith('/metadata')) return reply({ ...meta, equipamientos: [other, equipment] })
+    if (init?.method === 'POST' || init?.method === 'PUT') {
+      const draft: ExerciseInput = JSON.parse(init.body as string)
+      stored = { ...stored, nombre: draft.nombre, descripcion: draft.descripcion, otroEquipamiento: draft.otroEquipamiento ?? null,
+        equipamientos: [equipment, other].filter(option => draft.equipamientos.includes(option.id)) }
+      return reply(stored)
+    }
+    if (path.endsWith('/ejercicios/5')) return reply(stored)
+    return base(url, init)
+  })
+  const { view, router } = await page('/app/ejercicios/nuevo', fetch)
+  await fill(view)
+  expect(view.find('#exercise-other-equipment').exists()).toBe(false)
+  await view.get('#exercise-equipamientos input[value="4"]').setValue(true)
+  const field = view.get<HTMLInputElement>('#exercise-other-equipment')
+  expect(field.attributes('placeholder')).toBe('Escribe el nombre del equipamiento')
+  for (const invalid of ['   ', ' Barra ', ' Barbell ', 'x'.repeat(101)]) {
+    await field.setValue(invalid)
+    await view.get('form').trigger('submit')
+    expect(view.get('#error-other-equipment').text()).toContain('100 caracteres')
+  }
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+  await field.setValue('  Trineo   de arrastre ')
+  await view.get('#exercise-descripcion').setValue('Empuja con control.')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(stored.otroEquipamiento).toBe('Trineo de arrastre')
+  expect(stored.equipamientos.map(e => e.id)).toEqual([2, 4])
+  expect(view.get('dl').text()).toContain('Barra, Otro (Trineo de arrastre)')
+  await router.push('/app/ejercicios'); await router.push('/app/ejercicios/5'); await flushPromises()
+  expect(view.findAll('.exercise-detail h2 ~ p').map(p => p.text())).toEqual(expect.arrayContaining([
+    'Empuja con control.', 'Equipamiento: Otro (Trineo de arrastre)',
+  ]))
+  i18n.global.locale.value = 'en'; await flushPromises()
+  expect(view.get('dl').text()).toContain('Barbell, Other (Trineo de arrastre)')
+  expect(view.get('.exercise-detail').text()).toContain('Equipment: Other (Trineo de arrastre)')
+  i18n.global.locale.value = 'es'; await flushPromises()
+  await button(view, 'Editar ejercicio').trigger('click'); await flushPromises()
+  expect(view.get<HTMLInputElement>('#exercise-other-equipment').element.value).toBe('Trineo de arrastre')
+  await view.get('#exercise-other-equipment').setValue('Landmine')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(stored.otroEquipamiento).toBe('Landmine')
+  expect(stored.descripcion).toBe('Empuja con control.')
+  expect(view.get('.exercise-detail').text()).toContain('Equipamiento: Otro (Landmine)')
+  await button(view, 'Editar ejercicio').trigger('click'); await flushPromises()
+  await view.get('#exercise-equipamientos input[value="4"]').setValue(false)
+  expect(view.find('#exercise-other-equipment').exists()).toBe(false)
+  await view.get('form').trigger('submit'); await flushPromises()
+  const write = fetch.mock.calls.filter(([, init]) => init?.method === 'PUT').at(-1)!
+  expect(JSON.parse(write[1]!.body as string)).not.toHaveProperty('otroEquipamiento')
+  expect(stored.equipamientos.map(e => e.id)).toEqual([2])
+  expect(view.get('dl').text()).not.toContain('Landmine')
+  stored = { ...stored, equipamientos: [equipment, other] }
+  await router.push('/app/ejercicios'); await router.push('/app/ejercicios/5'); await flushPromises()
+  expect(view.get('dl').text()).toContain('Barra, Otro')
+  expect(view.get('dl').text()).not.toContain('Otro (')
+  expect(view.get('.exercise-detail').text()).not.toContain('Equipamiento:')
+})
 it('validates required fields before sending and disallows overlapping muscles', async () => {
   const { view, fetch } = await page('/app/ejercicios/nuevo')
   await view.get('form').trigger('submit'); await flushPromises()
   expect(fetch).toHaveBeenCalledTimes(2); expect(view.get('#exercise-nombre').attributes('aria-invalid')).toBe('true')
   await view.get('#exercise-principales input').setValue(true)
   expect(view.get('#exercise-secundarios input').attributes('disabled')).toBeDefined()
+})
+it('reports an unconfirmed custom equipment name and retries without creating a duplicate', async () => {
+  const other = { id: 4, codigo: 'OTRO', nombre: 'Otro' }
+  const base = network()
+  const fetch = vi.fn((url: string, init?: RequestInit) => url.endsWith('/metadata')
+    ? Promise.resolve(reply({ ...meta, equipamientos: [equipment, other] }))
+    : init?.method === 'POST' ? Promise.resolve(reply({ ...exercise, equipamientos: [equipment, other] }, 201)) : base(url, init))
+  const { view, router } = await page('/app/ejercicios/nuevo', fetch)
+  await fill(view)
+  await view.get('#exercise-equipamientos input[value="4"]').setValue(true)
+  await view.get('#exercise-other-equipment').setValue('Máquina de glúteos')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(view.get('[role="alert"]').text()).toContain('No pudimos confirmar que se guardó el nombre')
+  expect(view.text()).not.toContain('Ejercicio guardado correctamente')
+  expect(router.currentRoute.value.path).toBe('/app/ejercicios/nuevo')
+  await view.get('form').trigger('submit'); await flushPromises()
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
+  expect(fetch.mock.calls.find(([, init]) => init?.method === 'PUT')?.[0]).toMatch(/\/ejercicios\/5$/)
 })
 it('edits an owned exercise and uses PUT', async () => {
   const { view, fetch } = await page('/app/ejercicios/5', network(true))

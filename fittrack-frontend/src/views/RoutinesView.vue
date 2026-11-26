@@ -2,11 +2,13 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '../layouts/AppLayout.vue'
+import { useToastStore } from '../stores/toast'
 import { useMlReadiness } from '../api/mlReadiness'
 import { archiveRoutine, canonicalDays, emptyDays, getPlan, getRoutines, savePlan, type Plan, type RoutineSummary } from '../api/training'
 const { t } = useI18n()
+const toast = useToastStore()
 const routines = ref<RoutineSummary[]>([]), plan = ref<Plan>({ dias: emptyDays() })
-const loading = ref(true), error = ref(''), saving = ref(false), confirm = ref<number>(), saved = ref(false)
+const loading = ref(true), error = ref(''), saving = ref<false | 'plan' | 'archive'>(false), confirm = ref<number>()
 let alive = true
 async function load() {
   loading.value = true; error.value = ''
@@ -15,14 +17,20 @@ async function load() {
   finally { if (alive) loading.value = false }
 }
 async function save() {
-  saving.value = true; error.value = ''; saved.value = false
-  try { const savedPlan = await savePlan({ nombre: plan.value.nombre || t('flow.weeklyPlan'), dias: plan.value.dias.map(d => ({ ...d, descanso: d.idRutina === null })) }); plan.value = { ...savedPlan, dias: canonicalDays(savedPlan) }; saved.value = true }
+  if (saving.value) return
+  saving.value = 'plan'; error.value = ''
+  if (toast.message === 'flow.saved') toast.clear()
+  try {
+    const savedPlan = await savePlan({ nombre: plan.value.nombre || t('flow.weeklyPlan'), dias: plan.value.dias.map(d => ({ ...d, descanso: d.idRutina === null })) })
+    plan.value = { ...savedPlan, dias: canonicalDays(savedPlan) }
+    if (alive) toast.show('flow.saved', 3000)
+  }
   catch { error.value = 'flow.saveError' }
   finally { saving.value = false }
 }
 async function archive() {
-  if (!confirm.value) return
-  saving.value = true
+  if (!confirm.value || saving.value) return
+  saving.value = 'archive'
   try { await archiveRoutine(confirm.value); confirm.value = undefined; await load() } catch { error.value = 'flow.saveError' }
   finally { saving.value = false }
 }
@@ -51,12 +59,11 @@ onMounted(() => { void load(); ml.start() }); onUnmounted(() => { alive = false 
       <section class="flow-panel">
         <h2>{{ t('flow.weeklyPlan') }}</h2><form @submit.prevent="save">
           <div class="week-grid">
-            <label v-for="d in plan.dias" :key="d.dia">{{ t(`flow.days.${d.dia}`) }}<select v-model="d.idRutina" :disabled="saving"><option :value="null">{{ t('flow.rest') }}</option><option v-for="r in routines" :key="r.id" :value="r.id">{{ r.nombre }}</option></select></label>
-          </div><button class="primary" :disabled="saving">
-            {{ t('flow.savePlan') }}
-          </button><p v-if="saved" role="status">
-            {{ t('flow.saved') }}
-          </p>
+            <label v-for="d in plan.dias" :key="d.dia">{{ t(`flow.days.${d.dia}`) }}<select v-model="d.idRutina" :disabled="!!saving"><option :value="null">{{ t('flow.rest') }}</option><option v-for="r in routines" :key="r.id" :value="r.id">{{ r.nombre }}</option></select></label>
+          </div><button class="primary plan-save" :disabled="!!saving" :aria-busy="saving === 'plan'">
+            {{ t(saving === 'plan' ? 'ex.saving' : 'flow.savePlan') }}
+          </button>
+          <span class="sr-only" role="status">{{ saving === 'plan' ? t('ex.saving') : '' }}</span>
         </form>
       </section>
       <p v-if="!routines.length" class="flow-panel">
@@ -71,13 +78,12 @@ onMounted(() => { void load(); ml.start() }); onUnmounted(() => { alive = false 
         </article>
       </div>
       <section v-if="confirm" class="flow-panel" role="group" :aria-label="t('flow.archive')">
-        <p>{{ t('flow.archiveWarning') }}</p><button class="primary" :disabled="saving" @click="archive">
+        <p>{{ t('flow.archiveWarning') }}</p><button class="primary" :disabled="!!saving" :aria-busy="saving === 'archive'" @click="archive">
           {{ t('ex.confirm') }}
         </button> <button class="secondary" @click="confirm = undefined">
           {{ t('ex.cancel') }}
         </button>
       </section>
-      <RouterLink class="text-button" to="/app/ejercicios">{{ t('flow.catalog') }}</RouterLink>
     </template>
   </AppLayout>
 </template>

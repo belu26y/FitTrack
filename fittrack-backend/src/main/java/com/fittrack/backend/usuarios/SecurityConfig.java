@@ -9,6 +9,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -40,8 +41,9 @@ public class SecurityConfig {
                                 "/api/v1/usuarios/reenviar-verificacion",
                                 "/api/v1/usuarios/contrasena/recuperacion/solicitar",
                                 "/api/v1/usuarios/contrasena/recuperacion/restablecer",
-                                "/api/v1/usuarios/token/refresh", "/api/v1/usuarios/logout").permitAll()
+                                "/api/v1/usuarios/token/refresh", "/api/v1/usuarios/logout", "/api/v1/ayuda").permitAll()
                         .requestMatchers(HttpMethod.GET, "/verificar-correo.html", "/verificar-correo.js").permitAll()
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .addFilterBefore(new BearerFilter(access), UsernamePasswordAuthenticationFilter.class).build();
     }
@@ -62,6 +64,7 @@ public class SecurityConfig {
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+        config.setExposedHeaders(List.of(HttpHeaders.RETRY_AFTER));
         config.setAllowCredentials(false);
         var source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);

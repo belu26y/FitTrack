@@ -28,7 +28,7 @@ class LoginTests {
     @BeforeEach
     void preparar() {
         usuarios = mock(UsuarioRepository.class);
-        sesiones = mock(SesionUsuarioRepository.class);
+        sesiones = mock(SesionUsuarioRepository.class); SesionFixture.asignarIds(sesiones);
         var encoder = new PasswordConfig().passwordEncoder();
         tokens = new TokenService(SECRET);
         servicio = new LoginService(usuarios, sesiones, encoder, tokens, Duration.ofDays(30), 10, Duration.ofMinutes(15));
@@ -41,7 +41,9 @@ class LoginTests {
         rol.setNombre("USUARIO");
         usuario.setRol(rol);
         when(usuarios.findByCorreo("usuario@ejemplo.com")).thenReturn(Optional.of(usuario));
-        mvc = MockMvcBuilders.standaloneSetup(new LoginController(servicio)).build();
+        var limites = mock(LimitesAcceso.class);
+        when(limites.ingresar(any(), anyString())).thenAnswer(call -> servicio.login(call.getArgument(0)));
+        mvc = MockMvcBuilders.standaloneSetup(new LoginController(limites, new OrigenSolicitud("", "", "none"))).build();
     }
 
     private LoginResponse login() {
@@ -151,7 +153,7 @@ class LoginTests {
         var jwt = NimbusJwtDecoder.withSecretKey(new SecretKeySpec(SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA256"))
                 .build().decode(respuesta.accessToken());
         assertEquals("HS256", jwt.getHeaders().get("alg"));
-        assertEquals(Set.of("sub", "correo", "rol", "iat", "exp", "jti"), jwt.getClaims().keySet());
+        assertEquals(Set.of("sub", "correo", "rol", "iat", "exp", "jti", "versionAcceso", "sid"), jwt.getClaims().keySet());
         assertEquals("1", jwt.getSubject());
         assertEquals(usuario.getCorreo(), jwt.getClaimAsString("correo"));
         assertEquals("USUARIO", jwt.getClaimAsString("rol"));

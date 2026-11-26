@@ -14,9 +14,10 @@ public class RecuperacionContrasenaController {
     private final RecuperacionContrasenaService servicio;
     public RecuperacionContrasenaController(RecuperacionContrasenaService servicio) { this.servicio = servicio; }
     @PostMapping("/solicitar")
-    public Map<String, String> solicitar(@Valid @RequestBody ReenvioRequest solicitud) {
+    public Map<String, Object> solicitar(@Valid @RequestBody ReenvioRequest solicitud) {
         servicio.solicitar(solicitud.correo());
-        return Map.of("mensaje", "Si existe una cuenta local asociada al correo, se enviaron instrucciones para restablecer la contraseña.");
+        return Map.of("mensaje", "Si existe una cuenta local asociada al correo, se enviaron instrucciones para restablecer la contraseña.",
+                "esperaSegundos", servicio.esperaSegundos());
     }
     @PostMapping("/restablecer")
     public Map<String, String> restablecer(@Valid @RequestBody RestablecimientoRequest solicitud) {

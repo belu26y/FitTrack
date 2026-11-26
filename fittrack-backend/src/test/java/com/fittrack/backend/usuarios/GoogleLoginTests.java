@@ -33,7 +33,7 @@ class GoogleLoginTests {
         google = mock(GoogleIdentityService.class);
         identidades = mock(IdentidadFederadaRepository.class);
         usuarios = mock(UsuarioRepository.class); roles = mock(RolRepository.class);
-        sesiones = mock(SesionUsuarioRepository.class); tokens = new TokenService(SECRET);
+        sesiones = mock(SesionUsuarioRepository.class); SesionFixture.asignarIds(sesiones); tokens = new TokenService(SECRET);
         local = new LoginService(usuarios, sesiones, new PasswordConfig().passwordEncoder(), tokens,
                 Duration.ofDays(30), 10, Duration.ofMinutes(15));
         servicio = new GoogleLoginService(google, identidades, usuarios, roles, local);
@@ -58,6 +58,7 @@ class GoogleLoginTests {
     private Usuario vincular() {
         Usuario u = new Usuario(); u.setCorreo("original@example.com"); u.setRol(rol);
         ReflectionTestUtils.setField(u, "idUsuario", 9L);
+        when(usuarios.findByIdForUpdate(9L)).thenReturn(Optional.of(u));
         var id = new IdentidadFederada(u, new GoogleIdentityClaims("google-sub-123", u.getCorreo(), true, null),
                 OffsetDateTime.now().minusDays(1));
         when(identidades.findByProveedorAndSubjectProveedor(ProveedorIdentidad.GOOGLE, "google-sub-123"))
@@ -141,6 +142,7 @@ class GoogleLoginTests {
     }
     @Test void vinculaUnaVezYLuegoEntraConElMismoUsuario() {
         var usuario = prepararVinculacion();
+        when(usuarios.findByIdForUpdate(9L)).thenReturn(Optional.of(usuario));
         servicio.vincular(cuenta(), "password-test", ORIGINAL);
         var captura = ArgumentCaptor.forClass(IdentidadFederada.class);
         verify(identidades).saveAndFlush(captura.capture());
@@ -211,7 +213,9 @@ class GoogleLoginTests {
         var u = vincular(); when(usuarios.findByCorreo(u.getCorreo())).thenReturn(Optional.of(u));
         var encoder = spy(new PasswordConfig().passwordEncoder());
         var login = new LoginService(usuarios, sesiones, encoder, tokens, Duration.ofDays(30), 10, Duration.ofMinutes(15));
-        MockMvcBuilders.standaloneSetup(new LoginController(login)).build().perform(post("/api/v1/usuarios/login")
+        var limites = mock(LimitesAcceso.class);
+        when(limites.ingresar(any(), anyString())).thenAnswer(call -> login.login(call.getArgument(0)));
+        MockMvcBuilders.standaloneSetup(new LoginController(limites, new OrigenSolicitud("", "", "none"))).build().perform(post("/api/v1/usuarios/login")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"correo\":\"original@example.com\",\"contrasena\":\"x\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.detail").value("Credenciales inválidas."));
         verify(encoder).matches(eq("x"), startsWith("$argon2id$")); verifyNoInteractions(sesiones);

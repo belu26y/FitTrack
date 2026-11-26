@@ -74,6 +74,7 @@ class RecuperacionContrasenaTests {
     }
     @Test void respuestaIdenticaLocalAusenteGoogleVerificadoYCooldown() throws Exception {
         String respuesta = solicitar(usuario.getCorreo());
+        assertTrue(respuesta.contains("\"esperaSegundos\":60"));
         clearInvocations(repositorio, eventos);
         assertEquals(respuesta, solicitar("ausente@example.com"));
         verifyNoInteractions(repositorio, eventos);

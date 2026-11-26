@@ -301,9 +301,6 @@ input::placeholder {
   font-weight:650;
   min-height:48px
 }
-.primary:hover:not(:disabled) {
-  filter:brightness(1.1)
-}
 .submit {
   width:100%;
   justify-content:space-between;
@@ -607,6 +604,7 @@ input::placeholder {
 .card-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
 .card-toolbar .eyebrow { font-size:10px; max-width:70%; }
 .shell-tools { display:flex; align-items:center; gap:20px; }
+.admin-entry { display:flex; align-items:center; justify-content:center; min-height:44px; padding:8px 16px; text-align:center; }
 .app-nav { align-items:center; }
 .preferences { position:relative; flex-shrink:0; }
 .preferences-trigger { display:grid; place-items:center; width:42px; height:42px; border:1px solid var(--line); border-radius:12px; background:var(--surface-secondary); color:var(--accent); }
@@ -802,3 +800,65 @@ progress { display:block; accent-color:var(--cta); width:100%; height:18px; marg
 .app-links .nav-label { display:inline; }.app-links a[aria-current=page] { font-weight:800; }
 @media(min-width:901px) { .app-sidebar .app-links { min-height:0; }.authenticated-layout .dashboard { min-width:0; }.app-sidebar .shell-tools { padding-top:16px; border-top:1px solid var(--line); } }
 @media(max-width:900px) { .app-links .nav-icon { display:none; }.app-links a[aria-current=page] { box-shadow:inset 0 -3px var(--accent); }.mobile-shortcuts a[aria-current=page] { text-decoration:underline; text-underline-offset:4px; } }
+
+html:has(.finish-dialog[open]) { overflow: hidden; }
+.finish-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-accent);
+  border-radius: 1rem;
+  background: var(--elevated);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.finish-dialog::backdrop { background: rgb(11 14 27 / 54%); }
+.finish-dialog header, .finish-actions { display: flex; align-items: center; gap: .75rem; }
+.finish-dialog header { justify-content: space-between; }
+.finish-dialog h2 { margin: 0; }
+.finish-dismiss { min-width: 44px; min-height: 44px; padding: .25rem; font-size: 1.25rem; }
+.finish-actions { flex-wrap: wrap; justify-content: flex-end; }
+@media (prefers-reduced-motion: no-preference) {
+  .finish-dialog, .finish-dialog::backdrop {
+    opacity: 0;
+    transition: opacity .18s ease, display .18s allow-discrete, overlay .18s allow-discrete;
+  }
+  .finish-dialog[open], .finish-dialog[open]::backdrop { opacity: 1; }
+  @starting-style {
+    .finish-dialog[open], .finish-dialog[open]::backdrop { opacity: 0; }
+  }
+}
+
+/* Shared feedback for actions. Persistent selection stays with each control. */
+:where(button, input:is([type="button"],[type="submit"],[type="reset"]), [role="button"], summary,
+       a:is(.primary,.secondary,.back-link,.sidebar-brand), .app-links a, .mobile-shortcuts a) {
+  transition:background-color .16s,color .16s,border-color .16s,filter .16s;
+}
+@media (hover:hover) {
+  :where(button, input:is([type="button"],[type="submit"],[type="reset"]), [role="button"], summary,
+         a:is(.primary,.secondary,.back-link,.sidebar-brand), .app-links a, .mobile-shortcuts a):hover:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+    filter:brightness(1.08);
+  }
+}
+:where(button, input:is([type="button"],[type="submit"],[type="reset"]), [role="button"], summary,
+       a:is(.primary,.secondary,.back-link,.sidebar-brand), .app-links a, .mobile-shortcuts a):active:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+  filter:brightness(.8);
+  transition-duration:0s;
+}
+:where(button, input:is([type="button"],[type="submit"],[type="reset"]), [role="button"])[aria-busy="true"] {
+  filter:brightness(.84);
+  opacity:1;
+  cursor:progress;
+}
+.primary[aria-busy="true"],
+.primary:active:not(:disabled,[aria-disabled="true"],[aria-busy="true"]) {
+  background-color:color-mix(in srgb,var(--cta) 88%,black);
+  filter:none;
+}
+:where(input[type="file"]:not(:disabled)):active::file-selector-button { filter:brightness(.8); }
+[role="button"]:focus-visible { outline:3px solid var(--focus); outline-offset:4px; }

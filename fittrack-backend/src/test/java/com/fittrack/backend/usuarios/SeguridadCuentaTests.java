@@ -25,7 +25,7 @@ class SeguridadCuentaTests {
         encoder = new PasswordConfig().passwordEncoder();
         blocklist = new PasswordBlocklistService();
         usuarios = mock(UsuarioRepository.class);
-        sesiones = mock(SesionUsuarioRepository.class);
+        sesiones = mock(SesionUsuarioRepository.class); SesionFixture.asignarIds(sesiones);
         usuario = new Usuario();
         org.springframework.test.util.ReflectionTestUtils.setField(usuario, "idUsuario", 1L);
         usuario.setCorreo("test@example.com");

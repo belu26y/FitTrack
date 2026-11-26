@@ -81,7 +81,7 @@ class RondaPostgresTests {
     long createUser() {
         return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
     }
-    String bearer(long id) { return tx.execute(s -> "Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now())); }
+    String bearer(long id) { return tx.execute(s -> "Bearer "+com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,usuarios.findById(id).orElseThrow())); }
 
     String routineBody() {
         long e=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);

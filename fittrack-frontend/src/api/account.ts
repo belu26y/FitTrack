@@ -5,7 +5,7 @@ const base = '/api/v1/usuarios'
 export const register = (correo: string, contrasena: string) => request<Registration>(`${base}/registro`, post({ correo, contrasena }))
 export const resendVerification = (correo: string) => request<Message>(`${base}/reenviar-verificacion`, post({ correo }))
 export const verifyEmail = (token: string) => request<Message>(`${base}/verificar-correo`, post({ token }))
-export const recoverPassword = (correo: string) => request<Message>(`${base}/contrasena/recuperacion/solicitar`, post({ correo }))
+export const recoverPassword = (correo: string) => request<Message & { esperaSegundos?: number }>(`${base}/contrasena/recuperacion/solicitar`, post({ correo }))
 export const resetPassword = (token: string, nuevaContrasena: string) => request<Message>(`${base}/contrasena/recuperacion/restablecer`, post({ token, nuevaContrasena }))
 export const validEmail = (value: string) => value.trim().length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 export const normalizePassword = (value: string) => value.normalize('NFC')

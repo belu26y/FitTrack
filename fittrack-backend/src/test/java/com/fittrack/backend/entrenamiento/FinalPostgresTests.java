@@ -122,7 +122,7 @@ class FinalPostgresTests {
     long createUser() {
         return jdbc.queryForObject("INSERT INTO usuarios(id_rol,correo,contrasena_hash,correo_verificado) SELECT id_rol,?,'TEST-NOT-A-CREDENTIAL',true FROM roles WHERE nombre='USUARIO' RETURNING id_usuario",Long.class,UUID.randomUUID()+"@example.test");
     }
-    String bearer(long id) { return tx.execute(s -> "Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now())); }
+    String bearer(long id) { return tx.execute(s -> "Bearer "+com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,usuarios.findById(id).orElseThrow())); }
 
     String routineBody() {
         long e=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
@@ -686,6 +686,73 @@ class FinalPostgresTests {
         write("POST",auto.replace("America/La_Paz","NoExiste"),solicitud).andExpect(status().isBadRequest());
     }
 
+    @Test void dashboardsUsanEntrenamientosCompletadosYAislanUsuarios() throws Exception {
+        var base = LocalDate.now(java.time.ZoneId.of("America/La_Paz")).withDayOfMonth(1).minusMonths(4);
+        var mes = base.plusMonths(1);
+        var fechas = List.of(base.plusDays(1), base.plusDays(3), mes.plusDays(1), mes.plusDays(3), mes.plusDays(4), mes.plusDays(5));
+        for (int i=0; i<fechas.size(); i++) {
+            long sesion = start();
+            int reps = i==2 || i==3 ? 12 : 10;
+            String carga = i==4 ? "55.12" : i==5 ? "18" : "20";
+            String unidad = i==4 ? "LB" : "KG";
+            write("PUT", seriesPath(sesion, exercise(sesion), 1),
+                "{\"repeticiones\":"+reps+",\"carga\":"+carga+",\"unidad\":\""+unidad+"\"}").andExpect(status().isOk());
+            write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?", fechas.get(i),sesion);
+            jdbc.update("""
+                INSERT INTO configuraciones_carga_serie(id_serie,id_equipamiento,configuracion,convencion)
+                SELECT id_serie,?,'Prueba','TOTAL' FROM series_entrenamiento WHERE id_sesion_ejercicio=?
+                """,equipment,exercise(sesion));
+        }
+        String path="/api/v1/progreso/dashboard";
+        mvc.perform(get(path).param("fecha",fechas.get(2).toString()).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totales.series").value(1))
+            .andExpect(jsonPath("$.totales.repeticiones").value(12))
+            .andExpect(jsonPath("$.ejerciciosDia[0].carga").value(20))
+            .andExpect(jsonPath("$.cambiosDia[0].metrica").value("REPETICIONES"))
+            .andExpect(jsonPath("$.cambiosDia[0].estado").value("PROGRESO"));
+        mvc.perform(get(path).param("fecha",fechas.get(4).toString()).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.cambiosDia[0].metrica").value("CARGA"))
+            .andExpect(jsonPath("$.cambiosDia[0].despues").value(25.0))
+            .andExpect(jsonPath("$.cambiosDia[0].estado").value("PROGRESO"));
+        mvc.perform(get(path).param("periodo","ULTIMO").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.cambiosDia[0].estado").value("DESCENSO"));
+        jdbc.update("""
+            UPDATE configuraciones_carga_serie SET configuracion='Otra'
+            WHERE id_serie IN (SELECT t.id_serie FROM serie_tramos t JOIN sesion_ejercicios e USING(id_sesion_ejercicio)
+            JOIN sesiones_entrenamiento s USING(id_sesion) WHERE s.id_usuario=? AND s.fecha_entrenamiento=?)
+            """,user,fechas.getLast());
+        mvc.perform(get(path).param("periodo","ULTIMO").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.cambiosDia").isEmpty());
+        mvc.perform(get(path).param("periodo","SEMANA").param("fecha",fechas.get(3).toString()).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.actividad").isNotEmpty());
+        mvc.perform(get(path).param("periodo","MES").param("fecha",mes.toString()).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totales.sesiones").value(4))
+            .andExpect(jsonPath("$.comparacion.ejercicios[0].estado").value("PROGRESO"));
+        long exerciseId=jdbc.queryForObject("""
+            SELECT e.id_ejercicio_realizado FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion)
+            WHERE s.id_usuario=? ORDER BY s.fecha_entrenamiento LIMIT 1
+            """,Long.class,user);
+        mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(exerciseId)).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.evolucion.length()").value(6))
+            .andExpect(jsonPath("$.evolucion[0].fecha").value(fechas.getFirst().toString()));
+        mvc.perform(get(path).param("periodo","HISTORICO").param("zona","Pacific/Kiritimati").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.hoy").value(LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati")).toString()))
+            .andExpect(jsonPath("$.totales.primera").value(fechas.getFirst().toString()))
+            .andExpect(jsonPath("$.actividad.length()").value(2));
+        mvc.perform(get(path).param("periodo","HISTORICO").header("Authorization",bearer(createUser())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totales.sesiones").value(0))
+            .andExpect(jsonPath("$.actividad").isEmpty());
+        long cursor=jdbc.queryForObject("SELECT max(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=?",Long.class,user);
+        mvc.perform(get(path).param("periodo","HISTORICO").param("antes",Long.toString(cursor)).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.historial.length()").value(5))
+            .andExpect(jsonPath("$.totales").doesNotExist());
+        mvc.perform(get(path).param("periodo","HISTORICO").param("antes",Long.toString(cursor)).header("Authorization",bearer(createUser())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.historial").isEmpty());
+        mvc.perform(get(path).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.sesiones").isEmpty());
+    }
+
     @Test void comparacionUsaFechasDistintasYCargaEquivalenteDelUsuario() throws Exception {
         var hoy = LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
         var lunes = hoy.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
@@ -761,12 +828,19 @@ class FinalPostgresTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].referencia").value(0))
             .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("PROGRESO"));
+        mvc.perform(get("/api/v1/progreso/dashboard").param("fecha",lunes.minusDays(7).toString()).header("Authorization",bearer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.cambiosDia[0].referencia").value(0))
+            .andExpect(jsonPath("$.cambiosDia[0].estado").value("PROGRESO"))
+            .andExpect(jsonPath("$.ejerciciosDia[0].asistencia").value(0));
         for (var configuracion : List.of("peso_corporal_kg=75,asistencia_kg=0",
                 "peso_corporal_kg=70,asistencia_kg=5", "peso_corporal_kg=70,asistencia_kg=NULL")) {
             for (long serie : ids) jdbc.update("UPDATE configuraciones_carga_serie SET "+configuracion+" WHERE id_serie=?",serie);
             mvc.perform(get("/api/v1/progreso").header("Authorization",bearer))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.comparaciones[0].ejercicios[0].estado").value("DATOS_INSUFICIENTES"));
+            mvc.perform(get("/api/v1/progreso/dashboard").param("fecha",lunes.minusDays(7).toString()).header("Authorization",bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cambiosDia").isEmpty());
         }
         for (long serie : ids) {
             jdbc.update("UPDATE configuraciones_carga_serie SET asistencia_kg=0 WHERE id_serie=?",serie);

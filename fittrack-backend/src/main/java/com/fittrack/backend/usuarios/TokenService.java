@@ -44,9 +44,11 @@ public class TokenService {
         return jwt;
     }
 
-    public String accessToken(Usuario usuario, Instant ahora) {
+    public String accessToken(Usuario usuario, long idSesion, Instant ahora) {
         var claims = JwtClaimsSet.builder().subject(usuario.getIdUsuario().toString())
                 .claim("correo", usuario.getCorreo()).claim("rol", usuario.getRol().getNombre())
+                .claim("versionAcceso", usuario.getVersionAcceso())
+                .claim("sid", idSesion)
                 .issuedAt(ahora).expiresAt(ahora.plusSeconds(ACCESS_SECONDS))
                 .id(UUID.randomUUID().toString()).build();
         return encoder.encode(JwtEncoderParameters.from(

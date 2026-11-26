@@ -29,6 +29,15 @@ final class ComparacionProgreso {
                 new Periodo(mes, mes.withDayOfMonth(diaComparable))));
     }
 
+    static Ventana meses(LocalDate fecha, LocalDate hoy) {
+        var mes = fecha.withDayOfMonth(1);
+        var anterior = mes.minusMonths(1);
+        boolean abierto = mes.equals(hoy.withDayOfMonth(1)) && hoy.getDayOfMonth() < hoy.lengthOfMonth();
+        int dia = Math.min(hoy.getDayOfMonth(), anterior.lengthOfMonth());
+        return new Ventana("mes", new Periodo(anterior, anterior.withDayOfMonth(abierto ? dia : anterior.lengthOfMonth())),
+            new Periodo(mes, mes.withDayOfMonth(abierto ? dia : mes.lengthOfMonth())));
+    }
+
     static String estado(double anterior, double reciente, int diasAnteriores, int diasRecientes,
                          LocalDate primera, LocalDate ultima) {
         long amplitud = ChronoUnit.DAYS.between(primera, ultima);

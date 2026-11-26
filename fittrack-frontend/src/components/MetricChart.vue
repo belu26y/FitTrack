@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Line, Bar, Doughnut } from 'vue-chartjs'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend } from 'chart.js'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend)
-const props = defineProps<{ type: 'line' | 'bar' | 'doughnut'; labels: string[]; values: number[]; title: string; unit: string }>()
+const props = defineProps<{ type: 'line' | 'bar' | 'doughnut'; labels: string[]; values: number[]; title: string; unit: string; caption?: boolean }>()
 const { t, locale } = useI18n(), id = useId()
 const dark = ref(document.documentElement.dataset.theme === 'dark')
 let observer: MutationObserver | undefined
@@ -18,6 +18,9 @@ const options = computed(() => {
 </script>
 <template>
   <figure class="metric-chart">
+    <figcaption v-if="caption">
+      {{ title }} · {{ unit }}
+    </figcaption>
     <div class="chart-canvas">
       <Line v-if="type === 'line'" :data="data" :options="options" role="img" :aria-label="title" :aria-describedby="id" /><Bar v-else-if="type === 'bar'" :data="data" :options="options" role="img" :aria-label="title" :aria-describedby="id" /><Doughnut v-else :data="data" :options="options" role="img" :aria-label="title" :aria-describedby="id" />
     </div><details>

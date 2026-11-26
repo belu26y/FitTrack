@@ -81,7 +81,7 @@ class PerfilPostgresTests {
         return id;
     }
     String bearer(long id) {
-        return tx.execute(s -> "Bearer " + tokens.accessToken(usuarios.findById(id).orElseThrow(), Instant.now()));
+        return tx.execute(s -> "Bearer " + com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,usuarios.findById(id).orElseThrow()));
     }
     String body() {
         return """

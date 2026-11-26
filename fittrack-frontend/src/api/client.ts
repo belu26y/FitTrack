@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(public status: number, public codigo?: string, public profileFields?: string[]) { super('API request failed') }
+  constructor(public status: number, public codigo?: string, public profileFields?: string[], public retryAfter?: number) { super('API request failed') }
   get kind() {
     return this.status === 0 ? 'NETWORK_ERROR' : this.status === 401 ? 'AUTH_ERROR'
       : this.status >= 500 ? 'SERVER_ERROR' : 'BUSINESS_ERROR'
@@ -29,10 +29,13 @@ export async function request<T>(path: string, options: RequestInit = {}, token?
             ['fechaNacimiento', 'pesoKg', 'estaturaCm', 'genero', 'nivelExperiencia'].includes(field))
         }
         if (typeof problem.codigo === 'string' && /^IMAGEN_[A-Z_]+$/.test(problem.codigo)) codigo = problem.codigo
+        if (problem.codigo === 'EQUIPAMIENTO_PERSONALIZADO_INVALIDO') codigo = problem.codigo
         if (path === '/api/v1/usuarios/login' && response.status === 403
           && problem.detail === 'Debes verificar tu correo electrónico antes de iniciar sesión.') codigo = 'EMAIL_NOT_VERIFIED'
       } catch { /* Non-JSON errors retain their HTTP status. */ }
-      throw new ApiError(response.status, codigo, profileFields)
+      const retry = response.status === 429 ? response.headers.get('Retry-After')?.trim() : undefined
+      const seconds = retry ? (/^\d+$/.test(retry) ? Number(retry) : Math.max(0, Math.ceil((Date.parse(retry) - Date.now()) / 1000))) : NaN
+      throw new ApiError(response.status, codigo, profileFields, Number.isFinite(seconds) ? seconds : undefined)
     }
     return response.status === 204 ? undefined as T : response.headers.get('Content-Type')?.startsWith('image/') ? await response.blob() as T : await response.json() as T
   } catch (cause) {

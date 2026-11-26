@@ -53,7 +53,10 @@ public class Usuario {
     private OffsetDateTime ultimoIntentoLoginFallido;
     @Column(name = "bloqueado_hasta")
     private OffsetDateTime bloqueadoHasta;
+    @Column(name = "version_acceso", nullable = false)
+    private long versionAcceso;
 
+    public long getVersionAcceso() { return versionAcceso; }
     public int getIntentosLoginFallidos() { return intentosLoginFallidos; }
     public OffsetDateTime getUltimoIntentoLoginFallido() { return ultimoIntentoLoginFallido; }
     public OffsetDateTime getBloqueadoHasta() { return bloqueadoHasta; }

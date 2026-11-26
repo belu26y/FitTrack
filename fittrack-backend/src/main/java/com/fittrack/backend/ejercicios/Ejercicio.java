@@ -21,6 +21,11 @@ public class Ejercicio {
     @Column(name = "fecha_actualizacion") Instant actualizado = Instant.now();
     protected Ejercicio() {}
     Ejercicio(long usuario) { creador = usuario; }
+    static Ejercicio deCatalogo() {
+        var ejercicio = new Ejercicio();
+        ejercicio.sistema = true;
+        return ejercicio;
+    }
     void actualizar(EjercicioRequest r) {
         nombre = r.nombre().strip(); descripcion = r.descripcion(); instrucciones = r.instrucciones();
         dificultad = r.dificultad(); icono = r.icono(); actualizado = Instant.now();

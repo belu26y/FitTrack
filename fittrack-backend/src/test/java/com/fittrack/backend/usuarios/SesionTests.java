@@ -39,6 +39,7 @@ class SesionTests {
         original = tokens.refreshToken();
         var ahora = OffsetDateTime.now(ZoneOffset.UTC);
         sesion = new SesionUsuario(usuario, tokens.hashRefresh(original), "navegador", ahora, ahora.plusDays(30));
+        ReflectionTestUtils.setField(sesion, "idSesion", 1L);
         when(usuarios.findByCorreo(usuario.getCorreo())).thenReturn(Optional.of(usuario));
         when(sesiones.findCorreoByHash(anyString())).thenAnswer(i ->
                 sesion.getRefreshTokenHash().equals(i.getArgument(0)) ? Optional.of(usuario.getCorreo()) : Optional.empty());
@@ -60,7 +61,7 @@ class SesionTests {
     void rotaSoloHashSinExtenderSesionYRechazaReutilizacion() throws Exception {
         var expiracion = sesion.getFechaExpiracion();
         var creacion = sesion.getFechaCreacion();
-        String accessAnterior = tokens.accessToken(usuario, creacion.toInstant());
+        String accessAnterior = tokens.accessToken(usuario, sesion.getIdSesion(), creacion.toInstant());
         var respuesta = refresh(original);
         assertNotEquals(accessAnterior, respuesta.accessToken());
         assertNotEquals(original, respuesta.refreshToken());

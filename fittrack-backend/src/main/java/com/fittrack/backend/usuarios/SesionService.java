@@ -28,7 +28,7 @@ public class SesionService {
         if (usuario == null || usuario.getEstado() != EstadoUsuario.ACTIVO || !usuario.isCorreoVerificado()
                 || usuario.getRol() == null || !usuario.getRol().isActivo()
                 || (usuario.getBloqueadoHasta() != null && usuario.getBloqueadoHasta().isAfter(ahora))) throw invalido();
-        String access = tokens.accessToken(usuario, ahora.toInstant());
+        String access = tokens.accessToken(usuario, sesion.getIdSesion(), ahora.toInstant());
         String refresh = tokens.refreshToken();
         // La rotación conserva la expiración absoluta fijada al iniciar sesión.
         sesion.rotar(tokens.hashRefresh(refresh));

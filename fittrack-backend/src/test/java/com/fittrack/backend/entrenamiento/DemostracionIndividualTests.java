@@ -53,7 +53,7 @@ class DemostracionIndividualTests {
         jdbc.update("DELETE FROM evaluacion_entrenamiento_web WHERE id_usuario=?",id);
         return id;
     }
-    String bearer(long id) {return tx.execute(s->"Bearer "+tokens.accessToken(usuarios.findById(id).orElseThrow(),Instant.now()));}
+    String bearer(long id) {return tx.execute(s->"Bearer "+com.fittrack.backend.usuarios.SesionFixture.access(tokens,jdbc,usuarios.findById(id).orElseThrow()));}
     RestClient client(){return RestClient.create("http://127.0.0.1:"+port);}
     JsonNode generate(long id) {
         long goal=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
