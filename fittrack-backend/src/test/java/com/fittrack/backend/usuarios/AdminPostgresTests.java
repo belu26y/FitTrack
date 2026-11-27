@@ -28,6 +28,7 @@ class AdminPostgresTests {
     static final String ADMIN = "/api/v1/admin/usuarios";
     static final String LOGIN = "/api/v1/usuarios/login";
     static final String PASS = "Phrase synthétique1!";
+    static final long PRINCIPAL = 987654321L;
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
         r.add("spring.datasource.url", () -> URL);
         r.add("spring.datasource.username", () -> USER);
@@ -36,6 +37,7 @@ class AdminPostgresTests {
         r.add("spring.flyway.default-schema", () -> SCHEMA);
         r.add("spring.flyway.schemas", () -> SCHEMA);
         r.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+        r.add("FITTRACK_ADMIN_PRINCIPAL_ID", () -> PRINCIPAL);
     }
     @AfterAll static void cleanup() throws Exception {
         try (var connection = DriverManager.getConnection(URL, USER, PASSWORD); var statement = connection.createStatement()) {
@@ -66,6 +68,42 @@ class AdminPostgresTests {
     org.springframework.test.web.servlet.ResultActions change(String admin, long id, boolean suspend) throws Exception {
         return mvc.perform(patch(ADMIN+"/"+id+"/estado").header("Authorization", admin).contentType("application/json")
                 .content("{\"suspender\":"+suspend+"}"));
+    }
+    private org.springframework.test.web.servlet.ResultActions role(String actor, long id, boolean grant, String password) throws Exception {
+        return mvc.perform(patch(ADMIN+"/"+id+"/rol").header("Authorization", actor).contentType("application/json")
+                .content("{\"administrador\":"+grant+",\"contrasena\":\""+password+"\"}"));
+    }
+    @Test void soloPrincipalGestionaRolesYRevocaSesiones() throws Exception {
+        db.update("""
+            INSERT INTO usuarios(id_usuario,id_rol,correo,contrasena_hash,correo_verificado)
+            SELECT ?,id_rol,'owner@example.test',?,true FROM roles WHERE nombre='ADMINISTRADOR'
+            """, PRINCIPAL, encoder.encode(PASS));
+        long id = user("role-target@example.test", "USUARIO");
+        user("delegate@example.test", "ADMINISTRADOR");
+        String owner = bearer("owner@example.test"), delegate = bearer("delegate@example.test");
+        String member = bearer("role-target@example.test");
+        role(member,id,true,PASS).andExpect(status().isForbidden());
+        role(delegate,id,true,PASS).andExpect(status().isForbidden());
+        change(delegate,PRINCIPAL,true).andExpect(status().isConflict());
+        role(owner,PRINCIPAL,false,PASS).andExpect(status().isConflict());
+        role(owner,id,true,"incorrecta").andExpect(status().isForbidden());
+        db.update("UPDATE usuarios SET correo_verificado=false WHERE id_usuario=?", id);
+        role(owner,id,true,PASS).andExpect(status().isConflict());
+        db.update("UPDATE usuarios SET correo_verificado=true WHERE id_usuario=?", id);
+        mvc.perform(get(ADMIN).param("gestionar","true").param("buscar","role-target").header("Authorization",owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
+        role(owner,id,true,PASS).andExpect(status().isNoContent());
+        role(owner,id,true,PASS).andExpect(status().isConflict());
+        mvc.perform(get(ADMIN).header("Authorization",member)).andExpect(status().isUnauthorized());
+        String promoted = bearer("role-target@example.test");
+        mvc.perform(get(ADMIN).header("Authorization",promoted)).andExpect(status().isOk());
+        role(owner,id,false,PASS).andExpect(status().isNoContent());
+        mvc.perform(get(ADMIN).header("Authorization",promoted)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ADMIN).header("Authorization",bearer("role-target@example.test"))).andExpect(status().isForbidden());
+        mvc.perform(get(ADMIN+"/historial-roles").header("Authorization",delegate)).andExpect(status().isForbidden());
+        mvc.perform(get(ADMIN+"/historial-roles").header("Authorization",owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].actor").value("owner@example.test"));
     }
     @Test void accesoBusquedaSuspensionAuditoriaYReactivacion() throws Exception {
         long adminId = user("admin@example.test","ADMINISTRADOR");

@@ -24,7 +24,19 @@ WHERE id_usuario = :administrador_id AND fecha_revocacion IS NULL;
 COMMIT;
 ```
 
-Ejecutar con `psql -v ON_ERROR_STOP=1` para abortar si el cambio no devuelve una cuenta. El titular debe iniciar sesión de nuevo. Para una cuenta Google, usar la verificación y vinculación existentes. No existe un endpoint de promoción.
+Ejecutar con `psql -v ON_ERROR_STOP=1` para abortar si el cambio no devuelve una cuenta. Antes de cerrar psql, obtener el ID mediante `\echo :administrador_id`. Registrar en la bitácora de operación el operador, el ID, la fecha y el resultado del cambio inicial. El titular debe iniciar sesión de nuevo.
+
+Para producción, confirmar previamente el correo activado y verificado, el entorno y la autorización expresa. Si ya existe algún administrador, la transacción inicial se detiene. Revisar esas asignaciones con el titular antes de acordar otro cambio. El rol se conserva en PostgreSQL después de los despliegues.
+
+## Gestión de administradores
+
+Configurar `FITTRACK_ADMIN_PRINCIPAL_ID` en Spring con el ID numérico de la cuenta permanente. Sin ese valor, la gestión de roles queda deshabilitada. El ID distingue una sola cuenta principal y PostgreSQL sigue siendo la fuente del rol. La cuenta principal debe tener una contraseña local vigente para confirmar cambios. Una cuenta creada con Google puede establecerla mediante la recuperación existente cuando tiene acceso a su correo verificado.
+
+En **Gestionar administradores**, buscar una segunda cuenta activa y verificada, autorizarla y confirmar con la contraseña de la cuenta principal. El cambio y la revocación de las sesiones se guardan en la misma transacción que el historial. El titular de la segunda cuenta debe volver a iniciar sesión. Los administradores delegados pueden operar el panel. La cuenta principal es la única autorizada a cambiar roles y queda protegida contra suspensión y retirada desde la aplicación.
+
+Para la defensa, utilizar dos cuentas sintéticas locales. Ejecutar el procedimiento inicial con la primera y configurar su ID. Entrar al panel, dar acceso a la segunda y mostrar el registro. Desde la segunda, comprobar que el listado administrativo funciona y la gestión de roles devuelve HTTP 403. Retirar su rol desde la primera, comprobar que su sesión anterior queda invalidada y que puede volver a entrar como usuaria. Mostrar el historial de los dos cambios. Usar exclusivamente la base local preparada para la demostración.
+
+Publicar el cambio de Spring y Vue juntos después de autorizarlo. No requiere una migración. Para deshabilitar la gestión, retirar la variable de Spring y reiniciar. Los roles ya concedidos permanecen guardados. Revisarlos antes de desactivar la gestión o transferir la identidad principal.
 
 ## Operación y despliegue pendiente
 

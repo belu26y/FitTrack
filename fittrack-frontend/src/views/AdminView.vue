@@ -27,6 +27,12 @@ const route = useRoute()
 const auth = useAuthStore()
 const toast = useToastStore()
 const base = '/api/v1/admin/usuarios'
+const managing = computed(() => route.query.seccion === 'administradores')
+const canManage = ref(false)
+const password = ref('')
+interface RoleChange { actor: string; cuenta: string; rolAnterior: string; rolNuevo: string; fecha: string }
+const history = ref<RoleChange[]>([]), historyPage = ref(0), historyError = ref(false)
+let historyRequest = 0
 const search = ref(''), page = ref(0), more = ref(false), accounts = ref<Account[]>([])
 const userTotal = ref(0), userSearchInput = ref<HTMLInputElement>()
 const loading = ref(false), saving = ref(false), error = ref(''), actionError = ref('')
@@ -123,6 +129,16 @@ function catalogSaved() {
   void loadCatalog()
 }
 onUnmounted(() => { request++; catalogRequest++; clearTimeout(searchTimer) })
+void auth.authorized<{ gestionarAdministradores: boolean }>(base + '/permisos')
+  .then(data => { canManage.value = data.gestionarAdministradores }).catch(() => {})
+async function loadHistory(next = 0) {
+  const sequence = ++historyRequest
+  historyError.value = false
+  try {
+    const data = await auth.authorized<RoleChange[]>(base + '/historial-roles?pagina=' + next)
+    if (sequence === historyRequest) { history.value = data; historyPage.value = next }
+  } catch { if (sequence === historyRequest) historyError.value = true }
+}
 async function load(next = 0) {
   clearTimeout(searchTimer)
   requestedPage = next
@@ -130,6 +146,7 @@ async function load(next = 0) {
   loading.value = true; error.value = ''
   try {
     const params = new URLSearchParams({ buscar: search.value.trim(), pagina: String(next) })
+    if (managing.value) params.set('gestionar', 'true')
     const data = await auth.authorized<{ usuarios: Account[]; hayMas: boolean; total: number }>(base + '?' + params)
     if (sequence === request) {
       accounts.value = data.usuarios; more.value = data.hayMas; page.value = next; userTotal.value = data.total
@@ -138,11 +155,13 @@ async function load(next = 0) {
   finally { if (sequence === request) loading.value = false }
 }
 watch(() => route.query.seccion, section => {
-  if (section === 'usuarios') void load()
+  if (section === 'usuarios' || section === 'administradores') void load()
   else { request++; clearTimeout(searchTimer) }
+  if (section === 'administradores') void loadHistory()
+  else historyRequest++
 }, { immediate: true })
 watch(search, value => {
-  if (route.query.seccion !== 'usuarios') return
+  if (route.query.seccion !== 'usuarios' && !managing.value) return
   request++
   clearTimeout(searchTimer)
   loading.value = true; error.value = ''
@@ -158,22 +177,32 @@ function clearUserSearch() {
   userSearchInput.value?.focus()
 }
 function open(account: Account) {
-  target.value = account; actionError.value = ''; dialog.value?.showModal()
+  target.value = account; actionError.value = ''; password.value = ''; dialog.value?.showModal()
 }
-function dismiss() { if (!saving.value) dialog.value?.close() }
+function dismiss() { if (!saving.value) { password.value = ''; dialog.value?.close() } }
 async function change() {
   const account = target.value
   if (!account || saving.value) return
   saving.value = true; actionError.value = ''
   try {
+    if (managing.value) {
+      await auth.authorized(base + '/' + account.id + '/rol', {
+        ...post({ administrador: account.rol !== 'ADMINISTRADOR', contrasena: password.value }), method: 'PATCH',
+      })
+      dialog.value?.close()
+      toast.show('admin.roleSaved')
+      await Promise.all([load(), loadHistory()])
+      return
+    }
     await auth.authorized(base + '/' + account.id + '/estado', { ...post({ suspender: account.estado === 'ACTIVO' }), method: 'PATCH' })
     dialog.value?.close()
     toast.show(account.estado === 'ACTIVO' ? 'admin.suspended' : 'admin.reactivated')
     const estado = account.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO'
     accounts.value = accounts.value.map(item => item.id === account.id ? { ...item, estado } : item)
   } catch (cause) {
-    actionError.value = cause instanceof ApiError && cause.status === 409 ? 'admin.conflict' : 'admin.changeError'
-  } finally { saving.value = false }
+    actionError.value = cause instanceof ApiError && cause.status === 409 ? 'admin.conflict'
+      : managing.value && cause instanceof ApiError && cause.status === 403 ? 'admin.roleDenied' : 'admin.changeError'
+  } finally { saving.value = false; password.value = '' }
 }
 </script>
 
@@ -183,12 +212,16 @@ async function change() {
     <nav class="admin-nav" :aria-label="t('admin.title')">
       <RouterLink class="secondary" to="/admin" :aria-current="!route.query.seccion ? 'page' : undefined">{{ t('admin.dashboard') }}</RouterLink>
       <RouterLink class="secondary" to="/admin?seccion=usuarios" :aria-current="route.query.seccion === 'usuarios' ? 'page' : undefined">{{ t('admin.users') }}</RouterLink>
+      <RouterLink v-if="canManage" class="secondary" to="/admin?seccion=administradores" :aria-current="managing ? 'page' : undefined">{{ t('admin.manageRoles') }}</RouterLink>
       <RouterLink class="secondary" to="/admin?seccion=catalogo" :aria-current="route.query.seccion === 'catalogo' ? 'page' : undefined">{{ t('admin.catalog') }}</RouterLink>
       <RouterLink class="secondary" to="/admin?seccion=ayuda" :aria-current="route.query.seccion === 'ayuda' ? 'page' : undefined">{{ t('admin.help') }}</RouterLink>
       <RouterLink class="secondary" to="/admin?seccion=sistema" :aria-current="route.query.seccion === 'sistema' ? 'page' : undefined">{{ t('admin.system') }}</RouterLink>
     </nav>
-    <section v-if="route.query.seccion === 'usuarios'" class="flow-panel">
-      <h2>{{ t('admin.users') }}</h2>
+    <section v-if="route.query.seccion === 'usuarios' || managing" class="flow-panel">
+      <h2>{{ t(managing ? 'admin.manageRoles' : 'admin.users') }}</h2>
+      <p v-if="managing">
+        {{ t('admin.roleSearch') }}
+      </p>
       <div class="admin-nav" role="search" :aria-label="t('admin.search')">
         <label for="admin-search">{{ t('admin.search') }}</label>
         <input id="admin-search" ref="userSearchInput" v-model="search" maxlength="150" type="search">
@@ -217,11 +250,41 @@ async function change() {
           <p>{{ t('admin.registered', { date: new Date(account.fechaRegistro).toLocaleDateString(locale) }) }}</p>
           <p>{{ t(account.correoVerificado ? 'admin.verified' : 'admin.unverified') }} · {{ t('admin.' + account.estado) }}</p>
           <p>{{ t(account.rol === 'ADMINISTRADOR' ? 'admin.administrator' : 'admin.member') }}</p>
-          <button v-if="account.id !== auth.user?.idUsuario && account.estado !== 'BLOQUEADO'" type="button" class="secondary" aria-haspopup="dialog" @click="open(account)">
-            {{ t(account.estado === 'ACTIVO' ? 'admin.suspend' : 'admin.reactivate') }}
+          <button
+            v-if="account.id !== auth.user?.idUsuario && (managing ? canManage : account.estado !== 'BLOQUEADO')"
+            type="button" class="secondary" aria-haspopup="dialog" @click="open(account)"
+          >
+            {{ t(managing ? (account.rol === 'ADMINISTRADOR' ? 'admin.revokeRole' : 'admin.grantRole') :
+              (account.estado === 'ACTIVO' ? 'admin.suspend' : 'admin.reactivate')) }}
           </button>
         </article>
       </div>
+      <section v-if="managing && canManage" class="flow-panel">
+        <h3>{{ t('admin.roleHistory') }}</h3>
+        <p v-if="historyError" role="alert">
+          {{ t('admin.loadError') }}
+        </p>
+        <button v-if="historyError" type="button" class="secondary" @click="loadHistory(historyPage)">
+          {{ t('ex.retry') }}
+        </button>
+        <p v-else-if="!history.length">
+          {{ t('admin.roleHistoryEmpty') }}
+        </p>
+        <ul v-else>
+          <li v-for="(entry, index) in history.slice(0, 20)" :key="index">
+            {{ t(entry.rolNuevo === 'ADMINISTRADOR' ? 'admin.roleGrantedBy' : 'admin.roleRevokedBy',
+                 { actor: entry.actor, account: entry.cuenta, date: new Date(entry.fecha).toLocaleString(locale) }) }}
+          </li>
+        </ul>
+        <div v-if="historyPage || history.length > 20" class="admin-nav">
+          <button class="secondary" :disabled="!historyPage" @click="loadHistory(historyPage - 1)">
+            {{ t('final.back') }}
+          </button>
+          <button class="secondary" :disabled="history.length <= 20" @click="loadHistory(historyPage + 1)">
+            {{ t('admin.next') }}
+          </button>
+        </div>
+      </section>
       <p v-if="!loading && !error && userTotal" role="status">
         {{ t('admin.userCount', userTotal) }}
       </p>
@@ -315,9 +378,15 @@ async function change() {
     <AdminDashboard v-else />
     <dialog ref="dialog" class="finish-dialog" aria-labelledby="admin-confirm" @cancel.prevent="dismiss">
       <h2 id="admin-confirm">
-        {{ t(target?.estado === 'ACTIVO' ? 'admin.confirmSuspend' : 'admin.confirmReactivate') }}
+        {{ t(managing ? (target?.rol === 'ADMINISTRADOR' ? 'admin.revokeRole' : 'admin.grantRole') :
+          (target?.estado === 'ACTIVO' ? 'admin.confirmSuspend' : 'admin.confirmReactivate')) }}
       </h2>
       <p>{{ target?.correo }}</p>
+      <label v-if="managing" for="admin-confirm-password">{{ t('admin.rolePassword') }}</label>
+      <input
+        v-if="managing" id="admin-confirm-password" v-model="password" type="password"
+        autocomplete="current-password" maxlength="256" :disabled="saving"
+      >
       <p v-if="actionError" class="error" role="alert">
         {{ t(actionError) }}
       </p>
@@ -325,7 +394,7 @@ async function change() {
         <button type="button" class="secondary" autofocus :disabled="saving" @click="dismiss">
           {{ t('ex.cancel') }}
         </button>
-        <button type="button" class="primary" :aria-busy="saving" :disabled="saving" @click="change">
+        <button type="button" class="primary" :aria-busy="saving" :disabled="saving || (managing && !password)" @click="change">
           {{ t(saving ? 'ex.saving' : 'flow.confirm') }}
         </button>
       </div>
