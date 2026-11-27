@@ -1,11 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '../stores/auth'
-import { ApiError } from '../api/client'
+import { ApiError, request } from '../api/client'
 const session = { accessToken: 'access-test', refreshToken: 'refresh-test', tipoToken: 'Bearer', accessExpiresInSeconds: 900, usuario: { idUsuario: 1, correo: 'test@example.com', rol: 'USUARIO' } }
 function response(body: unknown, status = 200) { return new Response(status === 204 ? null : JSON.stringify(body), { status }) }
 beforeEach(() => setActivePinia(createPinia()))
 describe('auth', () => {
+  it.each(['/api/v1/usuarios/login', '/api/v1/usuarios/login/google', '/api/v1/usuarios/token/refresh'])(
+    'waits for a cold start without resending %s', async path => {
+      vi.useFakeTimers()
+      try {
+        const network = vi.fn((_url, options: RequestInit) => new Promise<Response>((resolve, reject) => {
+          options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true })
+          setTimeout(() => resolve(response(session)), 47_000)
+        }))
+        vi.stubGlobal('fetch', network)
+        const pending = expect(request(path, { method: 'POST' })).resolves.toEqual(session)
+        await vi.advanceTimersByTimeAsync(47_000)
+        await pending
+        expect(network).toHaveBeenCalledTimes(1)
+      } finally { vi.useRealTimers() }
+    },
+  )
   const jornada = '/api/v1/rutinas/propuestas-ia/jornada'
   function activeSession() {
     const auth = useAuthStore()

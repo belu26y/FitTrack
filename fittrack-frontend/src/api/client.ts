@@ -6,12 +6,18 @@ export class ApiError extends Error {
   }
 }
 const base = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, '')
+const coldStartPaths = new Set([
+  '/api/v1/usuarios/login',
+  '/api/v1/usuarios/login/google',
+  '/api/v1/usuarios/token/refresh',
+])
 export async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const controller = new AbortController()
   const cancel = () => controller.abort()
   if (options.signal?.aborted) cancel()
   options.signal?.addEventListener('abort', cancel, { once: true })
-  const timer = setTimeout(() => controller.abort(), 15000)
+  // El servicio de autenticación en Render Free puede arrancar bajo demanda.
+  const timer = setTimeout(() => controller.abort(), coldStartPaths.has(path) ? 90_000 : 15_000)
   try {
     const headers = new Headers(options.headers)
     if (!headers.has('Accept')) headers.set('Accept', 'application/json')
