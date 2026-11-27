@@ -31,7 +31,7 @@ public class MlController {
             return client.salud();
         } catch (RestClientResponseException error) {
             int status = error.getStatusCode().value();
-            if (status == 502 || status == 503 || status == 504) {
+            if (status == 429 || status == 502 || status == 503 || status == 504) {
                 log.warn("Pasarela ML HTTP {}", status);
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "FitTrack ML todavía no responde.");
             }

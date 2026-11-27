@@ -57,7 +57,7 @@ class MlHealthTests {
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(ints = {502, 503, 504})
+    @org.junit.jupiter.params.provider.ValueSource(ints = {429, 502, 503, 504})
     void gatewayTemporalDevuelve503(int status) throws Exception {
         expectation.andRespond(withStatus(org.springframework.http.HttpStatusCode.valueOf(status))
                 .contentType(MediaType.TEXT_HTML).body("<html>Waking up</html>"));
