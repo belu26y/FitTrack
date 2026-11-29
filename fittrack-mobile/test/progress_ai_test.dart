@@ -2,7 +2,11 @@ import 'dart:convert';
 
 import 'package:fittrack_mobile/features/auth/auth_repository.dart';
 import 'package:fittrack_mobile/features/auth/session_view_model.dart';
+import 'package:fittrack_mobile/features/navigation/admin_screen.dart';
+import 'package:fittrack_mobile/features/profile/profile_repository.dart'
+    show Json;
 import 'package:fittrack_mobile/features/training/progress_screen.dart';
+import 'package:fittrack_mobile/features/training/routines_screen.dart';
 import 'package:fittrack_mobile/features/training/ai_routine_screen.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart';
 import 'package:fittrack_mobile/l10n/generated/app_localizations.dart';
@@ -41,6 +45,150 @@ Future<TrainingRepository> repository(http.Client client) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('La activación pública de IA no envía credenciales', () async {
+    var requests = 0;
+    final client = MockClient((request) async {
+      requests++;
+      expect(request.method, 'GET');
+      expect(
+        request.url.toString(),
+        'https://fittrack-ml.onrender.com/api/v1/salud',
+      );
+      expect(request.headers, isNot(contains('authorization')));
+      return reply({}, 503);
+    });
+    await FittrackApi(
+      client,
+      'https://fittrack-backend-126q.onrender.com',
+    ).wakeRoutineService();
+    await FittrackApi(
+      client,
+      'https://other.example.invalid',
+    ).wakeRoutineService();
+    expect(requests, 1);
+  });
+
+  for (final principal in [false, true]) {
+    testWidgets('Administración usa el permiso del servidor ($principal)', (
+      tester,
+    ) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('fittrack/device'),
+            (_) async => 'America/La_Paz',
+          );
+      final paths = <String>[];
+      final repo = await repository(
+        MockClient((request) async {
+          expect(request.method, anyOf('GET', 'POST'));
+          paths.add(request.url.path);
+          return switch (request.url.path) {
+            '/api/v1/usuarios/login' => reply(session),
+            '/api/v1/usuarios/me' => reply({...user, 'rol': 'ADMINISTRADOR'}),
+            '/api/v1/admin/usuarios/permisos' => reply({
+              'gestionarAdministradores': principal,
+            }),
+            '/api/v1/admin/dashboard' => reply({
+              'usuarios': 2,
+              'activos30': 1,
+              'entrenamientos': 0,
+              'rutinasManuales': 1,
+              'rutinasIa': 0,
+            }),
+            _ => throw StateError(request.url.path),
+          };
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('es'),
+          localizationsDelegates: [
+            ...GlobalMaterialLocalizations.delegates,
+            ...AppLocalizations.localizationsDelegates,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AdminScreen(repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resumen').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Gestionar administradores'),
+        principal ? findsOneWidget : findsNothing,
+      );
+      expect(paths, contains('/api/v1/admin/usuarios/permisos'));
+    });
+  }
+
+  testWidgets('La edición conserva las repeticiones previstas opcionales', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final writes = <Json>[];
+    final repo = await repository(
+      MockClient((request) async {
+        switch (request.url.path) {
+          case '/api/v1/usuarios/login':
+            return reply(session);
+          case '/api/v1/usuarios/me':
+            return reply(user);
+          case '/api/v1/ejercicios/metadata':
+            return reply({
+              'grupos': [
+                {'id': 2, 'nombre': 'Pecho'},
+              ],
+            });
+          case '/api/v1/rutinas/7':
+            if (request.method == 'PUT') {
+              writes.add(jsonDecode(request.body) as Json);
+              return reply({'id': 7}, 200);
+            }
+            return reply({
+              'nombre': 'Mi rutina',
+              'grupos': [2],
+              'ejercicios': [
+                {
+                  'idEjercicio': 2,
+                  'nombre': 'Press',
+                  'series': 3,
+                  'repsMin': null,
+                  'repsMax': null,
+                  'descanso': 60,
+                  'unidad': 'KG',
+                },
+              ],
+            });
+        }
+        throw StateError('Unexpected fixture route');
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RoutineEditor(repo, 7),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final s = AppLocalizations.of(tester.element(find.byType(RoutineEditor)))!;
+    final fields = find.byType(TextFormField);
+    final min = fields.at(3);
+    final max = fields.at(4);
+    expect(tester.widget<TextFormField>(min).initialValue ?? '', isEmpty);
+    expect(tester.widget<TextFormField>(max).initialValue ?? '', isEmpty);
+    await tester.enterText(max, '12');
+    final save = find.text(s.trainSaveRoutine);
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final exercise = (writes.single['ejercicios'] as List).single as Map;
+    expect(exercise['series'], 3);
+    expect(exercise['repsMin'], isNull);
+    expect(exercise['repsMax'], 12);
+  });
+
   testWidgets('Progreso: error de carga, historial y detalle con series', (
     tester,
   ) async {
@@ -57,14 +205,39 @@ void main() {
             return reply(session);
           case '/api/v1/usuarios/me':
             return reply(user);
-          case '/api/v1/progreso':
-            if (++attempts == 1) return reply({}, 503);
+          case '/api/v1/progreso/dashboard':
+            final period = request.url.queryParameters['periodo'];
+            expect(period, anyOf('DIA', 'ULTIMO'));
+            if (period == 'DIA' && ++attempts == 1) return reply({}, 503);
             return reply({
-              'completados': 1,
-              'semana': 1,
-              'mes': 1,
-              'segundos': 600,
-              'volumen': 40,
+              'sesiones': [
+                {
+                  'id': 5,
+                  'fecha': '2026-01-02',
+                  'nombre': 'Rutina A',
+                  'duracion': 600,
+                },
+              ],
+              'ejerciciosDia': [
+                {
+                  'sesion': 5,
+                  'nombre': 'Sentadilla',
+                  'series': 1,
+                  'repeticiones': 4,
+                  'carga': 10,
+                },
+              ],
+              'cambiosDia': [
+                {
+                  'sesion': 5,
+                  'nombre': 'Sentadilla',
+                  'estado': 'PROGRESO',
+                  'metrica': 'CARGA',
+                  'referencia': 4,
+                  'antes': 8,
+                  'despues': 10,
+                },
+              ],
               'historial': [
                 {
                   'id': 5,
@@ -126,8 +299,13 @@ void main() {
     expect(find.text(s.trainflow_loadError), findsOneWidget);
     await tester.tap(find.text(s.profileRetry));
     await tester.pumpAndSettle();
+    expect(find.text(s.progressLatest), findsOneWidget);
     expect(find.text('2026-01-02'), findsOneWidget);
-    await tester.tap(find.text('Rutina A'));
+    expect(find.textContaining(s.progressRecordedLoad), findsNWidgets(2));
+    await tester.tap(find.text(s.history));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(ListTile, 'Rutina A'));
+    await tester.tap(find.widgetWithText(ListTile, 'Rutina A'));
     await tester.pumpAndSettle();
     expect(find.text(s.trainfinal_summaryTitle), findsOneWidget);
     expect(find.text('Sentadilla'), findsOneWidget);
@@ -249,9 +427,12 @@ void main() {
         (_) async => 'America/La_Paz',
       );
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      await tester.binding.setSurfaceSize(
+        Size(kind == 'COMPLETADO' ? 800 : 390, 1100),
+      );
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final writes = <String>[];
+      var healthChecks = 0;
       final repo = await repository(
         MockClient((request) async {
           final path = request.url.path;
@@ -272,7 +453,10 @@ void main() {
             return reply([
               {'idObjetivo': 1, 'nombre': 'AUMENTAR_FUERZA'},
             ]);
-          if (path.endsWith('/salud')) return reply({'estado': 'OK'});
+          if (path.endsWith('/salud')) {
+            if (++healthChecks == 1) return reply({}, 503);
+            return reply({'estado': 'OK'});
+          }
           if (path.endsWith('/avisos-ayer')) {
             expect(request.url.queryParameters['grupos'], '2');
             return reply([
@@ -295,11 +479,35 @@ void main() {
               'minutosEstimados': 30,
               'cantidadGenerada': 1,
               'cantidadSolicitada': 1,
-              'motivos': ['ESTATURA_FUERA_RANGO_DOCUMENTADO', 'PESO_SUPERA_LIMITE_EQUIPO'],
+              'motivos': [
+                'ESTATURA_FUERA_RANGO_DOCUMENTADO',
+                'PESO_SUPERA_LIMITE_EQUIPO',
+              ],
               'dias': [
-                {'nombre': 'Propuesta QA', 'ejercicios': []},
+                {
+                  'nombre': 'Propuesta QA',
+                  'grupos': [2],
+                  'ejercicios': [
+                    {
+                      'idEjercicio': 2,
+                      'nombre': 'Press de banca',
+                      'nombreEn': 'Bench press',
+                      'series': 2,
+                      'repsMin': 8,
+                      'repsMax': 12,
+                      'descanso': 60,
+                      'unidad': 'KG',
+                    },
+                  ],
+                },
               ],
             });
+          }
+          if (path.endsWith('/7/guardar')) {
+            final body = jsonDecode(request.body) as Map;
+            expect(body['nombre'], 'Rutina editada');
+            expect((body['ejercicios'] as List).single['series'], 2);
+            return reply({'id': 8});
           }
           throw StateError('Unexpected fixture route');
         }),
@@ -307,6 +515,11 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           locale: Locale(kind == 'PROGRAMADO' ? 'en' : 'es'),
+          theme: ThemeData(
+            brightness: kind == 'PROGRAMADO'
+                ? Brightness.dark
+                : Brightness.light,
+          ),
           localizationsDelegates: [
             ...GlobalMaterialLocalizations.delegates,
             ...AppLocalizations.localizationsDelegates,
@@ -319,6 +532,13 @@ void main() {
       final s = AppLocalizations.of(
         tester.element(find.byType(AiRoutineScreen)),
       )!;
+      expect(find.text(s.iaPreparing), findsOneWidget);
+      expect(find.text(s.profileRetry), findsNothing);
+      expect(writes, isEmpty);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(healthChecks, 2);
+      expect(find.text(s.iaPreparing), findsNothing);
       await tester.tap(find.byType(DropdownButtonFormField<String>));
       await tester.pumpAndSettle();
       await tester.tap(find.text(s.profilelevels_AVANZADO).last);
@@ -353,9 +573,34 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Propuesta QA'), findsOneWidget);
+      final exercise = find.text(s.iaExerciseDose(2, 8, 12, 60));
+      final explanation = find.text(s.iaContextTitle);
+      final save = find.text(s.iaReviewAndSave);
+      expect(
+        tester.getTopLeft(exercise).dy,
+        lessThan(tester.getTopLeft(explanation).dy),
+      );
+      expect(
+        tester.getTopLeft(explanation).dy,
+        lessThan(tester.getTopLeft(save).dy),
+      );
       expect(find.text(s.iaUsedHeightRange), findsOneWidget);
       expect(find.text(s.iaUsedWeightLimit), findsOneWidget);
       expect(writes, ['/api/v1/rutinas/propuestas-ia/jornada-automatica']);
+      if (kind == 'PROGRAMADO') {
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Rutina editada',
+        );
+        final saveRoutine = find.text(s.trainSaveRoutine);
+        await tester.ensureVisible(saveRoutine);
+        await tester.tap(saveRoutine);
+        await tester.pumpAndSettle();
+        expect(writes.last, '/api/v1/rutinas/propuestas-ia/7/guardar');
+      }
     });
   }
 }

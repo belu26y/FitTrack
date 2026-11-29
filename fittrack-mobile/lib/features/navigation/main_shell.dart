@@ -1,5 +1,6 @@
 import '../catalog/exercises.dart';
 import '../catalog/inbox.dart';
+import '../catalog/reminders.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,10 +14,12 @@ import '../training/workout_screen.dart';
 import '../profile/profile_repository.dart';
 import '../profile/profile_screen.dart';
 import '../profile/profile_view_model.dart';
+import '../profile/training_preferences_screen.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../settings/settings_screen.dart';
 import '../settings/settings_view_model.dart';
+import 'admin_screen.dart';
 
 class MainShell extends StatefulWidget {
   const MainShell({required this.settings, required this.session, super.key});
@@ -28,11 +31,17 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int selected = 0;
   int? shortcut;
 
-  late final training = TrainingRepository(widget.session);
+  late final training = TrainingRepository(widget.session)
+    ..onPlanChanged = syncReminders;
+  late final reminders = ReminderScheduler(training)
+    ..openWorkout = () {
+      if (mounted) select(2);
+    };
+  String? reminderLocale;
   late final profile = ProfileViewModel(ProfileRepository(widget.session));
 
   int unread = 0;
@@ -40,7 +49,43 @@ class _MainShellState extends State<MainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refreshUnread();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) syncReminders();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final language = AppLocalizations.of(context)!.localeName;
+    if (language == reminderLocale) return;
+    reminderLocale = language;
+    WidgetsBinding.instance.addPostFrameCallback((_) => syncReminders());
+  }
+
+  Future<void> syncReminders() async {
+    if (!mounted) return;
+    try {
+      final strings = AppLocalizations.of(context)!;
+      await reminders.checkNotificationTap();
+      await reminders.initialize();
+      await reminders.sync(strings);
+    } catch (_) {
+      // A failed refresh leaves the previous schedule available.
+    }
+  }
+
+  Future<void> logout() async {
+    try {
+      await reminders.clear();
+    } catch (_) {
+      // Sign-out remains available if Android cannot cancel notifications.
+    }
+    await widget.session.logout();
   }
 
   Future<void> refreshUnread() async {
@@ -59,6 +104,9 @@ class _MainShellState extends State<MainShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    reminders.openWorkout = null;
+    reminders.close();
     profile.dispose();
     super.dispose();
   }
@@ -135,9 +183,27 @@ class _MainShellState extends State<MainShell> {
                             : "${strings.notifications} ($unread)",
                       ),
                     ),
-                    PreferencesButton(widget.settings),
+                    PreferencesButton(
+                      widget.settings,
+                      onTrainingPreferences: () => Navigator.of(context)
+                          .push<void>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  TrainingPreferencesScreen(profile.repository),
+                            ),
+                          ),
+                    ),
+                    if (widget.session.user?.role == 'ADMINISTRADOR')
+                      TextButton(
+                        onPressed: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => AdminScreen(training),
+                          ),
+                        ),
+                        child: const Text('FITTRACK Admin'),
+                      ),
                     OutlinedButton(
-                      onPressed: widget.session.logout,
+                      onPressed: logout,
                       child: Text(strings.logout),
                     ),
                   ],
@@ -202,6 +268,7 @@ class _MainShellState extends State<MainShell> {
                     },
                     onSaved: (saved) {
                       select(0);
+                      syncReminders();
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
@@ -218,6 +285,7 @@ class _MainShellState extends State<MainShell> {
                 else if (shortcut == 1)
                   Inbox(
                     training,
+                    scheduler: reminders,
                     onProgress: () => select(3),
                     onChanged: refreshUnread,
                   ),
@@ -238,10 +306,10 @@ class _MainShellState extends State<MainShell> {
                   child: Semantics(
                     selected: shortcut == null && selected == index,
                     child: InkWell(
-                      onTap: () => setState(() {
-                        selected = index;
-                        shortcut = null;
-                      }),
+                      onTap: () {
+                        select(index);
+                        syncReminders();
+                      },
                       child: Container(
                         constraints: const BoxConstraints(minHeight: 48),
 

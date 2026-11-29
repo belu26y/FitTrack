@@ -4,9 +4,10 @@ import '../../l10n/generated/app_localizations.dart';
 import 'settings_view_model.dart';
 
 class PreferencesButton extends StatelessWidget {
-  const PreferencesButton(this.settings, {super.key});
+  const PreferencesButton(this.settings, {this.onTrainingPreferences, super.key});
 
   final SettingsViewModel settings;
+  final VoidCallback? onTrainingPreferences;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +70,16 @@ class PreferencesButton extends StatelessWidget {
                       onSelectionChanged: (values) =>
                           settings.setThemeMode(values.single),
                     ),
+                    if (onTrainingPreferences case final open?) ...[
+                      const SizedBox(height: 20),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          open();
+                        },
+                        child: Text(strings.trainingPreferencesTitle),
+                      ),
+                    ],
                   ],
                 ),
               ),

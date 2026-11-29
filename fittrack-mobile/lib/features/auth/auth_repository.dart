@@ -37,6 +37,20 @@ class FittrackApi {
 
   bool get configured => _base != null;
 
+  Future<void> wakeRoutineService() async {
+    if (_base?.host != 'fittrack-backend-126q.onrender.com') return;
+    try {
+      await client
+          .get(
+            Uri.https('fittrack-ml.onrender.com', '/api/v1/salud'),
+            headers: const {'Cache-Control': 'no-cache'},
+          )
+          .timeout(const Duration(seconds: 90));
+    } catch (_) {
+      // The authenticated Spring health check determines readiness.
+    }
+  }
+
   Future<Map<String, dynamic>> request(
     String path, {
     Map<String, String>? body,
@@ -72,10 +86,18 @@ class FittrackApi {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
+    final timeout =
+        const {
+          'usuarios/login',
+          'usuarios/login/google',
+          'usuarios/token/refresh',
+        }.contains(path)
+        ? const Duration(seconds: 90)
+        : const Duration(seconds: 15);
     final response = await client
         .send(request)
         .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 15));
+        .timeout(timeout);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       var unverified = false;
       if (path == 'usuarios/login' && response.statusCode == 403) {

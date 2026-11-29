@@ -243,9 +243,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                     exercise['nombre'] as String,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  if (exercise['repsMin'] != null)
+                  if (exercise['repsMin'] != null ||
+                      exercise['repsMax'] != null)
                     Text(
-                      '${exercise['repsMin']}–${exercise['repsMax']} ${s.trainflow_reps}',
+                      '${exercise['repsMin'] ?? '—'}–${exercise['repsMax'] ?? '—'} ${s.trainflow_reps}',
                     ),
                   Text('${s.trainflow_restSeconds}: ${exercise['descanso']}'),
                   TextButton(

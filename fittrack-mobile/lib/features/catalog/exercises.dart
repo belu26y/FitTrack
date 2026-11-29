@@ -294,9 +294,16 @@ Map<String, String> optionLabels(Object? rows) => {
 };
 
 class ExerciseDetails extends StatefulWidget {
-  const ExerciseDetails(this.repository, this.id, {super.key});
+  const ExerciseDetails(
+    this.repository,
+    this.id, {
+    this.global = false,
+    this.archived = false,
+    super.key,
+  });
   final TrainingRepository repository;
   final int? id;
+  final bool global, archived;
   @override
   State<ExerciseDetails> createState() => _ExerciseDetailsState();
 }
@@ -319,7 +326,7 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
     final id = widget.id;
     if (id != null) {
       data = widget.repository.object(
-        'ejercicios/$id',
+        '${widget.global ? 'admin/' : ''}ejercicios/$id',
         query: {'idioma': language!},
       );
     }
@@ -332,7 +339,7 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
       appBar: AppBar(title: Text(s.exercises)),
       body: SafeArea(
         child: widget.id == null
-            ? ExerciseForm(widget.repository, null, {})
+            ? ExerciseForm(widget.repository, null, {}, global: widget.global)
             : FutureBuilder(
                 future: data,
                 builder: (context, snapshot) {
@@ -349,7 +356,12 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
                   }
                   final item = snapshot.data!;
                   if (editing) {
-                    return ExerciseForm(widget.repository, widget.id, item);
+                    return ExerciseForm(
+                      widget.repository,
+                      widget.id,
+                      item,
+                      global: widget.global,
+                    );
                   }
                   return ListView(
                     padding: const EdgeInsets.all(16),
@@ -402,24 +414,27 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
                               ('equipamientos', s.catalogex_equipamientos),
                             ])
                               if (optionLabels(item[key]).isNotEmpty)
-                                Text(
-                                  '$label · ${optionLabels(item[key]).values.join(', ')}',
-                                ),
+                                Text('$label · ${displayOptions(item, key)}'),
                           ],
                         ),
                       ),
-                      if (item['editable'] == true)
+                      if (widget.global || item['editable'] == true)
                         Wrap(
                           children: [
-                            TextButton(
-                              onPressed: busy
-                                  ? null
-                                  : () => setState(() => editing = true),
-                              child: Text(s.catalogex_edit),
-                            ),
+                            if (!widget.archived)
+                              TextButton(
+                                onPressed: busy
+                                    ? null
+                                    : () => setState(() => editing = true),
+                                child: Text(s.catalogex_edit),
+                              ),
                             TextButton(
                               onPressed: busy ? null : () => archive(s),
-                              child: Text(s.catalogex_archive),
+                              child: Text(
+                                widget.archived
+                                    ? s.catalogRestore
+                                    : s.catalogex_archive,
+                              ),
                             ),
                           ],
                         ),
@@ -432,11 +447,29 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
     );
   }
 
+  String displayOptions(Json item, String key) {
+    final custom = item['otroEquipamiento'] as String?;
+    return ((item[key] as List?) ?? [])
+        .whereType<Json>()
+        .map((option) {
+          final name = option['nombre'];
+          return key == 'equipamientos' &&
+                  option['codigo'] == 'OTRO' &&
+                  custom != null &&
+                  custom.isNotEmpty
+              ? '$name ($custom)'
+              : '$name';
+        })
+        .join(', ');
+  }
+
   Future<void> archive(AppLocalizations s) async {
     final accepted = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        content: Text(s.catalogex_confirmArchive),
+        content: Text(
+          widget.archived ? s.catalogRestore : s.catalogex_confirmArchive,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
@@ -456,8 +489,11 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
     });
     try {
       await widget.repository.request(
-        'ejercicios/${widget.id}',
-        method: 'DELETE',
+        widget.global
+            ? 'admin/ejercicios/${widget.id}/estado'
+            : 'ejercicios/${widget.id}',
+        method: widget.global ? 'PATCH' : 'DELETE',
+        body: widget.global ? {'activo': widget.archived} : null,
       );
       if (mounted) Navigator.pop(context, true);
     } catch (_) {
@@ -472,10 +508,17 @@ class _ExerciseDetailsState extends State<ExerciseDetails> {
 }
 
 class ExerciseForm extends StatefulWidget {
-  const ExerciseForm(this.repository, this.id, this.item, {super.key});
+  const ExerciseForm(
+    this.repository,
+    this.id,
+    this.item, {
+    this.global = false,
+    super.key,
+  });
   final TrainingRepository repository;
   final int? id;
   final Json item;
+  final bool global;
   @override
   State<ExerciseForm> createState() => _ExerciseFormState();
 }
@@ -501,6 +544,8 @@ class _ExerciseFormState extends State<ExerciseForm> {
   bool busy = false, invalid = false;
   int? status;
   bool unconfirmedCreation = false;
+  late String otherName = widget.item['otroEquipamiento'] as String? ?? '';
+  int? otherId;
 
   Future<void> save() async {
     if (busy || unconfirmedCreation || !form.currentState!.validate()) return;
@@ -523,9 +568,10 @@ class _ExerciseFormState extends State<ExerciseForm> {
       status = null;
     });
     try {
+      final prefix = widget.global ? 'admin/ejercicios' : 'ejercicios';
       final result = await widget.repository.session.authorized(
         (token) => widget.repository.session.repository.api.requestJson(
-          widget.id == null ? 'ejercicios' : 'ejercicios/${widget.id}',
+          widget.id == null ? prefix : '$prefix/${widget.id}',
           method: widget.id == null ? 'POST' : 'PUT',
           expectedStatus: widget.id == null ? 201 : 200,
           accessToken: token,
@@ -534,6 +580,11 @@ class _ExerciseFormState extends State<ExerciseForm> {
               entry.key: entry.value is Set
                   ? (entry.value as Set).toList()
                   : entry.value,
+            if (equipment.contains(otherId))
+              'otroEquipamiento': otherName.trim().replaceAll(
+                RegExp(r'\s+'),
+                ' ',
+              ),
           },
         ),
       );
@@ -578,6 +629,14 @@ class _ExerciseFormState extends State<ExerciseForm> {
           return const Center(child: CircularProgressIndicator());
         }
         final data = snapshot.data!;
+        final equipment = (data['equipamientos'] as List).whereType<Json>();
+        otherId =
+            equipment.where((row) => row['codigo'] == 'OTRO').firstOrNull?['id']
+                as int?;
+        final equipmentOptions = [
+          ...equipment.where((row) => row['codigo'] != 'OTRO'),
+          ...equipment.where((row) => row['codigo'] == 'OTRO'),
+        ];
         return Form(
           key: form,
           child: ListView(
@@ -614,11 +673,7 @@ class _ExerciseFormState extends State<ExerciseForm> {
               for (final (key, label, options) in [
                 ('principales', s.catalogex_group, data['grupos']),
                 ('secundarios', s.catalogSecondary, data['grupos']),
-                (
-                  'equipamientos',
-                  s.catalogex_equipamientos,
-                  data['equipamientos'],
-                ),
+                ('equipamientos', s.catalogex_equipamientos, equipmentOptions),
               ]) ...[
                 const SizedBox(height: 12),
                 Text(label),
@@ -645,6 +700,30 @@ class _ExerciseFormState extends State<ExerciseForm> {
                   ],
                 ),
               ],
+              if ((body['equipamientos'] as Set<int>).contains(otherId))
+                TextFormField(
+                  initialValue: otherName,
+                  enabled: !busy,
+                  maxLength: 100,
+                  decoration: InputDecoration(
+                    labelText: s.catalogOtherEquipment,
+                  ),
+                  onChanged: (value) => otherName = value,
+                  validator: (value) {
+                    final name = value!.trim().replaceAll(RegExp(r'\s+'), ' ');
+                    return name.isEmpty ||
+                            RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(name) ||
+                            equipment.any(
+                              (row) =>
+                                  (row['nombre'] as String)
+                                      .trim()
+                                      .toLowerCase() ==
+                                  name.toLowerCase(),
+                            )
+                        ? s.profileInvalid
+                        : null;
+                  },
+                ),
               if (invalid) Text(s.profileInvalid),
               if (status != null)
                 Semantics(

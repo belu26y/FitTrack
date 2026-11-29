@@ -1,82 +1,200 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:timezone/data/latest_all.dart' as zones;
-import 'package:timezone/timezone.dart' as tz;
 
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
+import '../training/training_repository.dart';
 
 class ReminderScheduler {
-  final plugin = FlutterLocalNotificationsPlugin();
+  ReminderScheduler([this.repository])
+    : account = repository?.session.user?.id.toString();
 
-  Future<bool> apply(Set<int> days, TimeOfDay time, AppLocalizations s) async {
+  static const device = MethodChannel('fittrack/device');
+  final TrainingRepository? repository;
+  final String? account;
+  final plugin = FlutterLocalNotificationsPlugin();
+  final preferences = SharedPreferencesAsync();
+  VoidCallback? openWorkout;
+  Future<void>? _initialization;
+  int _revision = 0;
+  bool _closed = false;
+  bool _saving = false;
+
+  String get settingsKey => 'fittrack.workoutReminders.${account ?? 0}';
+
+  static Future<void> keepAccount(String? account) async {
+    try {
+      await device.invokeMethod<void>('reminderAccount', account);
+    } on MissingPluginException {
+      // Local reminders are available only on Android.
+    }
+  }
+
+  Future<bool> enabled() async =>
+      (await preferences.getStringList(settingsKey))?.firstOrNull == 'on';
+
+  AndroidFlutterLocalNotificationsPlugin? get _android => plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+
+  Future<bool> permitted() async =>
+      await _android?.areNotificationsEnabled() ?? false;
+
+  Future<bool> requestPermission() async =>
+      await _android?.requestNotificationsPermission() ?? false;
+
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     await plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       ),
     );
-    final android = plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()!;
-    if (days.isNotEmpty &&
-        !(await android.requestNotificationsPermission() ?? false)) {
-      return false;
+    for (var id = 8101; id <= 8107; id++) {
+      await plugin.cancel(id: id);
     }
-    tz.Location? location;
-    if (days.isNotEmpty) {
-      final zone = await deviceTimeZone();
-      if (zone == null) throw StateError('Device time zone unavailable');
-      zones.initializeTimeZones();
-      location = tz.getLocation(zone);
-    }
-    for (var day = 1; day <= 7; day++) {
-      final id = 8100 + day;
-      if (!days.contains(day)) {
-        await plugin.cancel(id: id);
-      } else {
-        final now = tz.TZDateTime.now(location!);
-        await plugin.zonedSchedule(
-          id: id,
-          title: 'FITTRACK',
-          body: s.reminderText,
-          scheduledDate: nextReminder(now, day, time),
-          notificationDetails: NotificationDetails(
-            android: AndroidNotificationDetails(
-              'workout_reminders',
-              s.reminders,
-            ),
-          ),
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-        );
+  }
+
+  Future<void> checkNotificationTap() async {
+    try {
+      if (await device.invokeMethod<bool>('consumeReminderTap') == true) {
+        openWorkout?.call();
       }
+    } on MissingPluginException {
+      // Local reminders are available only on Android.
     }
-    return true;
+  }
+
+  void close() {
+    _closed = true;
+    _revision++;
+  }
+
+  Future<void> clear() async {
+    close();
+    await keepAccount(null);
+  }
+
+  Future<bool> apply(bool value, AppLocalizations strings) async {
+    _saving = true;
+    _revision++;
+    try {
+      if (value && !await permitted() && !await requestPermission()) {
+        return false;
+      }
+      if (_closed) return false;
+      if (!value) await keepAccount(null);
+      await preferences.setStringList(settingsKey, [value ? 'on' : 'off']);
+      if (value) await _sync(strings);
+      return true;
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> sync(AppLocalizations strings) async {
+    if (!_saving) await _sync(strings);
+  }
+
+  Future<void> _sync(AppLocalizations strings) async {
+    final training = repository;
+    final owner = account;
+    if (_closed || training == null || owner == null) return;
+    final revision = ++_revision;
+    bool isCurrent() =>
+        !_closed &&
+        revision == _revision &&
+        training.session.user?.id.toString() == owner;
+
+    final on = await enabled();
+    if (!isCurrent()) return;
+    if (!on || !await permitted()) {
+      if (isCurrent()) await keepAccount(null);
+      return;
+    }
+
+    final profile = ProfileRepository(training.session);
+    final data = await (
+      profile
+          .load()
+          .then<String?>((value) => value.name)
+          .onError((_, _) => null),
+      training.plan().onError((_, _) => <String, dynamic>{}),
+      training.routines().onError((_, _) => <Json>[]),
+    ).wait;
+    if (!isCurrent()) return;
+    final name = data.$1?.trim();
+    final muscles = {
+      for (final routine in data.$3)
+        routine['id']: (routine['musculos'] as String?)?.trim(),
+    };
+    final bodies = <String, String>{};
+    for (final day in (data.$2['dias'] as List? ?? []).whereType<Json>()) {
+      if (day['dia'] is! String) continue;
+      final weekday = week.indexOf(day['dia'] as String) + 1;
+      if (weekday == 0) continue;
+      bodies['$weekday'] = reminderBody(
+        strings,
+        rest: day['descanso'] == true,
+        planned: day['idRutina'] != null,
+        muscles: muscles[day['idRutina']],
+      );
+    }
+    await device.invokeMethod<void>('setDailyReminder', {
+      'account': owner,
+      'channel': strings.reminders,
+      'title': name == null || name.isEmpty
+          ? 'FITTRACK'
+          : strings.reminderGreeting(name),
+      'fallback': strings.reminderText,
+      'bodies': jsonEncode(bodies),
+    });
   }
 }
 
-tz.TZDateTime nextReminder(tz.TZDateTime now, int day, TimeOfDay time) {
-  final offset = (day - now.weekday) % 7;
-  final candidate = tz.TZDateTime(
-    now.location,
-    now.year,
-    now.month,
-    now.day + offset,
-    time.hour,
-    time.minute,
-  );
-  if (candidate.isAfter(now)) return candidate;
-  return tz.TZDateTime(
-    now.location,
-    now.year,
-    now.month,
-    now.day + offset + 7,
-    time.hour,
-    time.minute,
-  );
+String reminderBody(
+  AppLocalizations strings, {
+  required bool rest,
+  required bool planned,
+  String? muscles,
+}) {
+  if (rest) return strings.reminderRest;
+  if (planned && muscles != null && muscles.isNotEmpty) {
+    const english = {
+      'Pecho': 'chest',
+      'Espalda': 'back',
+      'Hombros': 'shoulders',
+      'Bíceps': 'biceps',
+      'Tríceps': 'triceps',
+      'Antebrazos': 'forearms',
+      'Cuádriceps': 'quadriceps',
+      'Isquiotibiales': 'hamstrings',
+      'Glúteos': 'glutes',
+      'Pantorrillas': 'calves',
+      'Abdomen/Core': 'core',
+      'Aductores': 'adductors',
+      'Abductores': 'abductors',
+    };
+    final groups = muscles
+        .split(', ')
+        .map(
+          (group) =>
+              strings.localeName == 'en' ? english[group] ?? group : group,
+        );
+    final names = groups.toList();
+    final conjunction = strings.localeName == 'en' ? ' and ' : ' y ';
+    final label = names.length == 1
+        ? names.single
+        : '${names.take(names.length - 1).join(', ')}$conjunction${names.last}';
+    return strings.reminderPlanned(label);
+  }
+  return planned ? strings.reminderTraining : strings.reminderText;
 }
 
 class ReminderScreen extends StatefulWidget {
@@ -88,12 +206,9 @@ class ReminderScreen extends StatefulWidget {
 }
 
 class _ReminderScreenState extends State<ReminderScreen> {
-  final preferences = SharedPreferencesAsync();
   late final scheduler = widget.scheduler ?? ReminderScheduler();
-  static const key = 'fittrack.workoutReminders';
-  final days = <int>{};
   bool enabled = false, busy = true;
-  TimeOfDay time = const TimeOfDay(hour: 18, minute: 0);
+  bool? permissionGranted;
   String? message;
 
   @override
@@ -104,12 +219,11 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
   Future<void> restore() async {
     try {
-      final stored = await preferences.getStringList(key);
-      if (!mounted || stored == null || stored.length < 2) return;
-      enabled = stored[0] == 'on';
-      final total = int.parse(stored[1]);
-      time = TimeOfDay(hour: total ~/ 60, minute: total % 60);
-      days.addAll(stored.skip(2).map(int.parse));
+      if (scheduler.repository != null) {
+        await scheduler.initialize();
+        permissionGranted = await scheduler.permitted();
+      }
+      enabled = await scheduler.enabled();
     } catch (_) {
       if (mounted) message = AppLocalizations.of(context)?.trainflow_loadError;
     } finally {
@@ -117,34 +231,24 @@ class _ReminderScreenState extends State<ReminderScreen> {
     }
   }
 
-  Future<void> save(AppLocalizations s) async {
+  Future<void> save(AppLocalizations strings) async {
     if (busy) return;
-    if (enabled && days.isEmpty) {
-      setState(() => message = s.reminderDays);
-      return;
-    }
     setState(() {
       busy = true;
       message = null;
     });
     try {
-      final applied = await scheduler.apply(
-        enabled ? Set.of(days) : {},
-        time,
-        s,
-      );
-      if (!applied) {
-        if (mounted) message = s.reminderDenied;
+      if (!await scheduler.apply(enabled, strings)) {
+        permissionGranted = false;
+        if (mounted) message = strings.reminderDenied;
         return;
       }
-      await preferences.setStringList(key, [
-        enabled ? 'on' : 'off',
-        '${time.hour * 60 + time.minute}',
-        ...days.map((day) => '$day'),
-      ]);
-      if (mounted) message = s.trainflow_saved;
+      if (scheduler.repository != null) {
+        permissionGranted = await scheduler.permitted();
+      }
+      if (mounted) message = strings.trainflow_saved;
     } catch (_) {
-      if (mounted) message = s.trainflow_saveError;
+      if (mounted) message = strings.trainflow_saveError;
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -152,62 +256,30 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
+    final strings = AppLocalizations.of(context)!;
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: Text(s.reminders)),
+        appBar: AppBar(title: Text(strings.reminders)),
         body: SafeArea(
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               SwitchListTile(
-                title: Text(s.reminders),
+                title: Text(strings.reminders),
+                subtitle: Text(strings.reminderDaily),
                 value: enabled,
                 onChanged: busy
                     ? null
                     : (value) => setState(() => enabled = value),
               ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (var day = 1; day <= 7; day++)
-                    FilterChip(
-                      label: Text(
-                        DateFormat.EEEE(s.localeName)
-                            .format(DateTime(2024, 1, day)),
-                      ),
-                      selected: days.contains(day),
-                      onSelected: busy
-                          ? null
-                          : (checked) => setState(() {
-                              if (checked) {
-                                days.add(day);
-                              } else {
-                                days.remove(day);
-                              }
-                            }),
-                    ),
-                ],
-              ),
-              OutlinedButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        final result = await showTimePicker(
-                          context: context,
-                          initialTime: time,
-                        );
-                        if (mounted && result != null) {
-                          setState(() => time = result);
-                        }
-                      },
-                child: Text(time.format(context)),
-              ),
+              if (permissionGranted == false &&
+                  message != strings.reminderDenied)
+                Text(strings.reminderDenied),
               if (busy) const LinearProgressIndicator(),
               FilledButton(
-                onPressed: busy ? null : () => save(s),
-                child: Text(s.reminderSave),
+                onPressed: busy ? null : () => save(strings),
+                child: Text(strings.reminderSave),
               ),
               if (message case final text?)
                 Semantics(liveRegion: true, child: Text(text)),

@@ -204,9 +204,8 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                             return;
                           }
                           await act(() async {
-                            await widget.repository.request(
-                              'rutinas/${r['id']}',
-                              method: 'DELETE',
+                            await widget.repository.deleteRoutine(
+                              r['id'] as int,
                             );
                             if (mounted) await load();
                           });
@@ -312,9 +311,9 @@ class _RoutineEditorState extends State<RoutineEditor> {
           exercises.isEmpty ||
           exercises.any(
             (e) =>
-                (e['repsMin'] == null) != (e['repsMax'] == null) ||
-                (e['repsMin'] != null &&
-                    (e['repsMin'] as int) > (e['repsMax'] as int)),
+                e['repsMin'] != null &&
+                e['repsMax'] != null &&
+                (e['repsMin'] as int) > (e['repsMax'] as int),
           ),
     );
     if (invalid) return;
@@ -441,8 +440,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
                               'idEjercicio': item['id'],
                               'nombre': item['nombre'],
                               'series': 3,
-                              'repsMin': 8,
-                              'repsMax': 12,
+                              'repsMin': null,
+                              'repsMax': null,
                               'descanso': 60,
                               'unidad': 'KG',
                               'notas': '',

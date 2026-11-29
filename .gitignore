@@ -12,6 +12,8 @@
 *.p12
 *.pfx
 *.jks
+*.keystore
+*.dpapi
 
 **/secrets/
 **/credentials/
@@ -29,6 +31,7 @@
 # ---------- Evidencias locales ----------
 # Pueden contener capturas, backups o información de pruebas
 evidencias/
+/entregables/android/
 
 # ---------- Backups de base de datos ----------
 fittrack_bd_respaldo.sql

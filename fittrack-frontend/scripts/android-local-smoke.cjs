@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
+const { writeFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 module.exports = async ({ correo, contrasena }) => {
   const adb = (...args) => execFileSync(process.env.FITTRACK_ANDROID_ADB,
@@ -7,6 +9,13 @@ module.exports = async ({ correo, contrasena }) => {
       encoding: 'utf8', windowsHide: true, timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'],
     });
   const shell = (...args) => adb('shell', ...args);
+  const screenshot = name => {
+    if (!process.env.FITTRACK_ANDROID_CAPTURES) return;
+    const png = execFileSync(process.env.FITTRACK_ANDROID_ADB, [
+      '-s', process.env.FITTRACK_ANDROID_SERIAL, 'exec-out', 'screencap', '-p',
+    ], { windowsHide: true, timeout: 15000, maxBuffer: 8 * 1024 * 1024 });
+    writeFileSync(join(process.env.FITTRACK_ANDROID_CAPTURES, name + '.png'), png);
+  };
   const dump = () => {
     const result = shell('uiautomator', 'dump', '/sdcard/fittrack-smoke.xml');
     // A cold Flutter activity can briefly have no accessibility root.
@@ -15,9 +24,9 @@ module.exports = async ({ correo, contrasena }) => {
   };
   const nodes = xml => [...xml.matchAll(/<node\b[^>]*>/g)].map(([tag]) =>
     Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value])));
-  const waitFor = async (label, find) => {
+  const waitFor = async (label, find, attempts = 9) => {
     let rows = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < attempts; i++) {
       rows = nodes(dump());
       const result = find(rows);
       if (result) return result;
@@ -39,7 +48,7 @@ module.exports = async ({ correo, contrasena }) => {
     shell('input', 'tap', String(Math.round((x1 + x2) / 2)), String(Math.round((y1 + y2) / 2)));
   };
   const input = value => {
-    assert.match(value, /^[A-Za-z0-9._@!-]+$/);
+    if (!/^[A-Za-z0-9._@!*+-]+$/.test(value)) throw Error('Unsupported characters in synthetic login input');
     try { shell('input text ' + "'" + value + "'"); }
     catch { throw Error('Android: synthetic login input failed'); }
   };
@@ -48,43 +57,96 @@ module.exports = async ({ correo, contrasena }) => {
     assert.match(result, /^Starting:/m);
   };
   launch();
-  const fields = await waitFor('login fields', rows => {
+  await waitFor('login fields', rows => {
     const edits = rows.filter(row => row.class === 'android.widget.EditText');
     return edits.length === 2 ? edits : null;
   });
-  if (process.env.FITTRACK_ANDROID_TRAINING === 'true') {
-    const editField = (password, focused = false) => rows => rows.find(row =>
-      row.class === 'android.widget.EditText' && (row.password === 'true') === password &&
-      (!focused || row.focused === 'true'));
-    tap(fields[0]);
-    await waitFor('email field focus', editField(false, true));
-    input(correo);
-    shell('input', 'keyevent', '4');
-    tap(await waitFor('password field after keyboard closes', editField(true)));
-    await waitFor('password field focus', editField(true, true));
-    input(contrasena);
-    shell('input', 'keyevent', '4');
-    await waitFor('synthetic email entered', rows =>
-      rows.some(row => row.class === 'android.widget.EditText' && row.text === correo));
-  } else {
-    tap(fields[0]); input(correo);
-    shell('input', 'keyevent', '4');
-    const password = await waitFor('password field after keyboard closes', rows =>
-      rows.find(row => row.class === 'android.widget.EditText' && row.password === 'true'));
-    tap(password); input(contrasena);
-    shell('input', 'keyevent', '4');
-    await waitFor('synthetic credentials entered', rows =>
-      rows.some(row => row.class === 'android.widget.EditText' && row.text === correo) &&
-      rows.some(row => row.password === 'true' && row.text && row.text.length > 3));
-  }
-  tap(await waitFor('sign in button', named('Sign in', 'Iniciar sesión', 'Entrar')));
+  screenshot('01-acceso');
+  const editField = (password, focused = false) => rows => rows.find(row =>
+    row.class === 'android.widget.EditText' && (row.password === 'true') === password &&
+    (!focused || row.focused === 'true'));
+  const focusField = (password) => waitFor(password ? 'password field focus' : 'email field focus', rows => {
+    const focused = editField(password, true)(rows);
+    if (focused) return focused;
+    const field = editField(password)(rows);
+    if (field) tap(field);
+    return null;
+  });
+  await focusField(false);
+  shell('input', 'keycombination', '113', '29');
+  input(correo);
+  await focusField(true);
+  shell('input', 'keycombination', '113', '29');
+  input(contrasena);
+  await waitFor('synthetic credentials entered', rows =>
+    rows.some(row => row.class === 'android.widget.EditText' && row.text === correo) &&
+    rows.some(row => row.password === 'true' && row.text && row.text.length > 3));
+  shell('input', 'keyevent', '66');
   await waitFor('authenticated navigation', named('Sign out', 'Cerrar sesión'));
+  screenshot('02-inicio');
   shell('am', 'force-stop', 'com.yara.fittrack');
   launch();
   tap(await waitFor('restored progress navigation', named('Progress', 'Progreso')));
-  await waitFor('weekly comparison', named('Completed weeks', 'Semanas cerradas'));
+  await waitFor('daily progress', named('Recent history', 'Historial reciente'));
+  assert.equal(named('Completed weeks', 'Semanas cerradas')(nodes(dump())), undefined);
+  screenshot('03-progreso');
   tap(await waitFor('notifications navigation', named('Notifications', 'Notificaciones')));
   await waitFor('recovery preference', named('Recovery reminders', 'Avisos de recuperación'));
+  screenshot('04-notificaciones');
+  if (process.env.FITTRACK_ANDROID_AI === 'true') {
+    const [width, height] = shell('wm', 'size').trim().split(/\r?\n/).at(-1).match(/\d+/g).map(Number);
+    const swipe = (up) => shell('input', 'swipe', String(width >> 1),
+      String(Math.round(height * (up ? .78 : .32))), String(width >> 1),
+      String(Math.round(height * (up ? .32 : .78))), '450');
+    const seek = (label, names, attempts) => waitFor(label, rows => {
+      const match = named(...names)(rows);
+      if (!match) swipe(true);
+      return match;
+    }, attempts);
+    tap(await waitFor('routines', named('Routines', 'Rutinas')));
+    tap(await seek('open AI', ['Generate routine with AI', 'Generar rutina con IA']));
+    const strength = await seek('strength goal', ['Increase strength', 'Aumentar fuerza']);
+    if (strength.checked !== 'true' && strength.selected !== 'true') tap(strength);
+    tap(await seek('chest group', ['Chest', 'Pecho']));
+    const generate = ['Generate proposal', 'Generar propuesta'];
+    await seek('generate button', generate);
+    tap(await waitFor('ready generator', rows => {
+      const button = named(...generate)(rows);
+      return button?.enabled === 'true' ? button : null;
+    }, 55));
+    const notice = named('Continue', 'Continuar', 'I did not train · Generate routine', 'No entrené · Generar rutina');
+    await waitFor('AI proposal', rows => {
+      const dialog = notice(rows);
+      if (dialog) tap(dialog);
+      const proposal = named('Your suggested routine', 'Propuesta generada')(rows);
+      if (!dialog && !proposal) swipe(false);
+      return proposal;
+    }, 45);
+    screenshot('05-propuesta-ia');
+    const qaName = process.env.FITTRACK_ANDROID_SAVE_AI_NAME;
+    if (qaName) {
+      tap(await seek('review proposal', ['Review and save routine', 'Revisar y guardar rutina']));
+      tap(await waitFor('routine name', editField(false)));
+      shell('input', 'keycombination', '113', '29');
+      input(qaName);
+      if (/mInputShown=true|mIsInputViewShown=true/.test(shell('dumpsys', 'input_method'))) {
+        shell('input', 'keyevent', '4');
+      }
+      tap(await seek('save routine', ['Save routine', 'Guardar rutina'], 22));
+      await seek('persisted routine in Android', [qaName]);
+      screenshot('06-rutina-guardada');
+      console.log('PASS: Android got a real AI proposal and listed the saved routine.');
+    } else {
+      tap(await seek('discard test proposal', ['Discard proposal', 'Descartar propuesta']));
+      const confirmation = named('Confirm', 'Confirmar')(nodes(dump()));
+      if (confirmation) tap(confirmation);
+      await seek('proposal discarded', generate);
+      shell('input', 'keyevent', '4');
+      console.log('PASS: Android got and discarded a real AI proposal.');
+    }
+    swipe(false);
+    swipe(false);
+  }
   if (process.env.FITTRACK_ANDROID_TRAINING === 'true') {
     const [width, height] = shell('wm', 'size').trim().split(/\r?\n/).at(-1).match(/\d+/g).map(Number);
     const swipe = (from, to) => shell('input', 'swipe', String(Math.floor(width / 2)),

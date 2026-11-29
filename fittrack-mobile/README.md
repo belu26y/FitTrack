@@ -78,4 +78,12 @@ backend. HTTP loopback solo se acepta en debug.
 
 Una compilación para distribución requiere la URL HTTPS verificada del backend
 publicado, la configuración OAuth correspondiente y una firma de publicación.
-La configuración Gradle actual firma release con la clave de depuración.
+Gradle usa el almacén de publicación indicado por `FITTRACK_ANDROID_KEYSTORE`
+y la contraseña de proceso `FITTRACK_ANDROID_STORE_PASSWORD`. Conserva la clave
+original para que Android acepte la actualización y Google OAuth reconozca su firma.
+
+## Recordatorio diario de entrenamiento
+
+En Android, abre **Notificaciones → Recordatorio de entrenamiento** para activarlo o desactivarlo por cuenta. FITTRACK programa un aviso para las 06:00 en la zona horaria del dispositivo. En Android 13 o posterior, concede el permiso de notificaciones. El ahorro de batería puede retrasar la entrega y una detención forzada puede interrumpirla hasta que vuelvas a abrir la aplicación.
+
+FITTRACK consulta el plan al abrir o volver a la aplicación y al editar el plan o sus rutinas en Android. Si cambias el plan desde la web con Android cerrado, el aviso puede usar los últimos datos descargados hasta que vuelvas a abrir la aplicación. Tras siete días sin actualizar el plan, Android usa un mensaje general.

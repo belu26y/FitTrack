@@ -15,10 +15,12 @@ class Inbox extends StatefulWidget {
     this.repository, {
     required this.onProgress,
     required this.onChanged,
+    this.scheduler,
     super.key,
   });
   final TrainingRepository repository;
   final VoidCallback onProgress, onChanged;
+  final ReminderScheduler? scheduler;
 
   @override
   State<Inbox> createState() => _InboxState();
@@ -157,7 +159,13 @@ class _InboxState extends State<Inbox> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => const ReminderScreen()),
+                MaterialPageRoute(
+                  builder: (_) => ReminderScreen(
+                    scheduler:
+                        widget.scheduler ??
+                        ReminderScheduler(widget.repository),
+                  ),
+                ),
               ),
               child: Text(s.reminders),
             ),

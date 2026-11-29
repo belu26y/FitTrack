@@ -30,11 +30,22 @@ android {
         versionName = flutter.versionName
     }
 
+    val releaseStore = providers.environmentVariable("FITTRACK_ANDROID_KEYSTORE")
+    val releasePassword = providers.environmentVariable("FITTRACK_ANDROID_STORE_PASSWORD")
+    signingConfigs {
+        if (releaseStore.isPresent && releasePassword.isPresent) {
+            create("release") {
+                storeFile = file(releaseStore.get())
+                storePassword = releasePassword.get()
+                keyAlias = "fittrack"
+                keyPassword = releasePassword.get()
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }

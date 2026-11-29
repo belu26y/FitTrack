@@ -14,6 +14,7 @@ const week = [
 class TrainingRepository {
   TrainingRepository(this.session);
   final SessionViewModel session;
+  Future<void> Function()? onPlanChanged;
 
   Future<Object?> request(
     String path, {
@@ -41,29 +42,41 @@ class TrainingRepository {
   Future<List<Json>> routines() async =>
       (await request('rutinas') as List).cast<Json>();
   Future<Json> plan() => object('plan-actual');
-  Future<Json> savePlan(String name, Map<String, int?> assignments) async =>
-      object(
-        'plan-actual',
-        method: 'PUT',
-        query: {'zona': ?await deviceTimeZone()},
-        body: {
-          'nombre': name,
-          'dias': [
-            for (final day in week)
-              {
-                'dia': day,
-                'idRutina': assignments[day],
-                'descanso': assignments[day] == null,
-              },
-          ],
-        },
-      );
+  Future<Json> savePlan(String name, Map<String, int?> assignments) async {
+    final plan = await object(
+      'plan-actual',
+      method: 'PUT',
+      query: {'zona': ?await deviceTimeZone()},
+      body: {
+        'nombre': name,
+        'dias': [
+          for (final day in week)
+            {
+              'dia': day,
+              'idRutina': assignments[day],
+              'descanso': assignments[day] == null,
+            },
+        ],
+      },
+    );
+    onPlanChanged?.call();
+    return plan;
+  }
 
-  Future<Json> saveRoutine(int? id, Json body) => object(
-    id == null ? 'rutinas' : 'rutinas/$id',
-    method: id == null ? 'POST' : 'PUT',
-    body: body,
-  );
+  Future<Json> saveRoutine(int? id, Json body) async {
+    final routine = await object(
+      id == null ? 'rutinas' : 'rutinas/$id',
+      method: id == null ? 'POST' : 'PUT',
+      body: body,
+    );
+    if (id != null) onPlanChanged?.call();
+    return routine;
+  }
+
+  Future<void> deleteRoutine(int id) async {
+    await request('rutinas/$id', method: 'DELETE');
+    onPlanChanged?.call();
+  }
 
   Future<Json> start(String language) async => object(
     'sesiones',
@@ -73,10 +86,19 @@ class TrainingRepository {
 
   Future<Json> progress() async =>
       object('progreso', query: {'zona': ?await deviceTimeZone()});
+  Future<Json> dailyProgress() async => object(
+    'progreso/dashboard',
+    query: {'periodo': 'DIA', 'zona': ?await deviceTimeZone()},
+  );
+  Future<Json> sessionHistory() async => object(
+    'progreso/dashboard',
+    query: {'periodo': 'ULTIMO', 'zona': ?await deviceTimeZone()},
+  );
   Future<Json> summary(int id) => object('sesiones/$id/resumen');
   Future<Json> aiContext() =>
       object('rutinas/contexto-ia', query: {'permitirSinObjetivos': 'true'});
   Future<Json> aiHealth() => object('ml/salud');
+  Future<void> wakeAi() => session.repository.api.wakeRoutineService();
   Future<Json> generate(List<int> goals, List<int> groups, int minutes) =>
       object(
         'rutinas/propuestas-ia/jornada',

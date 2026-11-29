@@ -16,7 +16,7 @@ class ProgressScreen extends StatefulWidget {
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  late Future<Json> data = widget.repository.progress();
+  late Future<Json> data = widget.repository.dailyProgress();
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +26,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
       children: [
         Text(s.progress, style: Theme.of(context).textTheme.headlineMedium),
         Text(s.progressIntro),
+        TextButton(
+          onPressed: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => SessionHistoryScreen(widget.repository),
+            ),
+          ),
+          child: Text(s.history),
+        ),
         const SizedBox(height: 16),
         FutureBuilder(
           future: data,
@@ -37,109 +45,221 @@ class _ProgressScreenState extends State<ProgressScreen> {
               return loadError(
                 s,
                 () => setState(() {
-                  data = widget.repository.progress();
+                  data = widget.repository.dailyProgress();
                 }),
               );
             }
             final result = snapshot.data!;
-            final history = (result['historial'] as List).cast<Json>();
-            final days = <String, List<Json>>{};
-            for (final item in history) {
-              days.putIfAbsent(item['fecha'] as String, () => []).add(item);
-            }
+            final totals = result['totales'] as Json?;
+            final sessions = (result['sesiones'] as List? ?? [])
+                .whereType<Json>();
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FittrackPanel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      metric(
-                        s.progressmetrics_completados,
-                        result['completados'],
-                        s,
-                      ),
-                      metric(s.progressmetrics_semana, result['semana'], s),
-                      metric(s.progressmetrics_mes, result['mes'], s),
-                      metric(
-                        s.progressmetrics_segundos,
-                        (result['segundos'] as num) / 60,
-                        s,
-                        'min',
-                      ),
-                      metric(
-                        s.progressmetrics_volumen,
-                        result['volumen'],
-                        s,
-                        'kg·rep',
-                      ),
-                    ],
-                  ),
-                ),
-                for (final comparison
-                    in (result['comparaciones'] as List? ?? [])
-                        .whereType<Json>())
-                  ExpansionTile(
-                    title: Text(switch (comparison['tipo']) {
-                      'semanaCerrada' => s.periodWeekClosed,
-                      'semanaActual' => s.periodWeekCurrent,
-                      'mesCerrado' => s.periodMonthClosed,
-                      _ => s.periodMonthCurrent,
-                    }),
-                    children: [
-                      for (final (key, label) in [
-                        ('anterior', s.periodPrevious),
-                        ('reciente', s.periodRecent),
-                      ])
-                        if (comparison[key] case final Json period)
-                          ListTile(
-                            title: Text(
-                              '$label · ${period['inicio']} – ${period['fin']}',
-                            ),
-                            subtitle: Text(
-                              '${s.progressmetrics_completados}: ${period['sesiones']} · ${s.periodActiveDays}: ${period['dias']}',
-                            ),
-                          ),
-                      PeriodSignals(comparison['ejercicios']),
-                    ],
-                  ),
-                const SizedBox(height: 20),
-                Text(s.history, style: Theme.of(context).textTheme.titleLarge),
-                if (history.isEmpty) Text(s.historyEmpty),
-                for (final day in days.entries) ...[
-                  const SizedBox(height: 12),
-                  Text(day.key, style: Theme.of(context).textTheme.titleMedium),
-                  for (final item in day.value)
-                    Card(
-                      child: ListTile(
-                        title: Text(item['nombre'] as String),
-                        subtitle: Text(
-                          [
-                            sessionState(s, item['estado']),
-                            if (item['duracion'] case final num seconds)
-                              '${number(seconds / 60, s)} min',
-                            if (item['volumen'] case final num volume)
-                              '${number(volume, s)} kg·rep',
-                            s.flowExerciseCount(item['ejercicios']),
-                          ].join(' · '),
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => SessionDetail(
-                              widget.repository,
-                              item['id'] as int,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                if (totals != null) ...[
+                  if (result['hoy'] case final String date) Text(date),
+                  Text(s.flowExerciseCount(totals['ejercicios'])),
+                  metric(s.trainflow_sets, totals['series'], s),
+                  metric(s.trainflow_reps, totals['repeticiones'], s),
+                  if (totals['segundos'] case final num seconds)
+                    metric(s.trainflow_elapsed, seconds / 60, s, 'min'),
                 ],
+                if (sessions.isEmpty) Text(s.progressNoCompleted),
+                for (final last in sessions)
+                  FittrackPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.progressLatest,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text(last['nombre'] as String),
+                        Text(last['fecha'] as String),
+                        if (last['duracion'] case final num seconds)
+                          metric(s.trainflow_elapsed, seconds / 60, s, 'min'),
+                        for (final exercise
+                            in (result['ejerciciosDia'] as List? ?? [])
+                                .whereType<Json>()
+                                .where((item) => item['sesion'] == last['id']))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (s.localeName.startsWith('en')
+                                          ? exercise['nombreEn'] ??
+                                                exercise['nombre']
+                                          : exercise['nombre'])
+                                      as String,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                metric(s.trainflow_sets, exercise['series'], s),
+                                metric(
+                                  s.trainflow_reps,
+                                  exercise['repeticiones'],
+                                  s,
+                                ),
+                                metric(
+                                  s.progressRecordedLoad,
+                                  exercise['carga'],
+                                  s,
+                                  'kg',
+                                ),
+                                metric(
+                                  s.progressRecordedAssistance,
+                                  exercise['asistencia'],
+                                  s,
+                                  'kg',
+                                ),
+                              ],
+                            ),
+                          ),
+                        PeriodSignals(
+                          (result['cambiosDia'] as List? ?? [])
+                              .whereType<Json>()
+                              .where((item) => item['sesion'] == last['id'])
+                              .toList(),
+                        ),
+                        for (final metric in {
+                          'series': s.trainflow_sets,
+                          'repeticiones': s.trainflow_reps,
+                          'carga': s.progressRecordedLoad,
+                        }.entries)
+                          DailyBars(
+                            label: metric.value,
+                            keyName: metric.key,
+                            exercises: (result['ejerciciosDia'] as List? ?? [])
+                                .whereType<Json>()
+                                .where((row) => row['sesion'] == last['id']),
+                          ),
+                      ],
+                    ),
+                  ),
               ],
             );
           },
         ),
       ],
+    );
+  }
+}
+
+class DailyBars extends StatelessWidget {
+  const DailyBars({
+    required this.label,
+    required this.keyName,
+    required this.exercises,
+    super.key,
+  });
+  final String label, keyName;
+  final Iterable<Json> exercises;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    final entries = exercises.where((row) => row[keyName] is num).toList();
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final max = entries
+        .map((row) => row[keyName] as num)
+        .reduce((a, b) => a > b ? a : b);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          for (final row in entries) ...[
+            Text(
+              '${s.localeName.startsWith('en') ? row['nombreEn'] ?? row['nombre'] : row['nombre']} · ${number(row[keyName] as num, s)}',
+            ),
+            LinearProgressIndicator(
+              value: max > 0 ? (row[keyName] as num) / max : 0,
+            ),
+            const SizedBox(height: 6),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class SessionHistoryScreen extends StatefulWidget {
+  const SessionHistoryScreen(this.repository, {super.key});
+  final TrainingRepository repository;
+
+  @override
+  State<SessionHistoryScreen> createState() => _SessionHistoryScreenState();
+}
+
+class _SessionHistoryScreenState extends State<SessionHistoryScreen> {
+  late Future<Json> data = widget.repository.sessionHistory();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(title: Text(s.history)),
+      body: FutureBuilder(
+        future: data,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return Center(child: Text(s.loadingToday));
+          }
+          if (snapshot.hasError) {
+            return loadError(
+              s,
+              () => setState(() {
+                data = widget.repository.sessionHistory();
+              }),
+            );
+          }
+          final history = (snapshot.data!['historial'] as List? ?? [])
+              .whereType<Json>();
+          final days = <String, List<Json>>{};
+          for (final item in history) {
+            days.putIfAbsent(item['fecha'] as String, () => []).add(item);
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (history.isEmpty) Text(s.historyEmpty),
+              for (final day in days.entries) ...[
+                const SizedBox(height: 12),
+                Text(day.key, style: Theme.of(context).textTheme.titleMedium),
+                for (final item in day.value)
+                  Card(
+                    child: ListTile(
+                      title: Text(item['nombre'] as String),
+                      subtitle: Text(
+                        [
+                          sessionState(s, item['estado']),
+                          if (item['duracion'] case final num seconds)
+                            '${number(seconds / 60, s)} min',
+                          if (item['volumen'] case final num volume)
+                            '${number(volume, s)} kg·rep',
+                          s.flowExerciseCount(item['ejercicios']),
+                        ].join(' · '),
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => SessionDetail(
+                            widget.repository,
+                            item['id'] as int,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }

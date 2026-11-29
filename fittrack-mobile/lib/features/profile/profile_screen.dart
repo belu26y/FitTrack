@@ -5,7 +5,6 @@ import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_repository.dart';
 import 'profile_repository.dart';
 import 'profile_view_model.dart';
-import 'training_preferences_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen(
@@ -71,7 +70,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       height.text = data.height?.toString() ?? '';
       weight.text = data.weight?.toString() ?? '';
       level = data.level;
-      gender = data.gender;
+      gender = const {'MUJER', 'HOMBRE'}.contains(data.gender)
+          ? data.gender
+          : null;
       days = data.days;
       selected
         ..clear()
@@ -226,15 +227,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         Text(s.profileIntro),
-        TextButton(
-          onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) =>
-                  TrainingPreferencesScreen(widget.model.repository),
-            ),
-          ),
-          child: Text(s.trainingPreferencesTitle),
-        ),
         const SizedBox(height: 20),
         if (failed) ...[
           Text(s.profileLoadError),
@@ -306,17 +298,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   choice<String>(
                     s.profilefields_genero,
-                    gender ?? '',
+                    gender,
                     {
-                      '': s.profileOptional,
-                      'NO_ESPECIFICADO': s.profilegenders_NO_ESPECIFICADO,
                       'MUJER': s.profilegenders_MUJER,
                       'HOMBRE': s.profilegenders_HOMBRE,
-                      'NO_BINARIO': s.profilegenders_NO_BINARIO,
-                      'OTRO': s.profilegenders_OTRO,
                     },
-                    (value) =>
-                        setState(() => gender = value == '' ? null : value),
+                    (value) => setState(() => gender = value),
+                    requiredError: s.profileRequired,
                     help: s.profileGenderHelp,
                   ),
                   TextFormField(

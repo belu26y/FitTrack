@@ -27,6 +27,8 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
   List<String> missingProfile = [];
   bool busy = false, ready = false, loading = true, blocked = false;
   bool generationError = false;
+  bool preparing = false;
+  int preparation = 0;
   int? error;
   int minutes = 45;
   String? requestedLevel;
@@ -68,10 +70,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         );
       }
       blocked = missingProfile.isNotEmpty || context['experiencia'] == null;
-      if (!blocked) {
-        final health = await widget.repository.aiHealth();
-        ready = health['estado'] == 'OK';
-      }
+      if (!blocked) unawaited(prepare());
     } on ParallelWaitError catch (failure) {
       final errors = failure.errors as (AsyncError?, AsyncError?, AsyncError?);
       final cause = errors.$1?.error ?? errors.$2?.error ?? errors.$3?.error;
@@ -81,6 +80,43 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       error = 0;
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> prepare() async {
+    if (preparing || !mounted) return;
+    final run = ++preparation;
+    setState(() {
+      preparing = true;
+      ready = false;
+      error = null;
+    });
+    unawaited(widget.repository.wakeAi());
+    try {
+      await (() async {
+        while (mounted && preparing && run == preparation) {
+          try {
+            final health = await widget.repository.aiHealth();
+            if (!mounted || !preparing || run != preparation) return;
+            if (health['estado'] != 'OK') throw const ApiFailure(502);
+            setState(() => ready = true);
+            return;
+          } on ApiFailure catch (failure) {
+            if (!const {0, 429, 503, 504}.contains(failure.status)) rethrow;
+          } on TimeoutException {
+            // Spring may still be starting.
+          }
+          await Future<void>.delayed(const Duration(seconds: 4));
+        }
+      })().timeout(const Duration(minutes: 2));
+    } on ApiFailure catch (failure) {
+      if (mounted) setState(() => error = failure.status);
+    } on TimeoutException {
+      if (mounted) setState(() => error = 503);
+    } catch (_) {
+      if (mounted) setState(() => error = 0);
+    } finally {
+      if (mounted) setState(() => preparing = false);
     }
   }
 
@@ -226,6 +262,11 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         ? null
         : (result['dias'] as List).first as Json;
     final dosage = result?['dosificacion'] as Map? ?? const {};
+    final evaluation = result?['evaluacionFisica'] as Map?;
+    final hasHistory =
+        (evaluation?['seriesHistoricasConsultadas'] as int? ?? 0) > 0 ||
+        (evaluation?['exposicionesConsultadas'] as int? ?? 0) > 0;
+    final english = Localizations.localeOf(context).languageCode == 'en';
     final reasons = {
       for (final entry in dosage.values.whereType<Json>())
         ...(entry['motivos'] as List? ?? const []),
@@ -245,8 +286,10 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(s.iaSubtitle),
-              const SizedBox(height: 16),
+              if (routine == null) ...[
+                Text(s.iaSubtitle),
+                const SizedBox(height: 16),
+              ],
               if (loading || busy) const LinearProgressIndicator(),
               if (blocked)
                 FittrackPanel(
@@ -360,7 +403,10 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                     ],
                   ),
                 ),
-                if (!ready) loadFailure(s),
+                if (preparing)
+                  Semantics(liveRegion: true, child: Text(s.iaPreparing))
+                else if (!ready)
+                  loadFailure(s, onRetry: prepare),
               ] else if (routine != null && result != null)
                 FittrackPanel(
                   child: Column(
@@ -372,12 +418,70 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       ),
                       Text(routine['nombre'] as String),
                       Text(s.iaEstimated(result['minutosEstimados'], minutes)),
+                      for (final exercise
+                          in (routine['ejercicios'] as List).cast<Json>())
+                        FittrackPanel(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (english
+                                        ? exercise['nombreEn'] ??
+                                              exercise['nombre']
+                                        : exercise['nombre'])
+                                    as String,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              Text(
+                                s.iaExerciseDose(
+                                  exercise['series'],
+                                  exercise['repsMin'],
+                                  exercise['repsMax'],
+                                  exercise['descanso'],
+                                ),
+                              ),
+                              if ((result['ajustesEstatura']
+                                      as Map?)?[exercise['idEjercicio']
+                                      .toString()]
+                                  case final Map adjustment) ...[
+                                Text(
+                                  adjustment[english ? 'en' : 'es'] as String,
+                                ),
+                                TextButton(
+                                  onPressed: busy
+                                      ? null
+                                      : () => edit(result, routine),
+                                  child: Text(s.iaHeightAlternative),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 16),
                       Text(
-                        result['modeloAplicado'] == true
-                            ? s.iaModelDescription
-                            : s.iaDomainDescription,
+                        s.iaContextTitle,
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      if (reasons.contains('EQUIPO_DISPONIBLE'))
+                      Text(
+                        s.iaPersonalization(
+                          objectives
+                              .where((item) => goals.contains(item['id']))
+                              .map((item) => goalName(s, item['nombre']))
+                              .join(', '),
+                          levelLabel(
+                            evaluation?['nivelAplicado'] ??
+                                requestedLevel ??
+                                profile?['experiencia'],
+                          ),
+                          minutes,
+                        ),
+                      ),
+                      if (evaluation != null) ...[
+                        Text(s.iaReviewedMeasurements),
+                        Text(hasHistory ? s.iaHistoryReviewed : s.iaNoHistory),
+                      ],
+                      if (evaluation?['equipoLimitado'] == true ||
+                          reasons.contains('EQUIPO_DISPONIBLE'))
                         Text(s.iaUsedEquipment),
                       if (reasons.contains('ESTATURA_FUERA_RANGO_DOCUMENTADO'))
                         Text(s.iaUsedHeightRange),
@@ -400,30 +504,10 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       if (result['gruposSinCobertura'] case final List missing
                           when missing.isNotEmpty)
                         Text(s.iaMissingGroups(missing.join(', '))),
-                      const SizedBox(height: 8),
-                      for (final exercise
-                          in (routine['ejercicios'] as List).cast<Json>())
-                        ListTile(
-                          title: Text(exercise['nombre'] as String),
-                          subtitle: Text(
-                            '${exercise['series']} × ${exercise['repsMin']}–${exercise['repsMax']} · ${exercise['descanso']} s',
-                          ),
-                        ),
-                      for (final exercise in (routine['ejercicios'] as List).cast<Json>())
-                        if ((result['ajustesEstatura'] as Map?)?[exercise['idEjercicio'].toString()]
-                            case final Map adjustment)
-                          ListTile(
-                            title: Text(exercise['nombre'] as String),
-                            subtitle: Text(adjustment[Localizations.localeOf(context).languageCode == 'es' ? 'es' : 'en'] as String),
-                            trailing: TextButton(
-                              onPressed: busy ? null : () => edit(result, routine),
-                              child: Text(s.iaHeightAlternative),
-                            ),
-                          ),
                       Text(s.iaGuidance),
                       FilledButton(
                         onPressed: busy ? null : () => edit(result, routine),
-                        child: Text(s.trainround_editSet),
+                        child: Text(s.iaReviewAndSave),
                       ),
                       TextButton(
                         onPressed: busy
@@ -466,10 +550,11 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
     );
   }
 
-  Widget loadFailure(AppLocalizations s) => Column(
+  Widget loadFailure(AppLocalizations s, {VoidCallback? onRetry}) => Column(
     children: [
-      Text(s.iaPrepareError),
-      TextButton(onPressed: load, child: Text(s.profileRetry)),
+      Text(error == 503 || error == 504 ? s.iaUnavailable : s.iaPrepareError),
+      if (error != 401 && error != 403)
+        TextButton(onPressed: onRetry ?? load, child: Text(s.profileRetry)),
     ],
   );
 

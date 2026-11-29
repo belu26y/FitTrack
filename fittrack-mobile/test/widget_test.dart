@@ -43,6 +43,7 @@ Map<String, Object?> profileData({bool complete = false}) => {
   'pesoKg': complete ? 65 : null,
   'estaturaCm': complete ? 170 : null,
   'nivelExperiencia': complete ? 'PRINCIPIANTE' : null,
+  'genero': complete ? 'MUJER' : null,
   'disponibilidadSemanal': complete ? 3 : null,
   'objetivos': complete
       ? [
@@ -100,15 +101,9 @@ void main() {
         return jsonResponse({'estado': 'SIN_PLAN'});
       }
       if (path == '/api/v1/sesiones/actual') return jsonResponse({});
-      if (path == '/api/v1/progreso') {
-        return jsonResponse({
-          'completados': 0,
-          'semana': 0,
-          'mes': 0,
-          'segundos': 0,
-          'volumen': 0,
-          'historial': [],
-        });
+      if (path == '/api/v1/progreso/dashboard') {
+        expect(request.url.queryParameters['periodo'], 'DIA');
+        return jsonResponse({'sesiones': [], 'historial': []});
       }
       expect(path, '/api/v1/usuarios/logout');
       expect(jsonDecode(request.body), {'refreshToken': 'refresh'});
@@ -160,7 +155,7 @@ void main() {
     );
     await tester.tap(find.text(s.progress).last);
     await tester.pumpAndSettle();
-    expect(find.text(s.historyEmpty), findsOneWidget);
+    expect(find.text(s.progressNoCompleted), findsOneWidget);
     await tester.tap(find.text(s.logout));
     await tester.pumpAndSettle();
     expect(find.text(s.welcome), findsOneWidget);
@@ -170,6 +165,8 @@ void main() {
   testWidgets('Perfil incompleto, conflicto y guardado actualizan Inicio', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await storage.write(key: 'fittrack.refresh', value: 'original');
     var data = profileData(complete: true)..['perfilCompleto'] = false;
     var attempts = 0;
@@ -181,9 +178,12 @@ void main() {
         case '/api/v1/usuarios/me':
           return jsonResponse(user);
         case '/api/v1/perfil':
+        case '/api/v1/perfil/web':
           expect(request.headers['authorization'], 'Bearer access');
           if (request.method == 'PUT') {
+            expect(path, '/api/v1/perfil/web');
             final body = jsonDecode(request.body) as Map<String, dynamic>;
+            expect(body['genero'], 'MUJER');
             expect(body['idsObjetivos'], [1]);
             expect(body['pesoKg'], 65);
             expect(body['nombre'], 'Elena');
@@ -196,9 +196,29 @@ void main() {
           return jsonResponse([
             {'idObjetivo': 1, 'nombre': 'AUMENTAR_FUERZA'},
           ]);
+        case '/api/v1/perfil/web/entrenamiento':
+          return jsonResponse({
+            'inicioGradual': false,
+            'limitarEquipo': false,
+            'equipos': [],
+          });
+        case '/api/v1/perfil/web/evaluacion':
+          return jsonResponse({'ejercicios': [], 'catalogo': []});
+        case '/api/v1/ejercicios/metadata':
+          return jsonResponse({'equipamientos': []});
         case '/api/v1/entrenamiento-hoy':
           expect(request.url.queryParameters['zona'], 'America/La_Paz');
-          return jsonResponse({'estado': 'DESCANSO'});
+          return jsonResponse({
+            'estado': 'RUTINA',
+            'minutosEstimados': 20,
+            'rutina': {
+              'nombre': 'Rutina de prueba',
+              'musculos': 'Pecho',
+              'ejercicios': [
+                {'nombre': 'Press banca'},
+              ],
+            },
+          });
         case '/api/v1/sesiones/actual':
           return jsonResponse({});
         default:
@@ -209,10 +229,37 @@ void main() {
     await tester.pumpAndSettle();
     final s = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
     expect(find.text(s.profileInviteTitle), findsOneWidget);
-    expect(find.text(s.today_DESCANSO), findsOneWidget);
+    expect(find.text(s.today), findsOneWidget);
+    expect(find.text(s.today_RUTINA), findsNothing);
+    expect(find.text('Rutina de prueba'), findsOneWidget);
+    expect(find.text(s.flowStart), findsOneWidget);
+    expect(find.text(s.profileComplete), findsOneWidget);
     await tester.tap(find.text(s.profile).last);
     await tester.pumpAndSettle();
     expect(find.text(s.profileTitle), findsOneWidget);
+    expect(find.text(s.trainingPreferencesTitle), findsNothing);
+    await tester.tap(find.byTooltip(s.settings));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(s.trainingPreferencesTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(s.trainingPreferencesTitle), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(s.profileTitle), findsOneWidget);
+
+    final gender = find.ancestor(
+      of: find.text(s.profilefields_genero),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+    await tester.ensureVisible(gender);
+    await tester.tap(gender);
+    await tester.pumpAndSettle();
+    expect(find.text(s.profilegenders_HOMBRE), findsOneWidget);
+    expect(find.text(s.profilegenders_NO_ESPECIFICADO), findsNothing);
+    expect(find.text(s.profilegenders_NO_BINARIO), findsNothing);
+    expect(find.text(s.profilegenders_OTRO), findsNothing);
+    await tester.tap(find.text(s.profilegenders_MUJER).last);
+    await tester.pumpAndSettle();
 
     final field = find.byKey(ValueKey(s.profilefields_nombre));
     await tester.ensureVisible(field);
@@ -242,6 +289,8 @@ void main() {
     expect(find.text(s.flowHello('Elena')), findsOneWidget);
     expect(find.text(s.profileSavedToast), findsOneWidget);
     expect(find.text(s.profileInviteTitle), findsNothing);
+    expect(find.text(s.profileComplete), findsNothing);
+    expect(find.text(s.flowEditProfile), findsNothing);
   });
   test(
     'Restaura, deduplica renovación y elimina credenciales al expirar',

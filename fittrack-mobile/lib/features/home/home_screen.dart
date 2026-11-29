@@ -160,13 +160,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: theme.textTheme.titleLarge,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: TextButton(
-                            onPressed: widget.onProfile,
-                            child: Text(s.flowEditProfile),
+                        if (profile != null &&
+                            !profile.complete &&
+                            model.deferred) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: TextButton(
+                              onPressed: widget.onProfile,
+                              child: Text(s.profileComplete),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -186,11 +190,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     ] else if (training == null)
                       Semantics(liveRegion: true, child: Text(s.loadingToday))
                     else ...[
-                      Text(switch (training.state) {
-                        'DESCANSO' => s.today_DESCANSO,
-                        'RUTINA' => s.today_RUTINA,
-                        _ => s.today_SIN_PLAN,
-                      }, style: theme.textTheme.titleMedium),
+                      if (training.state != 'RUTINA')
+                        Text(switch (training.state) {
+                          'DESCANSO' => s.today_DESCANSO,
+                          _ => s.today_SIN_PLAN,
+                        }, style: theme.textTheme.titleMedium),
                       if (training.name case final name?) ...[
                         Text(name, style: theme.textTheme.titleLarge),
                         if (training.muscles case final muscles?) Text(muscles),

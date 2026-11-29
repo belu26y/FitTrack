@@ -121,7 +121,7 @@ class ProfileRepository {
       .toList();
 
   Future<Profile> save(Map<String, Object?> input) async =>
-      Profile.fromJson(await _request('perfil', body: input) as Json);
+      Profile.fromJson(await _request('perfil/web', body: input) as Json);
 
   Future<Json> trainingPreferences({Json? input}) async =>
       await _request('perfil/web/entrenamiento', body: input) as Json;
