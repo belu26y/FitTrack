@@ -94,9 +94,18 @@ void main() {
                   {
                     'id': 5,
                     'nombre': 'Sentadilla',
-                    'series': 1,
+                    'series': 3,
                     'descanso': 60,
                     'unidad': 'KG',
+                    'registrosAnteriores': [
+                      {
+                        'numero': 1,
+                        'repeticiones': 5,
+                        'carga': 40,
+                        'unidad': 'KG',
+                      },
+                      {'numero': 2, 'repeticiones': 7},
+                    ],
                     'registros': [
                       {
                         'numero': 1,
@@ -105,6 +114,27 @@ void main() {
                           {'repeticiones': 4},
                         ],
                       },
+                    ],
+                  },
+                ],
+              });
+            case '/api/v1/sesiones/3/ejercicios/5/series/2':
+              expect(request.method, 'PUT');
+              expect(jsonDecode(request.body)['repeticiones'], 6);
+              return reply({
+                'id': 3,
+                'nombre': 'Rutina',
+                'estado': 'EN_PROGRESO',
+                'ejercicios': [
+                  {
+                    'id': 5,
+                    'nombre': 'Sentadilla',
+                    'series': 3,
+                    'descanso': 60,
+                    'unidad': 'KG',
+                    'registros': [
+                      {'numero': 1, 'repeticiones': reps},
+                      {'numero': 2, 'repeticiones': 6},
                     ],
                   },
                 ],
@@ -167,6 +197,35 @@ void main() {
       await tester.tap(find.text(strings.trainSetNumber(1)));
       await tester.pumpAndSettle();
       expect(find.text('4'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SetEditor))).pop();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('40 kg'), findsOneWidget);
+      final addSet = find.widgetWithText(ListTile, strings.trainSetNumber(2));
+      await tester.ensureVisible(addSet);
+      await tester.tap(addSet);
+      await tester.pumpAndSettle();
+      final input = find
+          .descendant(
+            of: find.byType(SetEditor),
+            matching: find.byType(TextFormField),
+          )
+          .first;
+      expect(tester.widget<TextFormField>(input).initialValue, isEmpty);
+      await tester.enterText(input, '6');
+      await tester.tap(
+        find.widgetWithText(FilledButton, strings.trainflow_completeSet),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('40 kg'), findsOneWidget);
+      final pause = find.text(strings.pauseRest);
+      await tester.ensureVisible(pause);
+      await tester.tap(pause);
+      await tester.pump();
+      expect(find.text(strings.resumeRest), findsOneWidget);
+      await tester.tap(find.text(strings.skipRest));
+      await tester.pump();
+      expect(find.text(strings.resumeRest), findsNothing);
+      await tester.pumpWidget(const SizedBox());
     },
   );
 }

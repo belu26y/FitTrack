@@ -30,9 +30,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   TrainingToday? today;
   bool busy = false, failed = false;
   int exerciseIndex = 0;
-  DateTime? restUntil;
   Timer? timer;
   bool reloadOnResume = false;
+  bool foreground = true;
 
   @override
   void initState() {
@@ -50,12 +50,31 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
+    foreground = state == AppLifecycleState.resumed;
+    syncTicker();
+    if (!foreground) return;
+    setState(() {});
     if (busy) {
       reloadOnResume = true;
     } else {
       load();
     }
+  }
+
+  void syncTicker() {
+    if (!foreground || rest?.deadline == null) {
+      timer?.cancel();
+      timer = null;
+      return;
+    }
+    timer ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
+      final deadline = rest?.deadline;
+      if (deadline != null && !deadline.isAfter(DateTime.now())) {
+        widget.repository.rest = null;
+      }
+      syncTicker();
+      setState(() {});
+    });
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -93,11 +112,11 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     if (current.isNotEmpty) {
       if (current['id'] != previousId) {
         exerciseIndex = 0;
-        timer?.cancel();
-        restUntil = null;
       }
-      session = current;
+      accept(current);
     } else {
+      widget.repository.rest = null;
+      syncTicker();
       final daily = await ProfileRepository(widget.repository.session).today();
       if (mounted) today = daily;
     }
@@ -117,28 +136,51 @@ class _WorkoutScreenState extends State<WorkoutScreen>
         body: {'estado': state},
       );
       if (!mounted) return;
-      session = result;
-      timer?.cancel();
-      restUntil = null;
+      accept(result);
     });
   }
 
-  void startRest(int seconds) {
-    timer?.cancel();
-    restUntil = DateTime.now().add(Duration(seconds: seconds));
-    if (seconds == 0) return;
-    timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
+  void accept(Json result) {
+    final previous = session;
+    if (previous != null &&
+        previous['id'] == result['id'] &&
+        ['EN_PROGRESO', 'PENDIENTE_COMPLETAR'].contains(result['estado'])) {
+      final priorExercises = (previous['ejercicios'] as List? ?? [])
+          .cast<Json>();
+      for (final item in (result['ejercicios'] as List? ?? []).cast<Json>()) {
+        final match = priorExercises
+            .where(
+              (e) =>
+                  e['id'] == item['id'] && e['realizado'] == item['realizado'],
+            )
+            .firstOrNull;
+        final records = match?['registrosAnteriores'];
+        if (records != null) item['registrosAnteriores'] ??= records;
       }
-      setState(() {
-        if (!DateTime.now().isBefore(restUntil!)) {
-          restUntil = null;
-          timer.cancel();
-        }
-      });
-    });
+    }
+    session = result;
+    if (result['estado'] != 'EN_PROGRESO' ||
+        widget.repository.rest?.session != result['id']) {
+      widget.repository.rest = null;
+    }
+    syncTicker();
+  }
+
+  ({int session, int seconds, DateTime? deadline, Duration paused})? get rest {
+    final value = widget.repository.rest;
+    return value?.session == session?['id'] ? value : null;
+  }
+
+  void startRest(int sessionId, int seconds) {
+    widget.repository.rest = seconds <= 0
+        ? null
+        : (
+            session: sessionId,
+            seconds: seconds,
+            deadline: DateTime.now().add(Duration(seconds: seconds)),
+            paused: Duration.zero,
+          );
+    syncTicker();
   }
 
   @override
@@ -151,7 +193,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final exercise = exercises.isEmpty
         ? null
         : exercises[exerciseIndex.clamp(0, exercises.length - 1)];
-    final remaining = restUntil?.difference(DateTime.now()).inSeconds ?? 0;
+    final countdown = rest;
+    final timeLeft =
+        countdown?.deadline?.difference(DateTime.now()) ??
+        countdown?.paused ??
+        Duration.zero;
+    final remaining = (timeLeft.inMilliseconds / 1000).ceil();
     final active = state == 'EN_PROGRESO' || state == 'PENDIENTE_COMPLETAR';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,7 +240,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                           final result = await widget.repository.start(
                             s.localeName,
                           );
-                          if (mounted) session = result;
+                          if (mounted) accept(result);
                         })
                       : widget.onPlan,
                   child: Text(
@@ -214,8 +261,49 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 ),
                 if (state == 'PENDIENTE_COMPLETAR')
                   Text(s.trainfinal_dataPending),
-                if (restUntil != null && remaining >= 0)
-                  Text('${s.trainRestTimer} · ${remaining + 1} s'),
+                if (countdown != null && remaining > 0) ...[
+                  Text(
+                    '${s.trainRestTimer} · ${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}',
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => setState(() {
+                          final now = DateTime.now();
+                          final deadline = countdown.deadline;
+                          final paused =
+                              deadline?.difference(now) ?? countdown.paused;
+                          widget.repository.rest = (
+                            session: countdown.session,
+                            seconds: countdown.seconds,
+                            deadline: deadline == null ? now.add(paused) : null,
+                            paused: paused,
+                          );
+                          syncTicker();
+                        }),
+                        child: Text(
+                          countdown.deadline == null
+                              ? s.resumeRest
+                              : s.pauseRest,
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => setState(
+                          () => startRest(countdown.session, countdown.seconds),
+                        ),
+                        child: Text(s.restartRest),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          widget.repository.rest = null;
+                          syncTicker();
+                        }),
+                        child: Text(s.skipRest),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -249,6 +337,22 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                       '${exercise['repsMin'] ?? '—'}–${exercise['repsMax'] ?? '—'} ${s.trainflow_reps}',
                     ),
                   Text('${s.trainflow_restSeconds}: ${exercise['descanso']}'),
+                  if (exercise['registrosAnteriores'] case final List previous)
+                    ExpansionTile(
+                      key: ValueKey((exercise['id'], exercise['realizado'])),
+                      tilePadding: EdgeInsets.zero,
+                      initiallyExpanded: true,
+                      title: Text(s.previousWorkout),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                      expandedAlignment: AlignmentDirectional.centerStart,
+                      children: [
+                        if (previous.isEmpty) Text(s.noPreviousWorkout),
+                        for (final record in previous.cast<Json>())
+                          Text(
+                            '${s.trainSetNumber(record['numero'])} · ${setDetails(record, s, lowercaseUnit: true)}',
+                          ),
+                      ],
+                    ),
                   TextButton(
                     onPressed: busy
                         ? null
@@ -264,7 +368,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                                 method: 'PUT',
                                 body: {'idEjercicio': replacement['id']},
                               );
-                              if (mounted) session = result;
+                              if (mounted) accept(result);
                             });
                           },
                     child: Text(s.trainflow_substitute),
@@ -283,7 +387,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                               'sesiones/${current['id']}/ejercicios/${exercise['id']}/series',
                               method: 'POST',
                             );
-                            if (mounted) session = result;
+                            if (mounted) accept(result);
                           }),
                     child: Text(s.trainround_addSet),
                   ),
@@ -388,18 +492,35 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                   body: result,
                 );
                 if (!mounted) return;
-                session = updated;
-                startRest(exercise['descanso'] as int);
+                accept(updated);
+                if (record == null && updated['estado'] == 'EN_PROGRESO') {
+                  final hasPending = (updated['ejercicios'] as List)
+                      .cast<Json>()
+                      .any(
+                        (item) =>
+                            (item['registros'] as List).length <
+                            (item['series'] as int),
+                      );
+                  startRest(
+                    current['id'] as int,
+                    hasPending ? exercise['descanso'] as int : 0,
+                  );
+                }
               });
             },
     );
   }
 }
 
-String setDetails(Json record, AppLocalizations s) => [
+String setDetails(
+  Json record,
+  AppLocalizations s, {
+  bool lowercaseUnit = false,
+}) => [
   if (record['repeticiones'] != null)
     '${record['repeticiones']} ${s.trainflow_reps}',
-  if (record['carga'] != null) '${record['carga']} ${record['unidad']}',
+  if (record['carga'] != null)
+    '${record['carga']} ${lowercaseUnit ? record['unidad'].toString().toLowerCase() : record['unidad']}',
   if (record['duracion'] != null) '${record['duracion']} s',
 ].join(' · ');
 

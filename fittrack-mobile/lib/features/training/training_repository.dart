@@ -15,6 +15,7 @@ class TrainingRepository {
   TrainingRepository(this.session);
   final SessionViewModel session;
   Future<void> Function()? onPlanChanged;
+  ({int session, int seconds, DateTime? deadline, Duration paused})? rest;
 
   Future<Object?> request(
     String path, {
