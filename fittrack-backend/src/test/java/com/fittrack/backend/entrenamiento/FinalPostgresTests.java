@@ -98,6 +98,43 @@ class FinalPostgresTests {
         mvc.perform(get("/api/v1/sesiones/"+sesion).header("Authorization",bearer)).andExpect(status().isOk())
             .andExpect(jsonPath("$.ejercicios[0].registros[0].rir").value(10));
     }
+    @Test void comparteSeriesPreviasPorCuentaYEjercicioRealizado() throws Exception {
+        long previous = start();
+        long previousExercise = exercise(previous);
+        String web = bearer;
+        String android = bearer(user);
+        mvc.perform(get("/api/v1/sesiones/actual").header("Authorization", android))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registrosAnteriores").isEmpty());
+        write("PUT", seriesPath(previous, previousExercise, 1), set()).andExpect(status().isOk());
+        bearer = android;
+        write("PUT", seriesPath(previous, previousExercise, 2), "{\"repeticiones\":8}").andExpect(status().isOk());
+        mvc.perform(get("/api/v1/sesiones/" + previous + "/resumen").header("Authorization", web))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registros[1].repeticiones").value(8));
+        write("PUT", "/api/v1/sesiones/" + previous + "/cierre", "{\"estado\":\"COMPLETADO\"}")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("COMPLETADO"));
+
+        bearer = bearer(createUser());
+        long foreign = start();
+        write("PUT", seriesPath(foreign, exercise(foreign), 1), "{\"repeticiones\":99}").andExpect(status().isOk());
+        write("PUT", "/api/v1/sesiones/" + foreign + "/cierre", "{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+
+        bearer = web;
+        long current = start();
+        long currentExercise = exercise(current);
+        mvc.perform(get("/api/v1/sesiones/actual").header("Authorization", android))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(current))
+            .andExpect(jsonPath("$.ejercicios[0].registros").isEmpty())
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores.length()").value(2))
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[0].carga").value(100))
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[0].unidad").value("LB"))
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[1].repeticiones").value(8))
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[1].carga").value(org.hamcrest.Matchers.nullValue()));
+        long replacement = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT002'", Long.class);
+        write("PUT", "/api/v1/sesiones/" + current + "/ejercicios/" + currentExercise + "/sustitucion",
+            "{\"idEjercicio\":" + replacement + "}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.ejercicios[0].realizado").value(replacement))
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores").isEmpty());
+    }
     @Test void v24EsAditivaYConservaTodasLasSeriesHistoricasSinInferirRir() throws Exception {
         assertEquals("jdbc:postgresql://127.0.0.1:55438/postgres",URL);
         String schema="rir_upgrade_"+UUID.randomUUID().toString().replace("-","");

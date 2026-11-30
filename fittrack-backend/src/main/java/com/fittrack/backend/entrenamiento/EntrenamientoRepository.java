@@ -195,6 +195,37 @@ public class EntrenamientoRepository {
         var s=sessions.findByIdAndUsuario(id,user).orElseThrow(EntrenamientoRepository::absent);
         if(!Set.of("EN_PROGRESO","PENDIENTE_COMPLETAR").contains(s.estado)) throw new ResponseStatusException(HttpStatus.CONFLICT,"La sesión ya está cerrada.");
     }
+    Map<String,Object> withPreviousSets(long user, Map<String,Object> session) {
+        if (!"EN_PROGRESO".equals(session.get("estado")) && !"PENDIENTE_COMPLETAR".equals(session.get("estado"))) return session;
+        var rows = db.queryForList("""
+            SELECT current_exercise.id_sesion_ejercicio AS ejercicio, st.numero_serie AS numero,
+                   st.repeticiones, st.carga, st.unidad_carga AS unidad, st.duracion_segundos AS duracion
+            FROM sesion_ejercicios current_exercise
+            JOIN LATERAL (
+                SELECT previous_exercise.id_sesion_ejercicio
+                FROM sesiones_entrenamiento previous_session
+                JOIN sesion_ejercicios previous_exercise USING(id_sesion)
+                WHERE previous_session.id_usuario = ? AND previous_session.estado = 'COMPLETADO'
+                    AND previous_session.id_sesion <> current_exercise.id_sesion
+                    AND previous_exercise.id_ejercicio_realizado = current_exercise.id_ejercicio_realizado
+                    AND EXISTS (SELECT 1 FROM series_entrenamiento st
+                        WHERE st.id_sesion_ejercicio = previous_exercise.id_sesion_ejercicio)
+                ORDER BY previous_session.hora_fin DESC NULLS LAST, previous_session.id_sesion DESC,
+                    previous_exercise.id_sesion_ejercicio DESC
+                LIMIT 1
+            ) previous ON true
+            JOIN series_entrenamiento st ON st.id_sesion_ejercicio = previous.id_sesion_ejercicio
+            WHERE current_exercise.id_sesion = ?
+            ORDER BY current_exercise.id_sesion_ejercicio, st.numero_serie
+            """, user, session.get("id"));
+        @SuppressWarnings("unchecked")
+        var exercises = (List<Map<String,Object>>) session.get("ejercicios");
+        for (var exercise : exercises) {
+            exercise.put("registrosAnteriores", rows.stream()
+                    .filter(row -> row.get("ejercicio").equals(exercise.get("id"))).toList());
+        }
+        return session;
+    }
     public Map<String,Object> saveSet(long user,long id,long exercise,int number,Serie r) {
         lock(user); writable(user,id);
         var e=one("SELECT COALESCE(series_programadas,0)+series_adicionales AS series FROM sesion_ejercicios WHERE id_sesion=? AND id_sesion_ejercicio=?",id,exercise);

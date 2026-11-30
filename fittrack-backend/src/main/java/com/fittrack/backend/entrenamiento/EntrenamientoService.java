@@ -30,11 +30,16 @@ public class EntrenamientoService {
     public Map<String,Object> plan(long u) { return repository.plan(u); }
     @Transactional public Map<String,Object> savePlan(long u,Plan p,String zone) { return repository.savePlan(u,p,date(zone)); }
     public Map<String,Object> today(long u,String zone) { return repository.today(u,date(zone)); }
-    public Map<String,Object> current(long u) { return repository.current(u); }
-    @Transactional public Map<String,Object> start(long u,String zone,String idioma) { if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid(); return repository.start(u,date(zone),zone,"en".equals(idioma)); }
-    public Map<String,Object> session(long u,long id) { return repository.session(u,id); }
+    public Map<String,Object> current(long u) { return repository.withPreviousSets(u, repository.current(u)); }
+    @Transactional public Map<String,Object> start(long u,String zone,String idioma) {
+        if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid();
+        return repository.withPreviousSets(u, repository.start(u,date(zone),zone,"en".equals(idioma)));
+    }
+    public Map<String,Object> session(long u,long id) { return repository.withPreviousSets(u, repository.session(u,id)); }
     @Transactional public Map<String,Object> set(long u,long id,long exercise,int number,Serie r) { return repository.saveSet(u,id,exercise,number,r); }
-    @Transactional public Map<String,Object> substitute(long u,long id,long exercise,Sustitucion r) { return repository.substitute(u,id,exercise,r.idEjercicio()); }
+    @Transactional public Map<String,Object> substitute(long u,long id,long exercise,Sustitucion r) {
+        return repository.withPreviousSets(u, repository.substitute(u,id,exercise,r.idEjercicio()));
+    }
     @Transactional public Map<String,Object> close(long u,long id,Cierre r) {
         var cierre = repository.close(u,id,r.estado());
         if(cierre.completadoNuevo())
