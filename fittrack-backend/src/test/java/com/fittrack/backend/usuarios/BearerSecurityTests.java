@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BearerSecurityTests {
     static final String KEY = "TEST-ONLY-FICTITIOUS-KEY-0123456789-ABCDEF";
     @Configuration @EnableWebMvc @EnableWebSecurity
-    @Import({SecurityConfig.class, MeController.class, Probe.class, LoginController.class,
+    @Import({SecurityConfig.class, MeController.class, Probe.class, LoginController.class, OrigenSolicitud.class,
             UsuarioController.class, SesionController.class, GoogleLoginController.class, PerfilController.class})
     static class Config {
         @Bean TokenService tokens() { return new TokenService(KEY); }

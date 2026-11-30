@@ -252,6 +252,10 @@ class AdminPostgresTests {
             VALUES (?,'COMPLETADO',now()-interval '5 minutes',now()-interval '1 minute'),
                    (?,'CANCELADO',now()-interval '10 minutes',now()-interval '2 minutes')
             """,memberId,memberId);
+        String fechaCierre = db.queryForObject("""
+            SELECT (hora_fin AT TIME ZONE 'UTC')::date::text
+            FROM sesiones_entrenamiento WHERE id_usuario=? AND estado='COMPLETADO'
+            """, String.class, memberId);
         long generated = db.queryForObject("INSERT INTO rutinas(id_usuario,nombre) VALUES (?,'Guardada desde propuesta') RETURNING id_rutina",Long.class,memberId);
         db.update("INSERT INTO rutinas(id_usuario,nombre) VALUES (?,'Manual de prueba')",memberId);
         db.update("""
@@ -268,7 +272,8 @@ class AdminPostgresTests {
                 .andExpect(jsonPath("$.entrenamientos").value(1)).andExpect(jsonPath("$.propuestas").value(2))
                 .andExpect(jsonPath("$.rutinasManuales").value(1)).andExpect(jsonPath("$.rutinasIa").value(1))
                 .andExpect(jsonPath("$.serie.length()").value(30)).andExpect(jsonPath("$.serie[0].registros").value(0))
-                .andExpect(jsonPath("$.serie[29].entrenamientos").value(1));
+                .andExpect(jsonPath("$.serie[?(@.fecha == '%s')].entrenamientos", fechaCierre)
+                        .value(org.hamcrest.Matchers.contains(1)));
         mvc.perform(get(route).header("Authorization",admin)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.serie.length()").value(6));
         mvc.perform(get(route).param("periodo","12m").header("Authorization",admin)).andExpect(status().isOk())
