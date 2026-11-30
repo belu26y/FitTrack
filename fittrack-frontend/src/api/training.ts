@@ -21,7 +21,7 @@ export interface LoadContext {
 }
 export interface SetInput extends SegmentInput { rir?: number | null; segmentos?: SegmentInput[]; contextoCarga?: LoadContext | null }
 export interface SetRecord extends SetInput { numero: number }
-export interface SessionExercise { codigoEquipo?: string | null; icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[] }
+export interface SessionExercise { codigoEquipo?: string | null; icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; realizado?: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[]; registrosAnteriores?: SetRecord[] }
 export interface SessionSummary { ejercicios: number; series: number; seriesObjetivo: number; seriesFaltantes: number; seriesAdicionales: number; volumen: number; grupos: { codigo: string | null; nombre: string }[] }
 export interface Session { fecha?: string; resumen?: SessionSummary; id?: number; nombre: string; estado: 'EN_PROGRESO' | 'PENDIENTE_COMPLETAR' | 'COMPLETADO' | 'CANCELADO'; inicio: string; fin: string | null; duracion: number | null; ejercicios: SessionExercise[] }
 export interface History { id: number; fecha: string; nombre: string; estado: Session['estado']; duracion: number; volumen: number; ejercicios: number }

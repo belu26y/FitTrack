@@ -28,8 +28,9 @@ const response = (data: unknown, status = 200) => new Response(status === 204 ? 
 let wrapper: VueWrapper | undefined
 beforeEach(() => { setActivePinia(createPinia()); i18n.global.locale.value = 'es' })
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; useToastStore().clear(); vi.restoreAllMocks(); vi.useRealTimers() })
-function network(state: Today['estado'] = 'RUTINA', running = false, progress = false, goals = false) {
+function network(state: Today['estado'] = 'RUTINA', running = false, progress = false, goals = false, previous?: Session['ejercicios'][number]['registrosAnteriores']) {
   let current = running ? structuredClone(session) : undefined
+  if (current && previous) current.ejercicios[0]!.registrosAnteriores = previous
   let plan = { id: 1, nombre: 'Semana', dias: emptyDays() }
   return vi.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname
@@ -320,6 +321,52 @@ it('validates routine before posting', async () => {
   expect(view.get('[role="alert"]').text()).toContain('Revisa nombre')
   expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
 })
+it('keeps one rest countdown through navigation and clears it after the last set', async () => {
+  let clock = Date.now()
+  vi.spyOn(Date, 'now').mockImplementation(() => clock)
+  const { view, router } = await page('/app/entrenar', network('RUTINA', true))
+  await view.get('.set-form input[type=number]').setValue('10')
+  await view.get('.set-form').trigger('submit')
+  await flushPromises()
+  expect(view.get('[role=timer]').text()).toContain('1:00')
+  clock += 12000
+  document.dispatchEvent(new Event('visibilitychange'))
+  await flushPromises()
+  expect(view.get('[role=timer]').text()).toContain('0:48')
+  const click = (label: string) => view.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await click('Pausar descanso')
+  const paused = view.get('[role=timer]').text()
+  clock += 30000
+  await router.push('/app/perfil')
+  await router.push('/app/entrenar')
+  await flushPromises()
+  expect(view.get('[role=timer]').text()).toBe(paused)
+  await click('Reanudar descanso')
+  await click('Reiniciar descanso')
+  expect(view.get('[role=timer]').text()).toContain('1:00')
+  await view.findAll('.set-form')[1]!.get('input[type=number]').setValue('8')
+  await view.findAll('.set-form')[1]!.trigger('submit')
+  await flushPromises()
+  expect(view.find('[role=timer]').exists()).toBe(false)
+})
+
+it.each([false, true])('shows last workout separately from editable values (history: %s)', async present => {
+  const previous = present ? [
+    { numero: 1, carga: 40, unidad: 'KG' as const, repeticiones: 12, duracion: null },
+    { numero: 2, carga: null, unidad: null, repeticiones: 8, duracion: null },
+  ] : []
+  const { view } = await page('/app/entrenar', network('RUTINA', true, false, false, previous))
+  const panel = view.get('details')
+  expect(panel.text()).toContain('Último entrenamiento')
+  if (present) {
+    expect(panel.findAll('li')[0]!.text()).toContain('40 kg')
+    expect(panel.findAll('li')[1]!.text()).not.toContain('kg')
+  } else {
+    expect(panel.text()).toContain('Todavía no tienes series registradas')
+  }
+  expect((view.get('.set-form input[type=number]').element as HTMLInputElement).value).toBe('')
+})
+
 it('starts without planned reps and records only the reps entered', async () => {
   const base = network()
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {

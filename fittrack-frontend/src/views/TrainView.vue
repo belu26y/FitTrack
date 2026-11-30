@@ -6,12 +6,17 @@ import ExerciseVisual from '../components/ExerciseVisual.vue'
 import BackLink from '../components/common/BackLink.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { useNotificationsStore } from '../stores/notifications'
+import { useAuthStore } from '../stores/auth'
+import { useWorkoutRest } from '../stores/workoutRest'
+import { storeToRefs } from 'pinia'
 import SegmentFields from '../components/SegmentFields.vue'
 import LoadContextFields from '../components/LoadContextFields.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import { addSet, blankSegment, closeSession, currentSession, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
 const { t } = useI18n(), route = useRoute(), router = useRouter()
 const notifications = useNotificationsStore()
+const auth = useAuthStore()
+const { countdown: workoutRest } = storeToRefs(useWorkoutRest())
 const closeLabels = {
   COMPLETADO: { title: 'flow.finish', description: 'flow.finishDescription', confirm: 'flow.confirm' },
   PENDIENTE_COMPLETAR: { title: 'round.defer', description: 'flow.deferDescription', confirm: 'flow.confirmDefer' },
@@ -51,7 +56,7 @@ function finishEscape(event: KeyboardEvent) {
   event.preventDefault()
   dismissFinish()
 }
-const now = ref(Date.now()), restUntil = ref(0)
+const now = ref(Date.now())
 const drafts = reactive<Record<string, SetInput>>({})
 const editing = reactive<Record<string, boolean>>({})
 const exercise = computed(() => session.value?.ejercicios[index.value])
@@ -59,9 +64,50 @@ const readonly = computed(() => !['EN_PROGRESO', 'PENDIENTE_COMPLETAR'].includes
 const total = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + (e.series || e.registros.length), 0) ?? 0)
 const completed = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + e.registros.length, 0) ?? 0)
 const elapsed = computed(() => session.value?.inicio ? Math.max(0, session.value.duracion ?? Math.floor((now.value - Date.parse(session.value.inicio)) / 1000)) : 0)
-const rest = computed(() => Math.max(0, Math.ceil((restUntil.value - now.value) / 1000)))
+const countdown = computed(() => {
+  const state = workoutRest.value
+  return state && state.owner === auth.user?.idUsuario && state.session === session.value?.id ? state : undefined
+})
+const remaining = computed(() => {
+  const state = countdown.value
+  return state ? Math.max(0, state.deadline === null ? state.paused : state.deadline - now.value) : 0
+})
+const rest = computed(() => Math.ceil(remaining.value / 1000))
+function tick() { now.value = Date.now() }
+function syncTicker() {
+  clearInterval(timer)
+  tick()
+  if (!document.hidden) timer = setInterval(tick, 250)
+}
+function startRest(seconds: number, sessionId: number) {
+  tick()
+  workoutRest.value = seconds > 0 ? {
+    owner: auth.user?.idUsuario, session: sessionId, duration: seconds * 1000,
+    deadline: now.value + seconds * 1000, paused: 0,
+  } : undefined
+}
+function toggleRest() {
+  const state = countdown.value
+  if (!state) return
+  tick()
+  if (!remaining.value) return
+  workoutRest.value = state.deadline === null
+    ? { ...state, deadline: now.value + state.paused }
+    : { ...state, deadline: null, paused: remaining.value }
+}
 let alive = true, timer: ReturnType<typeof setInterval> | undefined
 function accept(s: Session, changed?: string, reset = false) {
+  if (workoutRest.value && (workoutRest.value.session !== s.id ||
+      workoutRest.value.owner !== auth.user?.idUsuario || s.estado !== 'EN_PROGRESO')) workoutRest.value = undefined
+  const previous = session.value
+  if (previous && previous.id === s.id && ['EN_PROGRESO', 'PENDIENTE_COMPLETAR'].includes(s.estado)) {
+    for (const item of s.ejercicios ?? []) {
+      const match = previous.ejercicios.find(e => e.id === item.id && e.realizado === item.realizado)
+      if (item.registrosAnteriores === undefined && match?.registrosAnteriores !== undefined) {
+        item.registrosAnteriores = match.registrosAnteriores
+      }
+    }
+  }
   session.value = s
   for (const e of s.ejercicios ?? []) for (let n = 1; n <= (e.series || e.registros.length); n++) {
     const saved = e.registros.find(r => r.numero === n)
@@ -112,8 +158,17 @@ async function record(number: number) {
       asistenciaKg: corporal ? nullable(context.asistenciaKg) : null, pesoCorporalKg: corporal ? nullable(context.pesoCorporalKg) : null }
   }
   if (!setValid(input)) { error.value = 'round.emptySet'; return }
+  const firstRecording = !e.registros.some(r => r.numero === number)
   saving.value = true; error.value = ''
-  try { const result = await saveSet(s.id, e.id, number, input); if (alive) { accept(result, `${e.id}-${number}`); now.value = Date.now(); restUntil.value = now.value + e.descanso * 1000 } }
+  try {
+    const result = await saveSet(s.id, e.id, number, input)
+    if (alive) {
+      accept(result, `${e.id}-${number}`)
+      if (firstRecording && result.estado === 'EN_PROGRESO') {
+        startRest(result.ejercicios.some(item => item.registros.length < item.series) ? e.descanso : 0, s.id)
+      }
+    }
+  }
   catch { if (alive) error.value = 'flow.saveError' } finally { saving.value = false }
 }
 async function replace(id: number) {
@@ -124,7 +179,7 @@ async function replace(id: number) {
 async function close() {
   if (!session.value?.id || !confirmation.value || confirmation.value === 'START' || saving.value) return
   saving.value = true; error.value = ''
-  try { const s = await closeSession(session.value.id, confirmation.value); if (s.estado === 'COMPLETADO') void notifications.refresh(); if (alive) { accept(s, undefined, true); confirmation.value = undefined; restUntil.value = 0; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
+  try { const s = await closeSession(session.value.id, confirmation.value); if (s.estado === 'COMPLETADO') void notifications.refresh(); if (alive) { accept(s, undefined, true); confirmation.value = undefined; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
 async function extra() {
   if (!session.value?.id || !exercise.value || saving.value) return
@@ -135,12 +190,14 @@ function hasRecord(number: number) { return exercise.value?.registros.some(r => 
 function drop(number: number) { const key = `${exercise.value!.id}-${number}`; const d = drafts[key]!; if (!d.segmentos) d.segmentos = []; if (d.segmentos.length < 63) d.segmentos.push(blankSegment()) }
 onMounted(() => {
   void load()
-  timer = setInterval(() => { now.value = Date.now() }, 1000)
+  syncTicker()
+  document.addEventListener('visibilitychange', syncTicker)
   document.addEventListener('keydown', finishEscape)
 })
 onUnmounted(() => {
   alive = false
   clearInterval(timer)
+  document.removeEventListener('visibilitychange', syncTicker)
   document.removeEventListener('keydown', finishEscape)
 })
 </script>
@@ -166,9 +223,15 @@ onUnmounted(() => {
           {{ t(`flow.states.${session.estado}`) }}
         </p><h2>{{ session.nombre }}</h2><p>{{ t('flow.elapsed') }}: {{ Math.floor(elapsed / 60) }}:{{ String(elapsed % 60).padStart(2, '0') }}</p><p v-if="session.fin">
           {{ t('flow.finishedAt') }}: {{ new Date(session.fin).toLocaleString() }}
-        </p><label for="workout-progress">{{ t('flow.completedSets', { done: completed, total }) }}</label><progress id="workout-progress" :value="completed" :max="total || 1" /><p v-if="rest && !readonly" role="status">
-          {{ t('flow.restTimer', { seconds: rest }) }}
-        </p>
+        </p><label for="workout-progress">{{ t('flow.completedSets', { done: completed, total }) }}</label><progress id="workout-progress" :value="completed" :max="total || 1" />
+        <div v-if="rest && countdown && !readonly">
+          <p role="timer">{{ t('flow.restTimer', { seconds: `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}` }) }}</p>
+          <div class="profile-actions">
+            <button type="button" class="secondary" @click="toggleRest">{{ t(countdown.deadline === null ? 'flow.resumeRest' : 'flow.pauseRest') }}</button>
+            <button type="button" class="secondary" @click="startRest(countdown.duration / 1000, countdown.session)">{{ t('flow.restartRest') }}</button>
+            <button type="button" class="secondary" @click="workoutRest = undefined">{{ t('flow.skipRest') }}</button>
+          </div>
+        </div>
       </section>
       <div class="workout-grid">
         <aside class="flow-panel">
@@ -184,6 +247,18 @@ onUnmounted(() => {
           <ExerciseVisual class="training-visual" :exercise="exercise" /><h2>{{ exercise.nombre }}</h2><p v-if="exercise.sustitucion">
             {{ t('flow.substituted', { name: exercise.nombrePlanificado }) }}
           </p><p>{{ t('flow.target', { min: exercise.repsMin || '—', max: exercise.repsMax || '—', rest: exercise.descanso || 0 }) }}</p>
+          <details v-if="!readonly && exercise.registrosAnteriores" open>
+            <summary>{{ t('flow.previousWorkout') }}</summary>
+            <ul v-if="exercise.registrosAnteriores.length">
+              <li v-for="item in exercise.registrosAnteriores" :key="item.numero">
+                {{ t('flow.setNumber', { number: item.numero }) }}
+                <span v-if="item.carga != null"> · {{ item.carga }} {{ item.unidad?.toLowerCase() }}</span>
+                <span v-if="item.repeticiones != null"> · {{ item.repeticiones }} {{ t('flow.reps') }}</span>
+                <span v-if="item.duracion != null"> · {{ item.duracion }} s</span>
+              </li>
+            </ul>
+            <p v-else>{{ t('flow.noPreviousWorkout') }}</p>
+          </details>
           <button v-if="!readonly && !exercise.registros.length" class="secondary" :disabled="saving" @click="changing = !changing">
             {{ t('flow.substitute') }}
           </button><ExercisePicker v-if="changing" @select="e => replace(e.id)" />
