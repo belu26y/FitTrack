@@ -104,6 +104,10 @@ class RondaPostgresTests {
     long exercise(long session) { return jdbc.queryForObject("SELECT id_sesion_ejercicio FROM sesion_ejercicios WHERE id_sesion=?",Long.class,session); }
     String seriesPath(long s,long e,int number) { return "/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series/"+number; }
     String set() { return "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"LB\",\"duracion\":null}"; }
+    private void completarSinCarga(long s,int desde) throws Exception {
+        for(int i=desde;i<=3;i++) write("PUT",seriesPath(s,exercise(s),i),"{\"repeticiones\":1,\"carga\":0,\"unidad\":\"KG\"}")
+            .andExpect(status().isOk());
+    }
 
     String dropSet() { return "{\"repeticiones\":10,\"carga\":8,\"unidad\":\"KG\",\"segmentos\":[{\"repeticiones\":8,\"carga\":6,\"unidad\":\"KG\"},{\"repeticiones\":5,\"carga\":3,\"unidad\":\"KG\"}]}"; }
     @Test void dropsSeOrdenanPersistenYNoDuplicanVolumen() throws Exception {
@@ -111,6 +115,7 @@ class RondaPostgresTests {
         write("PUT",path,dropSet()).andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registros[0].segmentos[0].orden").value(2)).andExpect(jsonPath("$.ejercicios[0].registros[0].segmentos.length()").value(2));
         write("PUT",path,dropSet()).andExpect(status().isOk());
         assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM serie_segmentos WHERE id_serie IN (SELECT id_serie FROM series_entrenamiento WHERE id_sesion_ejercicio=?)",Integer.class,e));
+        completarSinCarga(s,2);
         write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer)).andExpect(jsonPath("$.volumen").value(143)).andExpect(jsonPath("$.distribucion[0].realizados").value(1));
         mvc.perform(get("/api/v1/sesiones/"+s).header("Authorization",bearer)).andExpect(jsonPath("$.ejercicios[0].registros[0].segmentos[1].carga").value(3));
@@ -126,7 +131,7 @@ class RondaPostgresTests {
         long s=start(),e=exercise(s);
         for(String body:List.of("{}","{\"carga\":0,\"unidad\":\"KG\"}","{\"repeticiones\":10,\"segmentos\":[{}]}",dropSet().replace("\"carga\":6","\"carga\":-1")))
             write("PUT",seriesPath(s,e,1),body).andExpect(status().isBadRequest());
-        String many="{\"repeticiones\":10,\"segmentos\":["+String.join(",",Collections.nCopies(63,"{\"repeticiones\":2}"))+"]}";
+        String many="{\"repeticiones\":10,\"carga\":0,\"unidad\":\"KG\",\"segmentos\":["+String.join(",",Collections.nCopies(63,"{\"repeticiones\":2}"))+"]}";
         write("PUT",seriesPath(s,e,1),many).andExpect(status().isOk());
         write("PUT",seriesPath(s,e,1),many.replace("]}",",{\"repeticiones\":2}]}")).andExpect(status().isBadRequest());
     }
@@ -144,6 +149,7 @@ class RondaPostgresTests {
         int duration=jdbc.queryForObject("SELECT duracion_segundos FROM sesiones_entrenamiento WHERE id_sesion=?",Integer.class,s);
         mvc.perform(get("/api/v1/sesiones/actual").header("Authorization",bearer)).andExpect(jsonPath("$.id").value(s));
         write("PUT",seriesPath(s,e,2),set()).andExpect(status().isOk());
+        completarSinCarga(s,3);
         write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk()).andExpect(jsonPath("$.duracion").value(duration));
     }
     @Test void pendingPuedeEstarSinSeriesVaciasPersistidas() throws Exception {
@@ -158,9 +164,15 @@ class RondaPostgresTests {
         write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"PENDIENTE_COMPLETAR\"}").andExpect(status().isNotFound());
     }
     @Test void chartsUsanCargaFrecuenciaYGruposReales() throws Exception {
-        long s=start(),e=exercise(s);write("PUT",seriesPath(s,e,1),dropSet()).andExpect(status().isOk());write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        long s=start(),e=exercise(s);
+        write("PUT",seriesPath(s,e,1),dropSet()).andExpect(status().isOk());
+        completarSinCarga(s,2);
+        write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=CURRENT_DATE-1 WHERE id_sesion=?",s);
-        long second=start();write("PUT",seriesPath(second,exercise(second),1),"{\"repeticiones\":5,\"carga\":10,\"unidad\":\"KG\"}").andExpect(status().isOk());write("PUT","/api/v1/sesiones/"+second+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        long second=start();
+        write("PUT",seriesPath(second,exercise(second),1),"{\"repeticiones\":5,\"carga\":10,\"unidad\":\"KG\"}").andExpect(status().isOk());
+        completarSinCarga(second,2);
+        write("PUT","/api/v1/sesiones/"+second+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         long exercise=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer)).andExpect(jsonPath("$.completados").value(2)).andExpect(jsonPath("$.volumen").value(193)).andExpect(jsonPath("$.ejercicios[0].id").value(exercise)).andExpect(jsonPath("$.frecuencia[0].sesiones").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
         mvc.perform(get("/api/v1/progreso/ejercicios/"+exercise+"/carga").header("Authorization",bearer)).andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].carga").value(10));

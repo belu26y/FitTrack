@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { vQuantity } from '../components/quantity'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
+import ProfilePhoto from '../components/ProfilePhoto.vue'
 import { ApiError } from '../api/client'
 import { getGoals, localDate, profileErrors, profileGenders } from '../api/profile'
 import { useProfileStore } from '../stores/profile'
@@ -65,6 +67,9 @@ onUnmounted(() => { alive = false })
         </p><h1>{{ t('profile.title') }}</h1><p>{{ t('profile.intro') }}</p>
       </div>
     </section>
+    <section class="flow-panel">
+      <ProfilePhoto :initials="(store.profile?.nombre || 'FT').slice(0, 2).toUpperCase()" editable />
+    </section>
     <p v-if="loadError" class="error" role="alert">
       {{ t('profile.loadError') }} <button class="text-button" @click="load">
         {{ t('profile.retry') }}
@@ -111,7 +116,7 @@ onUnmounted(() => { alive = false })
         <div class="profile-grid">
           <div v-for="field in (['pesoKg', 'estaturaCm'] as const)" :key="field" class="profile-field">
             <label :for="`profile-${field}`">{{ t(`profile.fields.${field}`) }}</label>
-            <input :id="`profile-${field}`" v-model.number="form[field]" type="number" inputmode="decimal" step="0.01" :min="field === 'pesoKg' ? 1 : 50" :max="field === 'pesoKg' ? 500 : 300" required :aria-invalid="!!errors[field]" :aria-describedby="errors[field] ? `error-${field}` : undefined">
+            <input :id="`profile-${field}`" v-model.number="form[field]" v-quantity type="text" inputmode="decimal" step="0.01" :min="field === 'pesoKg' ? 1 : 50" :max="field === 'pesoKg' ? 500 : 300" required :aria-invalid="!!errors[field]" :aria-describedby="errors[field] ? `error-${field}` : undefined">
             <small v-if="errors[field]" :id="`error-${field}`" class="error">{{ t(errors[field]!) }}</small>
           </div>
           <div class="profile-field">

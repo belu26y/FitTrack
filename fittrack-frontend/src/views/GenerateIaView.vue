@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vQuantity } from '../components/quantity'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -263,7 +264,7 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <option value="custom">{{ t('routineIa.customDuration') }}</option>
                 </select>
                 <input
-                  v-if="duration === 'custom'" id="ia-minutes" v-model.number="customMinutes" type="number"
+                  v-if="duration === 'custom'" id="ia-minutes" v-model.number="customMinutes" v-quantity type="text" inputmode="numeric"
                   min="20" max="180" step="1" required :aria-label="t('routineIa.customDuration')"
                 >
               </label>
@@ -392,10 +393,10 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   </li>
                 </ul>
                 <div v-if="editing === e.idEjercicio" class="ia-grid ia-edit">
-                  <label>{{ t('routineIa.sets') }}<input v-model.number="e.series" type="number" min="1" max="50" required></label>
-                  <label>{{ t('routineIa.minReps') }}<input v-model.number="e.repsMin" type="number" min="1" max="1000" required></label>
-                  <label>{{ t('routineIa.maxReps') }}<input v-model.number="e.repsMax" type="number" min="1" max="1000" required></label>
-                  <label>{{ t('routineIa.restSeconds') }}<input v-model.number="e.descanso" type="number" min="0" max="3600" required></label>
+                  <label>{{ t('routineIa.sets') }}<input v-model.number="e.series" v-quantity type="text" inputmode="numeric" min="1" max="50" required></label>
+                  <label>{{ t('routineIa.minReps') }}<input v-model.number="e.repsMin" v-quantity type="text" inputmode="numeric" min="1" max="50" required></label>
+                  <label>{{ t('routineIa.maxReps') }}<input v-model.number="e.repsMax" v-quantity type="text" inputmode="numeric" min="1" max="50" required></label>
+                  <label>{{ t('routineIa.restSeconds') }}<input v-model.number="e.descanso" v-quantity type="text" inputmode="numeric" min="0" max="3600" required></label>
                   <label>{{ t('routineIa.loadNotes') }}<textarea v-model="e.notas" maxlength="1000" /></label>
                 </div>
                 <div class="ia-actions">

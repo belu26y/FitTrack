@@ -158,11 +158,12 @@ it('renders real notifications and updates the badge after reading one and all',
   })
   const { view, auth } = await page('/app/notificaciones', fetch)
   expect(view.findAll('.notification-item')).toHaveLength(2); expect(view.get('.notification-badge').text()).toBe('2')
-  await button(view, 'Marcar como leída').trigger('click'); await flushPromises()
+  await button(view, 'Aviso 1').trigger('click'); await flushPromises()
+  expect(view.get('#notice-1').isVisible()).toBe(true)
   expect(view.findAll('.notification-item.unread')).toHaveLength(1); expect(view.get('.notification-badge').text()).toBe('1')
   await button(view, 'Marcar todas como leídas').trigger('click'); await flushPromises()
   expect(view.find('.notification-badge').exists()).toBe(false)
-  expect(view.get('.notification-item a').attributes('href')).toBe('/app/progreso')
+  expect(view.find('.notification-item a').exists()).toBe(false)
   auth.clearSession(); expect(useNotificationsStore().count).toBe(0)
 })
 it('shows the real notification empty state without a badge', async () => {
@@ -261,7 +262,7 @@ it.each([
   await view.get('.picker-results button').trigger('click')
   await view.get('#routine-name').setValue('Nueva jornada')
   const monday = view.findAll('.goal-choice').find(label => label.text() === 'Lunes')!; await monday.get('input').setValue(true)
-  const [series, min, max] = view.findAll<HTMLInputElement>('.training-inputs input[type="number"]')
+  const [series, min, max] = view.findAll<HTMLInputElement>('.training-inputs input[inputmode]')
   expect(series!.element.value).toBe('3')
   expect(min!.element.value).toBe(''); expect(max!.element.value).toBe('')
   await min!.setValue(minInput); await max!.setValue(maxInput)
@@ -286,7 +287,7 @@ it('reopens an unbounded routine, rejects invalid fields and preserves the save 
     return Promise.resolve(response({ ...routine, ejercicios: [{ ...routine.ejercicios[0], repsMin: null, repsMax: null }] }))
   })
   const { view } = await page('/app/rutinas/3', fetch)
-  const [series, min, max] = view.findAll<HTMLInputElement>('.training-inputs input[type="number"]')
+  const [series, min, max] = view.findAll<HTMLInputElement>('.training-inputs input[inputmode]')
   expect(min!.element.value).toBe(''); expect(max!.element.value).toBe('')
   for (const [setsValue, minValue, maxValue] of [['', '', ''], ['0', '', ''], ['3', '12', '8']] as const) {
     await series!.setValue(setsValue); await min!.setValue(minValue); await max!.setValue(maxValue)
@@ -325,7 +326,8 @@ it('keeps one rest countdown through navigation and clears it after the last set
   let clock = Date.now()
   vi.spyOn(Date, 'now').mockImplementation(() => clock)
   const { view, router } = await page('/app/entrenar', network('RUTINA', true))
-  await view.get('.set-form input[type=number]').setValue('10')
+  await view.get('.set-form input[inputmode]').setValue('10')
+  await view.get('.set-form .segment-fields input[max="50"]').setValue(10)
   await view.get('.set-form').trigger('submit')
   await flushPromises()
   expect(view.get('[role=timer]').text()).toContain('1:00')
@@ -344,7 +346,8 @@ it('keeps one rest countdown through navigation and clears it after the last set
   await click('Reanudar descanso')
   await click('Reiniciar descanso')
   expect(view.get('[role=timer]').text()).toContain('1:00')
-  await view.findAll('.set-form')[1]!.get('input[type=number]').setValue('8')
+  await view.findAll('.set-form')[1]!.get('input[inputmode]').setValue('8')
+  await view.findAll('.set-form')[1]!.get('.segment-fields input[max="50"]').setValue(8)
   await view.findAll('.set-form')[1]!.trigger('submit')
   await flushPromises()
   expect(view.find('[role=timer]').exists()).toBe(false)
@@ -364,7 +367,7 @@ it.each([false, true])('shows last workout separately from editable values (hist
   } else {
     expect(panel.text()).toContain('Todavía no tienes series registradas')
   }
-  expect((view.get('.set-form input[type=number]').element as HTMLInputElement).value).toBe('')
+  expect((view.get('.set-form input[inputmode]').element as HTMLInputElement).value).toBe('')
 })
 
 it('starts without planned reps and records only the reps entered', async () => {
@@ -382,6 +385,7 @@ it('starts without planned reps and records only the reps entered', async () => 
   expect(view.findAll('.set-form')).toHaveLength(2)
   const reps = view.get('.set-form').findAll('label').find(label => label.text() === 'Repeticiones')!.get<HTMLInputElement>('input')
   expect(reps.element.value).toBe('')
+  await view.get('.set-form input').setValue(0)
   await reps.setValue(20); await view.get('.set-form').trigger('submit'); await flushPromises()
   expect(view.text()).toContain('1 de 2 series registradas')
   expect(JSON.parse(fetch.mock.calls.find(c => c[0].includes('/series/1'))![1]!.body as string).repeticiones).toBe(20)
@@ -469,12 +473,15 @@ it('blocks duplicate starts and keeps the confirmation open after a network erro
 })
 it('finishes with confirmation and shows a read-only snapshot', async () => {
   const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
-  await view.get('.set-form input').setValue(20)
-  await view.get('.set-form').trigger('submit'); await flushPromises()
+  for (const form of view.findAll('.set-form')) {
+    await form.get('input').setValue(20)
+    await form.get('.segment-fields input[max="50"]').setValue(10)
+    await form.trigger('submit'); await flushPromises()
+  }
   const modal = finishModal(view)
   await button(view, 'Finalizar entrenamiento').trigger('click')
   expect(modal.element.open).toBe(true)
-  expect(modal.get('#finish-sets').text()).toBe('1 de 2 series registradas')
+  expect(modal.get('#finish-sets').text()).toBe('2 de 2 series registradas')
   expect(view.find('.flow-panel[role="group"]').exists()).toBe(false)
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/cierre'))).toBe(false)
   await modal.get('.finish-actions .primary').trigger('click'); await flushPromises()
@@ -483,8 +490,11 @@ it('finishes with confirmation and shows a read-only snapshot', async () => {
 })
 it.each(['es', 'en'] as const)('dismisses all workout confirmations in %s without changing the workout', async locale => {
   const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
-  await view.get('.set-form input').setValue(20)
-  await view.get('.set-form').trigger('submit'); await flushPromises()
+  for (const form of view.findAll('.set-form')) {
+    await form.get('input').setValue(20)
+    await form.get('.segment-fields input[max="50"]').setValue(10)
+    await form.trigger('submit'); await flushPromises()
+  }
   const modal = finishModal(view)
   i18n.global.locale.value = locale
   await flushPromises()
@@ -515,8 +525,11 @@ it.each(['Finalizar entrenamiento', 'Completar datos después', 'Cancelar entren
   const pending = new Promise<Response>(resolve => { finish = resolve })
   const fetch = vi.fn((url: string, init?: RequestInit) => url.endsWith('/cierre') ? pending : base(url, init))
   const { view } = await page('/app/entrenar', fetch)
-  await view.get('.set-form input').setValue(20)
-  await view.get('.set-form').trigger('submit'); await flushPromises()
+  for (const form of view.findAll('.set-form')) {
+    await form.get('input').setValue(20)
+    await form.get('.segment-fields input[max="50"]').setValue(10)
+    await form.trigger('submit'); await flushPromises()
+  }
   const modal = finishModal(view)
   await button(view, title).trigger('click')
   const confirm = modal.get<HTMLButtonElement>('.finish-actions .primary')
@@ -589,7 +602,7 @@ it('translates a persisted weekly summary after changing language', async () => 
   expect(view.text()).toContain('Weekly summary')
   expect(view.text()).toContain('Squat')
   expect(view.text()).toContain('Reps at 20 kg: 10 → 12')
-  expect(view.get('.notification-item a').attributes('href')).toBe('/app/progreso')
+  expect(view.find('.notification-item a').exists()).toBe(false)
 })
 
 it.each(['es', 'en'] as const)('shows weekly and monthly comparisons in %s', async locale => {
@@ -670,8 +683,42 @@ it('debounces picker search while keeping its other filters', async () => {
 it('rejects completing an empty set in UI without a request', async () => {
   const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
   await view.get('.set-form').trigger('submit'); await flushPromises()
-  expect(view.get('[role="alert"]').text()).toContain('Registra al menos un dato')
+  expect(view.get('[role="alert"]').text()).toContain('Completa los campos para continuar')
   expect(fetch.mock.calls.some(c => c[0].includes('/series/'))).toBe(false)
+})
+it('rejects exponent input and out-of-range repetitions, and records zero and comma decimals', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  const [first, second] = view.findAll('.set-form')
+  const load = first!.get<HTMLInputElement>('input[inputmode="decimal"]')
+  const reps = first!.get<HTMLInputElement>('input[max="50"]')
+  await load.setValue('1e3')
+  expect(load.element.value).toBe('')
+  await load.setValue('0')
+  await reps.setValue('51')
+  await first!.trigger('submit')
+  expect(view.get('[role="alert"]').text()).toContain('Introduce entre 1 y 50 repeticiones')
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/series/1'))).toBe(false)
+  await reps.setValue('50')
+  await first!.trigger('submit'); await flushPromises()
+  expect(JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/series/1'))![1]!.body as string))
+    .toMatchObject({ carga: 0, repeticiones: 50 })
+  await second!.get('input[inputmode="decimal"]').setValue('2,5')
+  await second!.get('input[max="50"]').setValue('1')
+  await second!.trigger('submit'); await flushPromises()
+  expect(JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/series/2'))![1]!.body as string))
+    .toMatchObject({ carga: 2.5, repeticiones: 1 })
+})
+
+it.each(['/app', '/app/entrenar'])('shows the completed workout without a start action at %s', async path => {
+  const base = network()
+  const fetch = vi.fn((url: string, init?: RequestInit) => url.includes('/entrenamiento-hoy')
+    ? Promise.resolve(response({ ...today, rutina: undefined, estado: 'COMPLETADO', racha: 3,
+      completado: { nombre: 'Jornada guardada', resumen: { grupos: [{ codigo: 'BICEPS', nombre: 'Bíceps' }] } } }))
+    : base(url, init))
+  const { view } = await page(path, fetch)
+  expect(view.text()).toContain('Jornada guardada')
+  expect(view.text()).toContain(path === '/app' ? 'Racha de 3 entrenamientos' : '¡RUTINA COMPLETA!')
+  expect(view.text()).not.toContain('Iniciar entrenamiento')
 })
 it('adds ordered drops, persists them and supports Edit then Save changes', async () => {
   const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
@@ -710,6 +757,7 @@ it('defers an empty workout, opens a pending summary and resumes data entry', as
 it('reload preserves completed set state and drops', async () => {
   const fetch = network('RUTINA', true)
   const { view } = await page('/app/entrenar', fetch)
+  await view.get('.set-form .segment-fields input[max="50"]').setValue(8)
   await view.get('.set-form input').setValue(8); await button(view, '+ Dropset').trigger('click'); await view.get('.drop-segment input').setValue(6)
   await view.get('.set-form').trigger('submit'); await flushPromises(); view.unmount()
   const next = await page('/app/entrenar', fetch)
@@ -1083,7 +1131,7 @@ it.each(['es', 'en'] as const)('explains load abstention and physical attribute 
   expect(view.get('.ia-context').text()).toContain(locale === 'es' ? 'No declarado' : 'Not declared')
   expect(view.text()).not.toContain('20 kg')
   await button(view, locale === 'es' ? 'Editar' : 'Edit').trigger('click')
-  await view.get('.ia-edit input[type="number"]').setValue(2)
+  await view.get('.ia-edit input[inputmode]').setValue(2)
   await view.get('.ia-edit textarea').setValue('Carga real editable')
   expect((view.get('.ia-edit textarea').element as HTMLTextAreaElement).value).toBe('Carga real editable')
 })
@@ -1148,6 +1196,7 @@ it('records optional RIR zero, restores it and explicitly clears it without trea
   const fetch = network('RUTINA', true)
   const { view } = await page('/app/entrenar', fetch)
   await view.get('.set-form .segment-fields input').setValue(20)
+  await view.get('.set-form .segment-fields input[max="50"]').setValue(10)
   await view.get('.set-form .rir-input').setValue(0)
   await view.get('.set-form').trigger('submit'); await flushPromises()
   expect(JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/series/1'))![1]!.body as string).rir).toBe(0)

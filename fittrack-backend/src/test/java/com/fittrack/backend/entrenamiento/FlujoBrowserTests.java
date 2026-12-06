@@ -46,18 +46,17 @@ class FlujoBrowserTests {
         });
     }
     @Test void navegadorRealCompletaFlujoEnSeisConfiguraciones() throws Exception {
-        long id=user(),other=user();
-        // Fixtures exist only inside this disposable test schema; application code never generates notices.
-        for(String title:List.of("Aviso QA","Segundo aviso QA")) jdbc.update("INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje) VALUES (?,'SISTEMA',?,'Mensaje de prueba aislado')",id,title);
+        long other=user();
+        var cuentas=new LinkedHashMap<String,Map<String,Object>>();
+        for(String caso:List.of("desktop-light","desktop-dark","desktop-system","mobile-light","mobile-dark","mobile-system")) {
+            long id=user();
+            prepararCuenta(id);
+            cuentas.put(caso,identity(id));
+        }
         jdbc.update("INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje) VALUES (?,'SISTEMA','Aviso privado QA','Solo otro usuario')",other);
-        jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento) VALUES (?,'Yara QA','1995-06-15')",id);
-        jdbc.update("INSERT INTO usuarios_objetivos(id_usuario,id_objetivo) SELECT ?,min(id_objetivo) FROM objetivos",id);
-        long previous=jdbc.queryForObject("INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,duracion_segundos,estado,nombre_rutina_snapshot) VALUES (?,CURRENT_DATE-1,CURRENT_TIMESTAMP-interval '1 day 10 minutes',CURRENT_TIMESTAMP-interval '1 day',600,'COMPLETADO','Histórico QA') RETURNING id_sesion",Long.class,id);
-        long e=jdbc.queryForObject("INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas) SELECT ?,id_ejercicio,1,nombre,1 FROM ejercicios WHERE codigo='FT040' RETURNING id_sesion_ejercicio",Long.class,previous);
-        jdbc.update("INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada) VALUES (?,1,10,20,'KG',20)",e);
         Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
-        Path output=root.resolve("evidencias/bloqueantes");Files.createDirectories(output);
-        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("primary",identity(id),"other",identity(other))));
+        Path output=root.resolve("evidencias/validacion-web");Files.createDirectories(output);
+        Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("cuentas",cuentas,"other",identity(other))));
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",output.resolve("upload.png").toFile());
         for(int[] shape:List.of(new int[]{1200,600},new int[]{600,1200},new int[]{800,800})) {
             String label=shape[0]>shape[1]?"horizontal":shape[0]<shape[1]?"vertical":"square";
@@ -74,7 +73,31 @@ class FlujoBrowserTests {
         var process=new ProcessBuilder("node","fittrack-frontend/scripts/flow-browser.cjs").directory(root.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
         try { assertTrue(process.waitFor(240,TimeUnit.SECONDS),"Browser QA timed out");assertEquals(0,process.exitValue(),Files.readString(log)); }
         finally { if(process.isAlive()) process.destroyForcibly();Files.deleteIfExists(output.resolve("runtime.json")); }
-        assertEquals(7,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE id_usuario=? AND estado='COMPLETADO'",Integer.class,id));
+        assertEquals(6,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE finalizado_en IS NOT NULL",Integer.class));
+    }
+    private void prepararCuenta(long id) {
+        for(String title:List.of("Aviso QA","Segundo aviso QA"))
+            jdbc.update("INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje) VALUES (?,'SISTEMA',?,'Mensaje de prueba aislado')",id,title);
+        jdbc.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento) VALUES (?,'Cuenta QA','1995-06-15')",id);
+        jdbc.update("INSERT INTO usuarios_objetivos(id_usuario,id_objetivo) SELECT ?,min(id_objetivo) FROM objetivos",id);
+        for(int i=0;i<8;i++) {
+            long previo=jdbc.queryForObject("""
+                INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,duracion_segundos,estado,nombre_rutina_snapshot)
+                VALUES (?,CURRENT_DATE-?,CURRENT_TIMESTAMP-make_interval(days=>?,mins=>10),
+                    CURRENT_TIMESTAMP-make_interval(days=>?),600,'COMPLETADO','Histórico QA') RETURNING id_sesion
+                """,Long.class,id,1+7*i,1+7*i,1+7*i);
+            for(String codigo:List.of("FT040","FT021")) {
+                long ejercicio=jdbc.queryForObject("""
+                    INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_realizado,orden_ejercicio,nombre_realizado_snapshot,series_programadas)
+                    SELECT ?,id_ejercicio,?,nombre,1 FROM ejercicios WHERE codigo=? RETURNING id_sesion_ejercicio
+                    """,Long.class,previo,codigo.equals("FT040")?1:2,codigo);
+                int carga=codigo.equals("FT040")?20-i:10;
+                jdbc.update("""
+                    INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,carga,unidad_carga,carga_kg_normalizada)
+                    VALUES (?,1,10,?,'KG',?)
+                    """,ejercicio,carga,carga);
+            }
+        }
     }
     @AfterAll static void cleanup() throws Exception {
         if(!SCHEMA.matches("flow_browser_[a-f0-9]{32}")) throw new IllegalArgumentException("Not a test schema");

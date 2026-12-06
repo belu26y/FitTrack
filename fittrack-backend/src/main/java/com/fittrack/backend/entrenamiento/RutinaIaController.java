@@ -1,5 +1,8 @@
 package com.fittrack.backend.entrenamiento;
 
+import com.fittrack.backend.CantidadJson;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
 import java.util.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -35,7 +38,7 @@ public class RutinaIaController {
 
     public record Jornada(@NotEmpty @Size(max=10) List<@NotNull @Positive Long> objetivos,
                           @NotEmpty @Size(max=15) List<@NotNull @Positive Long> grupos,
-                          @Min(20) @Max(180) int minutos) {}
+                          @JsonDeserialize(using=CantidadJson.Entera.class) @Min(20) @Max(180) int minutos) {}
 
     @PostMapping("/jornada")
     public Map<String,Object> jornada(@AuthenticationPrincipal UsuarioResumen user,@Valid @RequestBody Jornada solicitud) {
@@ -46,7 +49,7 @@ public class RutinaIaController {
         return construirJornada(user, solicitud, perfil.experiencia(), null);
     }
 
-    public record JornadaAutomatica(@Positive long objetivo, @Min(20) @Max(180) int minutos,
+    public record JornadaAutomatica(@Positive long objetivo, @JsonDeserialize(using=CantidadJson.Entera.class) @Min(20) @Max(180) int minutos,
             @NotBlank @Pattern(regexp="PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivel,
             @Size(max=15) List<@NotNull @Positive Long> grupos,
             @Size(max=100) List<@NotNull @Positive Long> sesionesReconocidas,

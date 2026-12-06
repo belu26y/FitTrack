@@ -573,6 +573,23 @@
     "linked": "Google account linked. You can now sign in with Google or your password.",
     "retry": "Retry Google"
   },
+  "notice": {
+    "repetitions": "Typical repetitions from {antes} to {despues}",
+    "sessions": "{count} sessions analyzed | {count} session analyzed | {count} sessions analyzed",
+    "general": "your workout",
+    "greeting": "{name}, here is your training summary.",
+    "messages": {
+      "PROGRESO": "your comparable workout records show improvement in {exercise}.",
+      "POSIBLE_ESTANCAMIENTO": "your records for {exercise} have stayed steady for several weeks. You can review your technique, rest, and recovery.",
+      "ADHERENCIA": "your training frequency has varied over the past few weeks. Review your plan against your availability."
+    }
+  },
+  "photo": {
+    "title": "Profile photo",
+    "save": "Save photo",
+    "remove": "Remove photo",
+    "error": "Could not update the photo. Select a JPG, PNG or WebP image up to 5 MB."
+  },
   "profile": {
     "trainingPreferences": "Training preferences (optional)",
     "trainingPreferencesHelp": "These settings are saved separately and apply to web proposals.",
@@ -763,6 +780,8 @@
     "routineSaved": "Routine saved",
     "noRoutines": "No routines yet. Create your first training day.",
     "exerciseCount": "{count} exercises",
+    "routineComplete": "WORKOUT COMPLETE!",
+    "streak": "{count} workouts in a row | {count} workout in a row | {count} workouts in a row",
     "unassigned": "No days assigned",
     "archive": "Archive routine",
     "archiveWarning": "This routine will be archived. Its active days will become rest days. History is preserved.",
@@ -813,6 +832,8 @@
     "pending": "Pending",
     "weight": "Load",
     "reps": "Repetitions",
+    "repsRange": "Enter between 1 and 50 repetitions",
+    "requiredSet": "Complete the fields to continue",
     "durationSeconds": "Duration (s, optional)",
     "completeSet": "Complete set",
     "finish": "Finish workout",
@@ -838,6 +859,7 @@
     "estimatedMinutes": "≈ {count} min",
     "quickActions": "Quick actions",
     "todayStates": {
+      "COMPLETADO": "Completed",
       "SIN_PLAN": "No workout scheduled for today",
       "DESCANSO": "Today is a rest day",
       "RUTINA": "Today’s routine"
@@ -947,6 +969,7 @@
     "extraSet": "Additional",
     "lastWorkout": "Latest workout",
     "icons": {
+      "ANTEBRAZOS": "Forearms",
       "PECHO": "Chest",
       "ESPALDA": "Back",
       "HOMBROS": "Shoulders",

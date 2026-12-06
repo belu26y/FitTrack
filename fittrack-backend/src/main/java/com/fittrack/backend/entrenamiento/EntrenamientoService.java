@@ -26,10 +26,15 @@ public class EntrenamientoService {
     public List<Map<String,Object>> routines(long u) { return repository.routines(u); }
     public Map<String,Object> routine(long u,long id) { return repository.routine(u,id); }
     @Transactional public Map<String,Object> saveRoutine(long u,Long id,Rutina r) { return repository.saveRoutine(u,id,r); }
-    @Transactional public void archive(long u,long id) { repository.archiveRoutine(u,id); }
-    public Map<String,Object> plan(long u) { return repository.plan(u); }
+    @Transactional public void archive(long u,long id,String zone) { repository.archiveRoutine(u,id,date(zone)); }
+    public Map<String,Object> plan(long u,String zone) { return repository.planView(u,date(zone)); }
     @Transactional public Map<String,Object> savePlan(long u,Plan p,String zone) { return repository.savePlan(u,p,date(zone)); }
-    public Map<String,Object> today(long u,String zone) { return repository.today(u,date(zone)); }
+    public Map<String,Object> today(long u,String zone) {
+        var fecha=date(zone);
+        var resumen=new LinkedHashMap<>(repository.today(u,fecha));
+        resumen.put("racha",repository.streak(u,fecha));
+        return resumen;
+    }
     public Map<String,Object> current(long u) { return repository.withPreviousSets(u, repository.current(u)); }
     @Transactional public Map<String,Object> start(long u,String zone,String idioma) {
         if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid();

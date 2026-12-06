@@ -4,14 +4,15 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const root = path.resolve('fittrack-frontend/dist');
-const output = path.resolve('evidencias/bloqueantes');
+const output = path.resolve('evidencias/validacion-web');
 const runtime = JSON.parse(fs.readFileSync(path.join(output, 'runtime.json'), 'utf8'));
 // Authentication bootstrap uses a real test JWT. Every domain request reaches the real HTTP backend.
 const inject = `<script>
 const credentials=${JSON.stringify(runtime)};
 const params=new URL(location.href).searchParams;
 localStorage.setItem('fittrack.theme',params.get('theme')||'light');localStorage.setItem('fittrack.locale',params.get('locale')||'es');sessionStorage.setItem('fittrack.refresh','BROWSER-QA-ONLY');
-const identity=params.has('other')?credentials.other:credentials.primary;
+if(params.has('case'))sessionStorage.setItem('fittrack.testCase',params.get('case'));
+const identity=params.has('other')?credentials.other:credentials.cuentas[sessionStorage.getItem('fittrack.testCase')];
 const originalFetch=window.fetch.bind(window);
 window.fetch=async(url,options={})=>{const u=new URL(url,location.href);if(u.pathname.endsWith('/token/refresh'))return new Response(JSON.stringify(identity),{headers:{'Content-Type':'application/json'}});if(u.pathname.startsWith('/api/')){const result=await originalFetch('http://127.0.0.1:18080'+u.pathname+u.search,options);if(u.pathname==='/api/v1/sesiones'&&options.method==='POST'&&result.ok)window.__qaSession=(await result.clone().json()).id;return result;}return originalFetch(url,options);};
 </script>`;
@@ -31,6 +32,7 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 const results = [];
 async function run() {
   for (const [name, width, height, theme, locale] of [['desktop-light', 1366, 768, 'light', 'es'], ['desktop-dark', 1440, 900, 'dark', 'en'], ['desktop-system', 1920, 1080, 'system', 'es'], ['mobile-light', 390, 844, 'light', 'en'], ['mobile-dark', 390, 844, 'dark', 'es'], ['mobile-system', 390, 844, 'system', 'es']]) {
+    const primary = runtime.cuentas[name];
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'fittrack-flow-'));
     const chrome = spawn(process.env.FITTRACK_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
     let socket;
@@ -48,8 +50,8 @@ async function run() {
       const wait = async expression => { for (let i = 0; i < 120; i++) { if (await evaluate(expression)) return; await pause(50); } throw Error('Timeout: ' + expression + ' DOM: ' + (await evaluate('document.body.innerText')).slice(-1800)); };
       const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
       const textButton = pattern => evaluate(`[...document.querySelectorAll('button')].find(b=>new RegExp(${JSON.stringify(pattern)}).test(b.textContent.trim())).click()`);
-      const attach = async file => {
-        const doc=await send('DOM.getDocument');const node=await send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#exercise-file'});
+      const attach = async (file, selector = '#exercise-file') => {
+        const doc=await send('DOM.getDocument');const node=await send('DOM.querySelector',{nodeId:doc.root.nodeId,selector});
         await send('DOM.setFileInputFiles',{nodeId:node.nodeId,files:[path.join(output,file)]});
       };
       const checkImage = async selector => {
@@ -78,7 +80,7 @@ async function run() {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 650 });
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
       await send('Page.enable');
-      await send('Page.navigate', { url: `http://127.0.0.1:18081/app?theme=${theme}&locale=${locale}` });
+      await send('Page.navigate', { url: `http://127.0.0.1:18081/app?theme=${theme}&locale=${locale}&case=${name}` });
       await wait("!!document.querySelector('.today-panel h3')"); await shot('home');
       await click('.preferences-trigger'); await wait("!!document.querySelector('.preferences-popover')");
       const preferences = await evaluate("{const r=document.querySelector('.preferences-popover').getBoundingClientRect();({top:r.top,left:r.left,bottom:r.bottom,right:r.right,controls:document.querySelectorAll('.preferences-popover button').length})}");
@@ -116,17 +118,23 @@ async function run() {
       await evaluate("document.querySelectorAll('.routine-exercise')[1].querySelector('button').click()");
       await shot('edit'); await evaluate("document.querySelector('.routine-form').requestSubmit()"); await wait("location.pathname==='/app/rutinas'&&!!document.querySelector('.week-grid')");
       await click('.app-links a[href="/app"]'); await wait("document.querySelector('.today-panel')?.textContent.includes('QA ')"); await shot('today');
-      await click('.app-links a[href="/app/entrenar"]'); await wait("!!document.querySelector('.flow-panel button.primary')");await shot('train-route');await send('Page.reload');await wait("!!document.querySelector('.flow-panel button.primary')");await shot('train-refresh'); await click('.flow-panel button.primary'); await wait("!!document.querySelector('.set-form')");
+      await click('.app-links a[href="/app/entrenar"]'); await wait("!!document.querySelector('.flow-panel button.primary')");await shot('train-route');await send('Page.reload');await wait("!!document.querySelector('.flow-panel button.primary')");await shot('train-refresh'); await click('.flow-panel button.primary');
+      await wait("!!document.querySelector('.finish-dialog[open] .primary')"); await click('.finish-dialog[open] .primary');
+      await wait("!!document.querySelector('.set-form')");
       await shot('workout');
       await evaluate("document.querySelector('.set-form').requestSubmit()");
-      await wait("document.querySelector('[role=alert]')?.textContent.includes('Registra al menos') || document.querySelector('[role=alert]')?.textContent.includes('Record at least')");
+      await wait("document.querySelector('[role=alert]')?.textContent.match(/Completa los campos|Complete the fields/)");
+      await shot('campos-obligatorios');
+      await evaluate("{const f=document.querySelector('.set-form');const [carga,reps]=f.querySelector('.segment-fields').querySelectorAll('input');carga.value='0';carga.dispatchEvent(new Event('input',{bubbles:true}));reps.value='51';reps.dispatchEvent(new Event('input',{bubbles:true}));f.requestSubmit();}");
+      await wait("document.querySelector('[role=alert]')?.textContent.match(/entre 1 y 50|between 1 and 50/)");
+      await shot('repeticiones-invalidas');
       await click('.add-set'); await wait("document.querySelectorAll('.set-form').length===4");
       for (let d = 0; d < 2; d++) await evaluate("[...document.querySelector('.set-form').querySelectorAll('button')].find(b=>b.textContent.includes('+ Dropset')).click()");
       await evaluate("{const f=document.querySelector('.set-form');const fields=f.querySelectorAll('.segment-fields');for(let i=0;i<fields.length;i++){const inputs=fields[i].querySelectorAll('input');inputs[0].value=String([8,6,3][i]);inputs[0].dispatchEvent(new Event('input',{bubbles:true}));inputs[1].value=String([10,8,5][i]);inputs[1].dispatchEvent(new Event('input',{bubbles:true}));}f.requestSubmit();}");
       await wait("document.querySelector('.set-form').classList.contains('completed')"); await shot('drops');
       await click('.set-form .edit-set'); await evaluate("{const f=document.querySelector('.set-form');const input=f.querySelector('input');input.value='9';input.dispatchEvent(new Event('input',{bubbles:true}));f.requestSubmit();}");
       await wait("document.querySelector('.set-form').classList.contains('completed')");
-      await click('.defer-workout'); await textButton('^Confirmar$|^Confirm$'); await wait("location.pathname.endsWith('/pendiente')&&!!document.querySelector('.session-summary')"); await shot('pending-summary');
+      await click('.defer-workout'); await wait("!!document.querySelector('.finish-dialog[open] .primary')"); await click('.finish-dialog[open] .primary'); await wait("location.pathname.endsWith('/pendiente')&&!!document.querySelector('.session-summary')"); await shot('pending-summary');
       await send('Page.navigate', { url: `http://127.0.0.1:18081/app/entrenar?theme=${theme}&locale=${locale}` });
       await wait("location.pathname.endsWith('/pendiente')&&!!document.querySelector('.session-summary')");await click('a[href$="/completar"]');
       await wait("document.querySelectorAll('.drop-segment').length===2&&document.querySelectorAll('.set-form').length===4");await shot('pending-reload');
@@ -142,12 +150,16 @@ async function run() {
         }
       }
       await shot('sets');
-      const sessionId = (await (await fetch('http://127.0.0.1:18080/api/v1/sesiones/actual', { headers: { Authorization: 'Bearer ' + runtime.primary.accessToken } })).json()).id;
+      const sessionId = (await (await fetch('http://127.0.0.1:18080/api/v1/sesiones/actual', { headers: { Authorization: 'Bearer ' + primary.accessToken } })).json()).id;
       await textButton('^Finalizar entrenamiento$|^Finish workout$'); await textButton('^Confirmar$|^Confirm$');
       await wait("location.pathname.endsWith('/resumen')&&!!document.querySelector('.summary-sets')&&!document.querySelector('.set-form')"); await shot('completed');
-      const r = await (await fetch(`http://127.0.0.1:18080/api/v1/rutinas/${routinePath.split('/').pop()}`, { headers: { Authorization: 'Bearer ' + runtime.primary.accessToken } })).json();
+      const r = await (await fetch(`http://127.0.0.1:18080/api/v1/rutinas/${routinePath.split('/').pop()}`, { headers: { Authorization: 'Bearer ' + primary.accessToken } })).json();
       if (r.ejercicios.length !== 2 || r.ejercicios.some(e => e.series !== 3)) throw Error('Workout changed template');
-      await click('.app-links a[href="/app/progreso"]'); await wait("!!document.querySelector('.history-list a')&&!!document.querySelector('.metric-chart canvas')"); await shot('progress');
+      await click('.app-links a[href="/app/entrenar"]'); await wait("!!document.querySelector('.workout-complete')"); await shot('rutina-completa');
+      await click('.app-links a[href="/app"]'); await wait("document.querySelector('.workout-streak')?.textContent.includes('1')"); await shot('racha');
+      await click('.app-links a[href="/app/rutinas"]'); await wait("!!document.querySelector('.week-grid select:disabled')"); await shot('jornada-bloqueada');
+      await click('.app-links a[href="/app/progreso"]'); await wait("!!document.querySelector('.metric-chart canvas')");
+      await textButton('^Todo el tiempo$|^All time$'); await wait("!!document.querySelector('.history-list a')"); await shot('progress');
       await evaluate("{const select=document.querySelector('#load-exercise');if(select.options.length>1){select.value=select.options[1].value;select.dispatchEvent(new Event('change',{bubbles:true}));}}");
       await wait("!document.querySelector('#load-exercise').value||document.querySelectorAll('.metric-chart').length===4");await shot('dashboards');
       await click('.history-list a');await wait("!!document.querySelector('.session-summary')&&!document.querySelector('.set-form')");await shot('history-summary');
@@ -155,6 +167,13 @@ async function run() {
       const notice = title => `[...document.querySelectorAll('.notification-item')].find(n=>n.querySelector('h2')?.textContent.trim()===${JSON.stringify(title)})`;
       await wait(`!!(${notice('Aviso QA')})&&!!(${notice('Segundo aviso QA')})`);
       if(await evaluate(`!!(${notice('Aviso privado QA')})`))throw Error('Notification ownership leaked');await shot('notifications');
+      for(const [kind, stage] of [['positive','notificacion-progreso'],['warning','notificacion-estancamiento']]) {
+        const selector = `.notification-item.${kind} h2 button`;
+        await wait(`!!document.querySelector(${JSON.stringify(selector)})`);
+        await click(selector);
+        await wait(`document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded')==='true'`);
+        await shot(stage);
+      }
       if(name==='desktop-light') {
         await evaluate(`(${notice('Aviso QA')}).querySelector('button').click()`);
         await wait(`!(${notice('Aviso QA')}).classList.contains('unread')&&(${notice('Segundo aviso QA')}).classList.contains('unread')`);
@@ -173,7 +192,7 @@ async function run() {
       await attach('upload-horizontal.png');await checkImage('.upload-preview');
       await wait("!!document.querySelector('.upload-preview')");await shot('upload-preview');await evaluate("document.querySelector('.exercise-form').requestSubmit()");
       await wait("!!document.querySelector('.exercise-detail-media img[src^=\"blob:\"]')");await checkImage('.exercise-detail-media img');await shot('uploaded-image');if(!await evaluate("document.querySelector('.exercise-detail .exercise-icon').getAttribute('aria-label').match(/Mancuernas|Dumbbells/)"))throw Error('Selected icon lost');
-      const imagePath=await evaluate("location.pathname.replace('/app','/api/v1')");const detail=await(await fetch('http://127.0.0.1:18080'+imagePath,{headers:{Authorization:'Bearer '+runtime.primary.accessToken}})).json();
+      const imagePath=await evaluate("location.pathname.replace('/app','/api/v1')");const detail=await(await fetch('http://127.0.0.1:18080'+imagePath,{headers:{Authorization:'Bearer '+primary.accessToken}})).json();
       const privateImage=await fetch('http://127.0.0.1:18080'+detail.multimedia.find(m=>m.recursoUrl.startsWith('/api/v1/')).recursoUrl,{headers:{Authorization:'Bearer '+runtime.other.accessToken}});if(privateImage.status!==404)throw Error('Private image ownership leaked');
       if(!detail.multimedia.some(m=>m.tipo==='VIDEO'))throw Error('VIDEO reference not persisted');
       await click('.tech-resources summary');if(!await evaluate(`!!document.querySelector('.tech-resources a[target=_blank][rel="noopener noreferrer"]')&&!document.querySelector('iframe,video,embed')`))throw Error('Unsafe VIDEO presentation');await shot('video-reference');
@@ -184,6 +203,10 @@ async function run() {
       await evaluate("document.querySelector('.exercise-detail-media img').dispatchEvent(new Event('error'))");
       if(!await evaluate("getComputedStyle(document.querySelector('.exercise-detail-visual .exercise-icon')).visibility==='visible'"))throw Error('Image failure hides icon fallback');await shot('image-fallback');
       await click('.app-links a[href="/app/perfil"]');await wait("!!document.querySelector('#profile-nombre')");await shot('profile');
+      await attach('upload-square.png','.profile-photo input[type="file"]');
+      await wait("!!document.querySelector('.profile-photo img')"); await textButton('^Guardar foto$|^Save photo$');
+      await wait("!!document.querySelector('.profile-photo img') && !document.querySelector('.profile-photo .primary')");
+      await shot('foto-perfil');
       const denied = await fetch(`http://127.0.0.1:18080/api/v1/sesiones/${sessionId}`, { headers: { Authorization: 'Bearer ' + runtime.other.accessToken } });
       if (denied.status !== 404) throw Error('Session ownership leaked');
       await send('Page.navigate', { url: `http://127.0.0.1:18081/app/progreso/sesiones/${sessionId}?other=1&theme=${theme}&locale=${locale}` });

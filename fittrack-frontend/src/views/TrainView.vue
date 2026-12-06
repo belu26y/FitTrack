@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vQuantity } from '../components/quantity'
 import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -25,6 +26,7 @@ const closeLabels = {
 type CloseAction = keyof typeof closeLabels
 const startLabels = { title: 'flow.startTitle', description: 'flow.startDescription', confirm: 'flow.confirm' }
 const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<CloseAction | 'START'>()
+const missing = ref('')
 const dialogLabels = shallowRef(closeLabels.COMPLETADO)
 const isStartDialog = computed(() => dialogLabels.value === startLabels)
 const finishDialog = ref<HTMLDialogElement>()
@@ -62,7 +64,11 @@ const editing = reactive<Record<string, boolean>>({})
 const exercise = computed(() => session.value?.ejercicios[index.value])
 const readonly = computed(() => !['EN_PROGRESO', 'PENDIENTE_COMPLETAR'].includes(session.value?.estado ?? ''))
 const total = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + (e.series || e.registros.length), 0) ?? 0)
-const completed = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + e.registros.length, 0) ?? 0)
+const validRecord = (r: { repeticiones: number | null; carga: number | null }) =>
+  r.repeticiones !== null && r.repeticiones >= 1 && r.repeticiones <= 50 && r.carga !== null
+const completed = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + e.registros.filter(validRecord).length, 0) ?? 0)
+const incompleteExercise = computed(() => !!exercise.value
+  && exercise.value.registros.filter(validRecord).length < exercise.value.series)
 const elapsed = computed(() => session.value?.inicio ? Math.max(0, session.value.duracion ?? Math.floor((now.value - Date.parse(session.value.inicio)) / 1000)) : 0)
 const countdown = computed(() => {
   const state = workoutRest.value
@@ -124,7 +130,7 @@ async function load() {
   error.value = ''; loading.value = true
   try {
     if (route.params.id) { const s = await getSession(String(route.params.id)); if (alive) await loaded(s) }
-    else { const [s, d] = await Promise.all([currentSession(), getToday()]); if (alive) { if (s.id) await loaded(s); today.value = d } }
+    else { const [s, d] = await Promise.all([currentSession(), getToday()]); if (alive) { today.value = d; if (s.id && !d.completado) await loaded(s) } }
   } catch { if (alive) error.value = 'flow.loadError' } finally { if (alive) loading.value = false }
 }
 async function start() {
@@ -137,7 +143,7 @@ async function start() {
   finally { saving.value = false }
 }
 function nullable(value: unknown) { return value === '' || value === null || value === undefined ? null : Number(value) }
-async function record(number: number) {
+async function record(number: number, event: Event) {
   const e = exercise.value, s = session.value
   if (!e || !s?.id || saving.value) return
   const draft = drafts[`${e.id}-${number}`]!
@@ -146,6 +152,18 @@ async function record(number: number) {
     return { repeticiones: nullable(d.repeticiones), carga, unidad: carga === null ? null : d.unidad || 'KG', duracion: nullable(d.duracion), notas: d.notas }
   }
   const input: SetInput = { ...normalize(draft), rir: nullable(draft.rir), segmentos: (draft.segmentos ?? []).map(normalize) }
+  missing.value = ''
+  if (input.repeticiones === null || input.carga === null) {
+    missing.value = `${e.id}-${number}`
+    error.value = 'flow.requiredSet'; return
+  }
+  if ([input, ...input.segmentos!].some(segment => segment.repeticiones !== null
+    && (!Number.isInteger(segment.repeticiones) || segment.repeticiones < 1 || segment.repeticiones > 50))) {
+    error.value = 'flow.repsRange'; return
+  }
+  if (!(event.currentTarget as HTMLFormElement).checkValidity()) {
+    error.value = 'round.emptySet'; return
+  }
   if (draft.contextoCarga === null) input.contextoCarga = null
   const context = draft.contextoCarga
   if (context) {
@@ -178,6 +196,9 @@ async function replace(id: number) {
 }
 async function close() {
   if (!session.value?.id || !confirmation.value || confirmation.value === 'START' || saving.value) return
+  if (confirmation.value === 'COMPLETADO' && completed.value < total.value) {
+    error.value = 'flow.requiredSet'; return
+  }
   saving.value = true; error.value = ''
   try { const s = await closeSession(session.value.id, confirmation.value); if (s.estado === 'COMPLETADO') void notifications.refresh(); if (alive) { accept(s, undefined, true); confirmation.value = undefined; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
@@ -186,7 +207,7 @@ async function extra() {
   saving.value = true; error.value = ''
   try { const s = await addSet(session.value.id, exercise.value.id); if (alive) await loaded(s) } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
-function hasRecord(number: number) { return exercise.value?.registros.some(r => r.numero === number) ?? false }
+function hasRecord(number: number) { return exercise.value?.registros.some(r => r.numero === number && validRecord(r)) ?? false }
 function drop(number: number) { const key = `${exercise.value!.id}-${number}`; const d = drafts[key]!; if (!d.segmentos) d.segmentos = []; if (d.segmentos.length < 63) d.segmentos.push(blankSegment()) }
 onMounted(() => {
   void load()
@@ -210,14 +231,24 @@ onUnmounted(() => {
         {{ t('ex.retry') }}
       </button>
     </p>
-    <section v-if="!loading && !session?.id && today" class="flow-panel">
+    <section v-if="!loading && !route.params.id && today?.completado" class="flow-panel workout-complete">
+      <h2><span aria-hidden="true">✓</span> {{ t('flow.routineComplete') }}</h2>
+      <h3>{{ today.completado.nombre }}</h3>
+      <ul>
+        <li v-for="group in today.completado.resumen.grupos" :key="group.nombre">
+          <ExerciseVisual :exercise="{ nombre: group.nombre, principales: group.codigo ? [{ id: 0, nombre: group.nombre, codigo: group.codigo }] : [] }" />
+          {{ group.nombre }}
+        </li>
+      </ul>
+    </section>
+    <section v-else-if="!loading && !session?.id && today" class="flow-panel">
       <h2>{{ t(`flow.todayStates.${today.estado}`) }}</h2><template v-if="today.rutina">
         <h3>{{ today.rutina.nombre }}</h3><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }}</p><button class="primary" aria-haspopup="dialog" :disabled="saving" @click="openConfirmation('START', $event)">
           {{ t('flow.start') }}
         </button>
       </template><RouterLink v-else class="primary exercise-action" to="/app/rutinas">{{ t('flow.planTraining') }}</RouterLink>
     </section>
-    <template v-if="session?.id">
+    <template v-if="session?.id && (route.params.id || !today?.completado)">
       <section class="flow-panel">
         <p class="eyebrow">
           {{ t(`flow.states.${session.estado}`) }}
@@ -262,12 +293,12 @@ onUnmounted(() => {
           <button v-if="!readonly && !exercise.registros.length" class="secondary" :disabled="saving" @click="changing = !changing">
             {{ t('flow.substitute') }}
           </button><ExercisePicker v-if="changing" @select="e => replace(e.id)" />
-          <form v-for="number in (exercise.series || exercise.registros.length)" :key="`${exercise.id}-${number}`" class="set-form" :class="{ completed: hasRecord(number) && !editing[`${exercise.id}-${number}`] }" novalidate @submit.prevent="record(number)">
+          <form v-for="number in (exercise.series || exercise.registros.length)" :key="`${exercise.id}-${number}`" class="set-form" :class="{ completed: hasRecord(number) && !editing[`${exercise.id}-${number}`] }" novalidate @submit.prevent="record(number, $event)">
             <fieldset :disabled="readonly || saving || hasRecord(number) && !editing[`${exercise.id}-${number}`]">
               <legend>{{ hasRecord(number) ? '✓ ' : '' }}{{ t('flow.setNumber', { number }) }} — {{ t(hasRecord(number) ? 'flow.done' : 'flow.pending') }}</legend>
-              <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!" />
+              <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!" :show-missing="missing === `${exercise.id}-${number}`" />
               <label :for="`rir-${exercise.id}-${number}`">{{ t('rir.label') }}</label>
-              <input :id="`rir-${exercise.id}-${number}`" v-model.number="drafts[`${exercise.id}-${number}`]!.rir" class="rir-input" type="number" min="0" max="10" step="1" :aria-describedby="`rir-help-${exercise.id}-${number}`" :placeholder="t('rir.unknown')">
+              <input :id="`rir-${exercise.id}-${number}`" v-model.number="drafts[`${exercise.id}-${number}`]!.rir" class="rir-input" v-quantity type="text" inputmode="numeric" min="0" max="10" step="1" :aria-describedby="`rir-help-${exercise.id}-${number}`" :placeholder="t('rir.unknown')">
               <p :id="`rir-help-${exercise.id}-${number}`">
                 {{ t('rir.help') }}
               </p>
@@ -301,7 +332,7 @@ onUnmounted(() => {
           <div class="profile-actions">
             <button class="secondary" :disabled="index === 0" @click="index--">
               {{ t('ex.previous') }}
-            </button><button class="secondary" :disabled="index + 1 >= session.ejercicios.length" @click="index++">
+            </button><button class="secondary" :disabled="index + 1 >= session.ejercicios.length" @click="incompleteExercise ? error = 'flow.requiredSet' : index++">
               {{ t('ex.next') }}
             </button>
           </div>
@@ -351,3 +382,11 @@ onUnmounted(() => {
     </dialog>
   </AppLayout>
 </template>
+
+<style scoped>
+.workout-complete { border-color: color-mix(in srgb, #18834d 55%, var(--line)); }
+.workout-complete h2 span { color: var(--success, #22834c); }
+.workout-complete ul { display: flex; flex-wrap: wrap; gap: 16px; padding: 0; list-style: none; }
+.workout-complete li { width: 92px; text-align: center; }
+.workout-complete .exercise-visual { min-height: 0; }
+</style>

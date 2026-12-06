@@ -1,5 +1,8 @@
 package com.fittrack.backend.perfiles;
 
+import com.fittrack.backend.CantidadJson;
+import tools.jackson.databind.annotation.JsonDeserialize;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
@@ -11,10 +14,10 @@ public record PerfilRequest(
         @Size(max = 100) String apellidos,
         @Pattern(regexp = "[a-z0-9_]{3,30}") String nombreUsuario,
         @NotNull @PastOrPresent LocalDate fechaNacimiento,
-        @DecimalMin("50") @DecimalMax("300") @Digits(integer = 3, fraction = 2) BigDecimal estaturaCm,
-        @DecimalMin("1") @DecimalMax("500") @Digits(integer = 3, fraction = 2) BigDecimal pesoKg,
+        @JsonDeserialize(using=CantidadJson.Decimal.class) @DecimalMin("50") @DecimalMax("300") @Digits(integer = 3, fraction = 2) BigDecimal estaturaCm,
+        @JsonDeserialize(using=CantidadJson.Decimal.class) @DecimalMin("1") @DecimalMax("500") @Digits(integer = 3, fraction = 2) BigDecimal pesoKg,
         @Pattern(regexp = "PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivelExperiencia,
-        @Min(1) @Max(7) Integer disponibilidadSemanal,
+        @JsonDeserialize(using=CantidadJson.Entera.class) @Min(1) @Max(7) Integer disponibilidadSemanal,
         List<@NotNull @Positive Long> idsObjetivos,
         @Pattern(regexp = "NO_ESPECIFICADO|MUJER|HOMBRE|NO_BINARIO|OTRO") String genero) {
     public PerfilRequest {

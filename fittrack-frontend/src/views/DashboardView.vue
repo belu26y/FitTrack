@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppFooter from '../components/common/AppFooter.vue'
+import ProfilePhoto from '../components/ProfilePhoto.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { exerciseName, trainingRegion, getToday, type Today } from '../api/training'
@@ -52,12 +53,13 @@ onMounted(() => { void profile.load(); void loadToday() })
     </section>
     <section class="flow-panel today-panel">
       <div class="today-content">
-        <div class="avatar-fallback" aria-hidden="true">
-          {{ name.slice(0, 1).toUpperCase() }}
-        </div>
+        <ProfilePhoto :initials="name.slice(0, 1).toUpperCase()" />
         <RouterLink v-if="profile.profile && !profile.completeForWeb && profile.deferred" class="text-button" to="/app/perfil">
           {{ t('profile.complete') }}
         </RouterLink>
+        <p v-if="today?.racha !== undefined" class="workout-streak" :class="{ inactive: today.racha === 0 }">
+          <span aria-hidden="true">🔥</span> {{ t('flow.streak', today.racha) }}
+        </p>
         <h2>{{ t('flow.today') }}</h2>
         <p v-if="todayError" class="error" role="alert">
           {{ t('flow.loadError') }} <button class="text-button" @click="loadToday">
@@ -71,7 +73,8 @@ onMounted(() => { void profile.load(); void loadToday() })
           <h3 v-if="today.estado !== 'RUTINA'">
             {{ t(`flow.todayStates.${today.estado}`) }}
           </h3>
-          <template v-if="today.rutina">
+          <h2 v-if="today.completado">{{ today.completado.nombre }}</h2>
+          <template v-else-if="today.rutina">
             <h2>{{ today.rutina.nombre }}</h2><p>{{ today.rutina.musculos }}</p><p>{{ t('flow.exerciseCount', { count: today.rutina.ejercicios.length }) }} · {{ t('flow.estimatedMinutes', { count: today.minutosEstimados }) }}</p><ul>
               <li v-for="(e, i) in today.rutina.ejercicios" :key="i">
                 {{ exerciseName(e) }}
@@ -89,3 +92,8 @@ onMounted(() => { void profile.load(); void loadToday() })
     </AppFooter>
   </AppLayout>
 </template>
+
+<style scoped>
+.workout-streak { display: inline-flex; gap: .35rem; align-items: center; font-weight: 700; }
+.workout-streak.inactive span { filter: grayscale(1); opacity: .65; }
+</style>

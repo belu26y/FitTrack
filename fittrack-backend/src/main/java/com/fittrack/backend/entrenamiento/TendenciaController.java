@@ -3,11 +3,15 @@ package com.fittrack.backend.entrenamiento;
 import java.util.List;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import com.fittrack.backend.notificaciones.RecordatorioRecuperacion.EntrenamientoCompletado;
 import org.springframework.core.io.ClassPathResource;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.bind.annotation.*;
 import com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen;
 
@@ -57,7 +61,21 @@ public class TendenciaController {
     public List<Map<String,Object>> actualizar(@AuthenticationPrincipal UsuarioResumen u,
                                                @RequestParam(required=false) String zona) {
         var hoy = zona == null ? null : servicio.date(zona);
-        long user = u.idUsuario();
+        analizar(u.idUsuario(), hoy);
+        return listar(u);
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void analizarAlCompletar(EntrenamientoCompletado evento) {
+        var zonas=db.queryForList("""
+            SELECT zona_entrenamiento FROM sesiones_entrenamiento
+            WHERE id_usuario=? AND id_sesion=? AND zona_entrenamiento IS NOT NULL
+            """,String.class,evento.usuario(),evento.sesion());
+        if(!zonas.isEmpty()) analizar(evento.usuario(),servicio.date(zonas.getFirst()));
+    }
+
+    private void analizar(long user, LocalDate hoy) {
         db.queryForObject("select id_usuario from usuarios where id_usuario=? for update",Long.class,user);
         var nuevos = db.queryForList(consulta + """
                 insert into analisis_progreso(id_usuario,tipo_alcance,id_ejercicio,id_grupo_muscular,metrica,fecha_inicio_periodo,
@@ -97,7 +115,7 @@ public class TendenciaController {
                     insert into retroalimentaciones(id_usuario,id_analisis,tipo,titulo,mensaje,generado_por,modelo_ia)
                     values(?,?,?,?,?,'REGLAS',?) returning id_retroalimentacion
                     """,Long.class,user,nuevo.get("id_analisis"),tipo,titulo,mensaje,VERSION);
-            if (!"ESTABILIDAD".equals(estado)) db.update("""
+            if (ejercicio != null || "ADHERENCIA".equals(tipo)) db.update("""
                     insert into notificaciones(id_usuario,id_retroalimentacion,tipo,titulo,mensaje)
                     select ?,?,'RETROALIMENTACION',?,? where not exists (
                         select 1 from notificaciones n join retroalimentaciones r using(id_retroalimentacion)
@@ -109,7 +127,6 @@ public class TendenciaController {
                     """,user,feedback,titulo,mensaje,user,tipo,ejercicio,grupo);
         }
         if (hoy != null) guardarResumenes(user, hoy);
-        return listar(u);
     }
 
     @PostMapping("/resumenes")
@@ -145,7 +162,8 @@ public class TendenciaController {
             var mensaje = ventana.reciente().inicio() + " – " + fin + ": " + sesiones + " sesiones completadas y "
                 + reciente.get("dias") + " días activos. Período anterior: " + anterior.get("sesiones") + " sesiones.";
             var contexto = Map.of("tipo",ventana.tipo(),"inicio",ventana.reciente().inicio().toString(),"fin",fin.toString(),
-                "sesiones",sesiones,"dias",reciente.get("dias"),"anteriores",anterior.get("sesiones"),"señales",señales);
+                "sesiones",sesiones,"dias",reciente.get("dias"),"anteriores",anterior.get("sesiones"),"señales",señales,
+                "usuario",db.queryForObject("SELECT COALESCE((SELECT nombre FROM perfiles WHERE id_usuario=?),'')",String.class,user));
             // The account lock in actualizar serializes the period identity with historical notification writes.
             db.update("""
                 WITH feedback AS (

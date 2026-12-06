@@ -7,8 +7,8 @@ export interface RoutineExercise { idEjercicio: number; nombre?: string; nombreE
 export interface Routine { id?: number; musculos?: string; nombre: string; descripcion: string; grupos: number[]; codigosGrupos?: string[]; ejercicios: RoutineExercise[] }
 export interface RoutineSummary { id: number; nombre: string; descripcion: string; cantidad: number; musculos: string; dias: string }
 export interface PlanDay { dia: Day; idRutina: number | null; descanso: boolean }
-export interface Plan { id?: number; nombre?: string; dias: PlanDay[] }
-export interface Today { estado: 'SIN_PLAN' | 'DESCANSO' | 'RUTINA'; fecha: string; dia: Day; rutina?: Routine; minutosEstimados?: number }
+export interface Plan { id?: number; nombre?: string; dias: PlanDay[]; diaBloqueado?: Day }
+export interface Today { estado: 'SIN_PLAN' | 'DESCANSO' | 'RUTINA' | 'COMPLETADO'; fecha: string; dia: Day; rutina?: Routine; minutosEstimados?: number; completado?: { nombre: string; resumen: SessionSummary }; racha?: number }
 export interface SegmentInput { repeticiones: number | null; carga: number | null; unidad: 'KG' | 'LB' | null; duracion: number | null; notas?: string }
 export type LoadConvention = 'TOTAL' | 'POR_MANCUERNA' | 'POR_LADO' | 'CORPORAL'
 export interface LoadContext {
@@ -63,8 +63,8 @@ export const getOlderWorkouts = (before: number) =>
 export const getRoutines = () => api<RoutineSummary[]>('rutinas')
 export const getRoutine = (id: string) => api<Routine>(`rutinas/${encodeURIComponent(id)}`)
 export const saveRoutine = (r: Routine) => api<Routine>(`rutinas${r.id ? `/${r.id}` : ''}`, r.id ? 'PUT' : 'POST', r)
-export const archiveRoutine = (id: number) => api<void>(`rutinas/${id}`, 'DELETE')
-export const getPlan = () => api<Plan>('plan-actual')
+export const archiveRoutine = (id: number) => api<void>(`rutinas/${id}?${zone()}`, 'DELETE')
+export const getPlan = () => api<Plan>(`plan-actual?${zone()}`)
 export const savePlan = (p: Plan) => api<Plan>(`plan-actual?${zone()}`, 'PUT', p)
 export const emptyDays = (): PlanDay[] => days.map(dia => ({ dia, idRutina: null, descanso: true }))
 export const getToday = () => api<Today>(`entrenamiento-hoy?${zone()}`)
@@ -81,13 +81,13 @@ export const getTrends = (refresh = false) => api<Trend[]>(refresh ? `progreso/t
 export function routineValid(r: Routine) {
   return !!r.nombre.trim() && r.nombre.trim().length <= 150 && (r.descripcion?.length ?? 0) <= 300 && r.grupos.length > 0 && r.ejercicios.length > 0 && r.ejercicios.length <= 40
     && r.ejercicios.every(e => Number.isInteger(e.series) && e.series > 0 && e.series <= 50 && Number.isInteger(e.descanso) && e.descanso >= 0 && e.descanso <= 3600
-      && (e.repsMin === null || Number.isInteger(e.repsMin) && e.repsMin >= 1 && e.repsMin <= 1000)
-      && (e.repsMax === null || Number.isInteger(e.repsMax) && e.repsMax >= 1 && e.repsMax <= 1000)
+      && (e.repsMin === null || Number.isInteger(e.repsMin) && e.repsMin >= 1 && e.repsMin <= 50)
+      && (e.repsMax === null || Number.isInteger(e.repsMax) && e.repsMax >= 1 && e.repsMax <= 50)
       && (e.repsMin === null || e.repsMax === null || e.repsMin <= e.repsMax))
 }
 function segmentValid(s: SegmentInput) {
-  return (s.carga !== null && s.carga > 0 || s.repeticiones !== null && Number.isInteger(s.repeticiones) && s.repeticiones > 0 && s.repeticiones <= 1000 || s.duracion !== null && Number.isInteger(s.duracion) && s.duracion > 0 && s.duracion <= 86400)
-    && (s.repeticiones === null || Number.isInteger(s.repeticiones) && s.repeticiones > 0 && s.repeticiones <= 1000)
+  return (s.carga !== null && s.carga > 0 || s.repeticiones !== null && Number.isInteger(s.repeticiones) && s.repeticiones > 0 && s.repeticiones <= 50 || s.duracion !== null && Number.isInteger(s.duracion) && s.duracion > 0 && s.duracion <= 86400)
+    && (s.repeticiones === null || Number.isInteger(s.repeticiones) && s.repeticiones > 0 && s.repeticiones <= 50)
     && (s.duracion === null || Number.isInteger(s.duracion) && s.duracion > 0 && s.duracion <= 86400)
     && (s.carga === null || Number.isFinite(s.carga) && s.carga >= 0 && s.carga <= 999999.99 && Math.abs(s.carga * 100 - Math.round(s.carga * 100)) < 0.000001)
 }

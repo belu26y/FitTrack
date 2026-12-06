@@ -59,7 +59,7 @@ onMounted(() => { void load(); ml.start() }); onUnmounted(() => { alive = false 
       <section class="flow-panel">
         <h2>{{ t('flow.weeklyPlan') }}</h2><form @submit.prevent="save">
           <div class="week-grid">
-            <label v-for="d in plan.dias" :key="d.dia">{{ t(`flow.days.${d.dia}`) }}<select v-model="d.idRutina" :disabled="!!saving"><option :value="null">{{ t('flow.rest') }}</option><option v-for="r in routines" :key="r.id" :value="r.id">{{ r.nombre }}</option></select></label>
+            <label v-for="d in plan.dias" :key="d.dia">{{ t(`flow.days.${d.dia}`) }}<select v-model="d.idRutina" :disabled="!!saving || d.dia === plan.diaBloqueado"><option :value="null">{{ t('flow.rest') }}</option><option v-for="r in routines" :key="r.id" :value="r.id">{{ r.nombre }}</option></select><small v-if="d.dia === plan.diaBloqueado">{{ t('flow.todayStates.COMPLETADO') }}</small></label>
           </div><button class="primary plan-save" :disabled="!!saving" :aria-busy="saving === 'plan'">
             {{ t(saving === 'plan' ? 'ex.saving' : 'flow.savePlan') }}
           </button>

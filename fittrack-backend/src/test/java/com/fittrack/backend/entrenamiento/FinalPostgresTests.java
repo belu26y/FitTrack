@@ -98,6 +98,53 @@ class FinalPostgresTests {
         mvc.perform(get("/api/v1/sesiones/"+sesion).header("Authorization",bearer)).andExpect(status().isOk())
             .andExpect(jsonPath("$.ejercicios[0].registros[0].rir").value(10));
     }
+
+    @Test void fotografiaPrivadaSeOptimizaYSeEliminaSinCambiarOtraCuenta() throws Exception {
+        String ruta="/api/v1/perfil/foto";
+        var png=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(640,320,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",png);
+        var archivo=new org.springframework.mock.web.MockMultipartFile("archivo","foto.png","image/png",png.toByteArray());
+        var otraCuenta=bearer(createUser());
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT,ruta).file(archivo).header("Authorization",bearer))
+            .andExpect(status().isNoContent());
+        var foto=mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isOk())
+            .andExpect(content().contentType("image/jpeg")).andReturn().getResponse().getContentAsByteArray();
+        var imagen=javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(foto));
+        assertEquals(256,imagen.getWidth());
+        assertEquals(128,imagen.getHeight());
+        mvc.perform(get(ruta).header("Authorization",otraCuenta)).andExpect(status().isNoContent());
+        mvc.perform(delete(ruta).header("Authorization",otraCuenta)).andExpect(status().isNoContent());
+        var invalida=new org.springframework.mock.web.MockMultipartFile("archivo","foto.png","image/png",new byte[]{1,2,3});
+        mvc.perform(multipart(org.springframework.http.HttpMethod.PUT,ruta).file(invalida).header("Authorization",bearer))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(content().bytes(foto));
+        mvc.perform(delete(ruta).header("Authorization",bearer)).andExpect(status().isNoContent());
+        mvc.perform(get(ruta).header("Authorization",bearer)).andExpect(status().isNoContent());
+    }
+
+    @Test void rachaDistingueDescansoCierreTardioYFechaLocalEnAnoNuevo() {
+        var lunes=LocalDate.of(2025,12,29);
+        var miercoles=lunes.plusDays(2);
+        var jueves=lunes.plusDays(3);
+        var repo=context.getBean(EntrenamientoRepository.class);
+        var martes=lunes.plusDays(1);
+        long plan=jdbc.queryForObject("""
+            INSERT INTO planes_entrenamiento(id_usuario,nombre,fecha_inicio) VALUES (?,'Racha',?) RETURNING id_plan
+            """,Long.class,user,lunes);
+        jdbc.update("INSERT INTO plan_dias(id_plan,dia_semana,es_descanso) VALUES (?,'MARTES',true)",plan);
+        for(var fecha:List.of(lunes,miercoles)) {
+            var inicio=fecha.atTime(23,30).atZone(ZONA_RACHA).toOffsetDateTime();
+            long sesion=sesionRacha(user,fecha,"COMPLETADO",inicio,ZONA_RACHA.getId());
+            jdbc.update("UPDATE sesiones_entrenamiento SET finalizado_en=? WHERE id_sesion=?",inicio.plusMinutes(15),sesion);
+        }
+        assertEquals(1,repo.streak(user,martes));
+        assertEquals(2,repo.streak(user,jueves));
+        var inicioTardio=jueves.atTime(23,50).atZone(ZONA_RACHA).toOffsetDateTime();
+        long tardio=sesionRacha(user,jueves,"COMPLETADO",inicioTardio,ZONA_RACHA.getId());
+        jdbc.update("UPDATE sesiones_entrenamiento SET finalizado_en=? WHERE id_sesion=?",inicioTardio.plusMinutes(20),tardio);
+        assertEquals(0,repo.streak(user,jueves.plusDays(1)));
+        assertEquals(0,repo.streak(createUser(),jueves));
+    }
     @Test void comparteSeriesPreviasPorCuentaYEjercicioRealizado() throws Exception {
         long previous = start();
         long previousExercise = exercise(previous);
@@ -107,15 +154,18 @@ class FinalPostgresTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registrosAnteriores").isEmpty());
         write("PUT", seriesPath(previous, previousExercise, 1), set()).andExpect(status().isOk());
         bearer = android;
-        write("PUT", seriesPath(previous, previousExercise, 2), "{\"repeticiones\":8}").andExpect(status().isOk());
+        write("PUT", seriesPath(previous, previousExercise, 2), "{\"repeticiones\":8,\"carga\":0,\"unidad\":\"KG\"}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/sesiones/" + previous + "/resumen").header("Authorization", web))
             .andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].registros[1].repeticiones").value(8));
+        completarFaltantes(previous);
         write("PUT", "/api/v1/sesiones/" + previous + "/cierre", "{\"estado\":\"COMPLETADO\"}")
             .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("COMPLETADO"));
+        jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=fecha_entrenamiento-1 WHERE id_sesion=?",previous);
 
         bearer = bearer(createUser());
         long foreign = start();
-        write("PUT", seriesPath(foreign, exercise(foreign), 1), "{\"repeticiones\":99}").andExpect(status().isOk());
+        write("PUT", seriesPath(foreign, exercise(foreign), 1), "{\"repeticiones\":50,\"carga\":0,\"unidad\":\"KG\"}").andExpect(status().isOk());
+        completarFaltantes(foreign);
         write("PUT", "/api/v1/sesiones/" + foreign + "/cierre", "{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
 
         bearer = web;
@@ -124,11 +174,11 @@ class FinalPostgresTests {
         mvc.perform(get("/api/v1/sesiones/actual").header("Authorization", android))
             .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(current))
             .andExpect(jsonPath("$.ejercicios[0].registros").isEmpty())
-            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores.length()").value(2))
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores.length()").value(3))
             .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[0].carga").value(100))
             .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[0].unidad").value("LB"))
             .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[1].repeticiones").value(8))
-            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[1].carga").value(org.hamcrest.Matchers.nullValue()));
+            .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores[1].carga").value(0));
         long replacement = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT002'", Long.class);
         write("PUT", "/api/v1/sesiones/" + current + "/ejercicios/" + currentExercise + "/sustitucion",
             "{\"idEjercicio\":" + replacement + "}").andExpect(status().isOk())
@@ -136,7 +186,7 @@ class FinalPostgresTests {
             .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores").isEmpty());
     }
     @Test void v24EsAditivaYConservaTodasLasSeriesHistoricasSinInferirRir() throws Exception {
-        assertEquals("jdbc:postgresql://127.0.0.1:55438/postgres",URL);
+        assertTrue(URL.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres"));
         String schema="rir_upgrade_"+UUID.randomUUID().toString().replace("-","");
         try(var c=DriverManager.getConnection(URL,USER,PASSWORD);var st=c.createStatement()) {
             try {
@@ -179,9 +229,28 @@ class FinalPostgresTests {
         return "{\"nombre\":\"Plan\",\"dias\":["+Arrays.stream(EntrenamientoDto.Dia.values()).map(d -> "{\"dia\":\""+d+"\",\"idRutina\":"+(rest?"null":routine)+",\"descanso\":"+rest+"}").collect(java.util.stream.Collectors.joining(","))+"]}";
     }
     long start() throws Exception { long r=routine(); write("PUT","/api/v1/plan-actual",plan(r,false)).andExpect(status().isOk()); return id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk())); }
+    long start(int series) throws Exception {
+        long rutina=id(write("POST","/api/v1/rutinas",routineBody().replace("\"series\":3","\"series\":"+series))
+            .andExpect(status().isCreated()));
+        write("PUT","/api/v1/plan-actual",plan(rutina,false)).andExpect(status().isOk());
+        return id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk()));
+    }
     long exercise(long session) { return jdbc.queryForObject("SELECT id_sesion_ejercicio FROM sesion_ejercicios WHERE id_sesion=?",Long.class,session); }
     String seriesPath(long s,long e,int number) { return "/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series/"+number; }
     String set() { return "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"LB\",\"duracion\":null}"; }
+
+    private void completarFaltantes(long sesion) throws Exception {
+        var faltantes=jdbc.queryForList("""
+            SELECT e.id_sesion_ejercicio AS ejercicio,n.numero FROM sesion_ejercicios e
+            CROSS JOIN LATERAL generate_series(1,e.series_programadas+e.series_adicionales) n(numero)
+            LEFT JOIN series_entrenamiento st ON st.id_sesion_ejercicio=e.id_sesion_ejercicio
+                AND st.numero_serie=n.numero AND st.carga IS NOT NULL
+            WHERE e.id_sesion=? AND st.id_serie IS NULL
+            """,sesion);
+        for(var serie:faltantes) write("PUT",seriesPath(sesion,((Number)serie.get("ejercicio")).longValue(),
+            ((Number)serie.get("numero")).intValue()),"{\"repeticiones\":1,\"carga\":0,\"unidad\":\"KG\"}")
+            .andExpect(status().isOk());
+    }
 
     private static final ZoneId ZONA_RACHA=ZoneId.of("America/La_Paz");
     private static final String PREFERENCIA_RECUPERACION="/api/v1/notificaciones/preferencias/recuperacion";
@@ -208,6 +277,7 @@ class FinalPostgresTests {
     }
 
     private void completarRacha(long sesion,LocalDate fecha) throws Exception {
+        completarFaltantes(sesion);
         write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("COMPLETADO"))
                 .andExpect(jsonPath("$.fecha").value(fecha.toString()));
@@ -228,6 +298,12 @@ class FinalPostgresTests {
         sesionRacha(hoy.plusDays(segundo),"COMPLETADO");
         var tercera=sesionRacha(hoy,"EN_PROGRESO");
         assertTrue(recordatorios(user).isEmpty());
+        if(primero==0) {
+            completarFaltantes(tercera);
+            write("PUT","/api/v1/sesiones/"+tercera+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isConflict());
+            assertTrue(recordatorios(user).isEmpty());
+            return;
+        }
         completarRacha(tercera,hoy);
         assertEquals(cantidad==1?List.of(hoy.minusDays(2)):List.of(),recordatorios(user));
         completarRacha(tercera,hoy);
@@ -256,18 +332,18 @@ class FinalPostgresTests {
         var tercera=sesionRacha(hoy,"EN_PROGRESO");
         completarRacha(tercera,hoy);
         assertEquals(List.of(hoy.minusDays(6),hoy.minusDays(2)),recordatorios(user));
-        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer))
-                .andExpect(jsonPath("$.noLeidas").value(1));
         mvc.perform(get("/api/v1/notificaciones").header("Authorization",bearer)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.contenido[0].inicioRachaRecuperacion").value(hoy.minusDays(2).toString()));
-        long aviso=jdbc.queryForObject("SELECT id_notificacion FROM notificaciones WHERE id_usuario=? AND NOT leida",Long.class,user);
+                .andExpect(jsonPath("$.contenido[?(@.inicioRachaRecuperacion == '"+hoy.minusDays(2)+"')]").isNotEmpty());
+        long aviso=jdbc.queryForObject("""
+            SELECT id_notificacion FROM notificaciones WHERE id_usuario=? AND NOT leida
+                AND inicio_racha_recuperacion=?
+            """,Long.class,user,hoy.minusDays(2));
         long otro=createUser();
         mvc.perform(put("/api/v1/notificaciones/"+aviso+"/lectura").header("Authorization",bearer(otro))).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer(otro))).andExpect(jsonPath("$.noLeidas").value(0));
         write("PUT","/api/v1/notificaciones/"+aviso+"/lectura","{}").andExpect(status().isNoContent());
         jdbc.update("DELETE FROM sesiones_entrenamiento WHERE id_sesion=?",tercera);
-        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer))
-                .andExpect(jsonPath("$.noLeidas").value(0));
+        assertTrue(jdbc.queryForObject("SELECT leida FROM notificaciones WHERE id_notificacion=?",Boolean.class,aviso));
         assertEquals(2,recordatorios(user).size());
     }
 
@@ -282,7 +358,9 @@ class FinalPostgresTests {
         completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
         assertEquals(List.of(hoy.minusDays(3)),recordatorios(user));
         jdbc.update("DELETE FROM sesiones_entrenamiento WHERE id_sesion=?",inicioRacha);
-        completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
+        long duplicada=sesionRacha(hoy,"EN_PROGRESO");
+        completarFaltantes(duplicada);
+        write("PUT","/api/v1/sesiones/"+duplicada+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isConflict());
         assertEquals(List.of(hoy.minusDays(3)),recordatorios(user),"La corrección solapa una racha ya notificada.");
         sesionRacha(hoy.minusDays(11),"COMPLETADO");
         sesionRacha(hoy.minusDays(10),"COMPLETADO");
@@ -308,16 +386,17 @@ class FinalPostgresTests {
         for(int dia : List.of(-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
         var primera=sesionRacha(hoy,"EN_PROGRESO");
         var segunda=sesionRacha(hoy,"PENDIENTE_COMPLETAR");
+        completarFaltantes(primera);
+        completarFaltantes(segunda);
         try(var ejecutor=Executors.newVirtualThreadPerTaskExecutor()) {
             var puerta=new CountDownLatch(1);
-            var uno=ejecutor.submit(() -> { puerta.await(); completarRacha(primera,hoy); return null; });
-            var dos=ejecutor.submit(() -> { puerta.await(); completarRacha(segunda,hoy); return null; });
+            var uno=ejecutor.submit(() -> { puerta.await(); return write("PUT","/api/v1/sesiones/"+primera+"/cierre","{\"estado\":\"COMPLETADO\"}").andReturn().getResponse().getStatus(); });
+            var dos=ejecutor.submit(() -> { puerta.await(); return write("PUT","/api/v1/sesiones/"+segunda+"/cierre","{\"estado\":\"COMPLETADO\"}").andReturn().getResponse().getStatus(); });
             puerta.countDown();
-            uno.get(15,TimeUnit.SECONDS);
-            dos.get(15,TimeUnit.SECONDS);
+            assertEquals(Set.of(200,409),Set.of(uno.get(15,TimeUnit.SECONDS),dos.get(15,TimeUnit.SECONDS)));
         }
         assertEquals(List.of(hoy.minusDays(2)),recordatorios(user));
-        assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE id_usuario=? AND fecha_entrenamiento=? AND estado='COMPLETADO'",Integer.class,user,hoy));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE id_usuario=? AND fecha_entrenamiento=? AND estado='COMPLETADO'",Integer.class,user,hoy));
     }
 
     @Test void rechazoDeInsercionDelAvisoNoRevierteElEntrenamiento() throws Exception {
@@ -359,7 +438,7 @@ class FinalPostgresTests {
 
     @ParameterizedTest
     @CsvSource({"FT002,MANCUERNAS,POR_MANCUERNA,12", "FT002,MANCUERNAS,TOTAL,24",
-            "FT005,MAQUINA,TOTAL,30", "FT006,CORPORAL,CORPORAL,null"})
+            "FT005,MAQUINA,TOTAL,30", "FT006,CORPORAL,CORPORAL,0"})
     void registraConfiguracionDelEjercicioRealizadoYConservaContratoLegado(
             String codigo,String equipo,String convencion,String carga) throws Exception {
         long sesion=start(), ejercicio=exercise(sesion);
@@ -372,7 +451,7 @@ class FinalPostgresTests {
             {"repeticiones":12,"carga":%s,"unidad":%s,"contextoCarga":{
                 "equipo":"%s","identificacion":%s,"configuracion":"Configuracion QA","convencion":"%s",
                 "asistenciaKg":%s,"pesoCorporalKg":%s}}
-            """.formatted(carga,corporal?"null":"\"KG\"",equipo,
+            """.formatted(carga,"\"KG\"",equipo,
                 "MAQUINA".equals(equipo)?"\"Prensa 01\"":"null",convencion,corporal?"8":"null",corporal?"68.5":"null");
         var guardada=write("PUT",ruta,solicitud).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ejercicios[0].realizado").value(realizado))
@@ -434,6 +513,7 @@ class FinalPostgresTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.dias[0].grupos[0]").value(group));
         assertEquals("PENDIENTE_COMPLETAR",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,sesion));
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM series_entrenamiento WHERE id_sesion_ejercicio=?",Integer.class,exercise(sesion)));
+        completarFaltantes(sesion);
         write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         mvc.perform(get(avisos).header("Authorization",bearer)).andExpect(jsonPath("$[0].estado").value("COMPLETADO"));
         mvc.perform(get(avisos).header("Authorization",bearer(createUser()))).andExpect(jsonPath("$.length()").value(0));
@@ -446,14 +526,15 @@ class FinalPostgresTests {
         long ejercicio=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT006'",Long.class);
         long objetivo=jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
         for(int dias : List.of(9,7)) {
-            long sesion=start(), ejecutado=exercise(sesion);
+            long sesion=start(2), ejecutado=exercise(sesion);
             write("PUT","/api/v1/sesiones/"+sesion+"/ejercicios/"+ejecutado+"/sustitucion",
                 "{\"idEjercicio\":"+ejercicio+"}").andExpect(status().isOk());
             String serie="""
-                {"repeticiones":12,"contextoCarga":{"equipo":"CORPORAL","configuracion":"flexion suelo",
+                {"repeticiones":12,"carga":0,"unidad":"KG","contextoCarga":{"equipo":"CORPORAL","configuracion":"flexion suelo",
                  "convencion":"CORPORAL","asistenciaKg":0,"pesoCorporalKg":65}}
                 """;
             for(int i : List.of(1,2)) write("PUT",seriesPath(sesion,ejecutado,i),serie).andExpect(status().isOk());
+            completarFaltantes(sesion);
             write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
             jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=fecha_entrenamiento-? WHERE id_sesion=?",dias,sesion);
         }
@@ -500,9 +581,10 @@ class FinalPostgresTests {
         long goal = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='AUMENTAR_FUERZA'",Long.class);
         long ejercicio = jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo='FT001'",Long.class);
         for (int dias : List.of(8, 10)) {
-            long sesion = start();
+            long sesion = start(2);
             for (int i : List.of(1,2)) write("PUT",seriesPath(sesion,exercise(sesion),i),
                     "{\"repeticiones\":8,\"carga\":"+(dias==8?25:30)+",\"unidad\":\"KG\"}").andExpect(status().isOk());
+            completarFaltantes(sesion);
             write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
             jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento = fecha_entrenamiento - ? WHERE id_sesion=?", dias,sesion);
         }
@@ -534,7 +616,7 @@ class FinalPostgresTests {
             FROM solicitudes_rutina_ia WHERE id_solicitud=?
             """,Boolean.class,Long.toString(ejercicio),respuesta.path("id").asLong()));
         for (int dias : List.of(9, 7)) {
-            long sesion=start();
+            long sesion=start(2);
             String contexto="""
                 {"repeticiones":8,"carga":%s,"unidad":"%s","contextoCarga":{
                     "equipo":"BARRA","configuracion":"Barra de 20 kg más discos","convencion":"TOTAL"}}
@@ -545,6 +627,7 @@ class FinalPostgresTests {
                 write("PUT",ruta,contexto).andExpect(status().isOk())
                     .andExpect(jsonPath("$.ejercicios[0].registros["+ (i-1) +"].contextoCarga.convencion").value("TOTAL"));
             }
+            completarFaltantes(sesion);
             write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
             jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=fecha_entrenamiento-? WHERE id_sesion=?",dias,sesion);
         }
@@ -680,6 +763,7 @@ class FinalPostgresTests {
         bearer = bearer(createUser());
         long externo = start();
         write("PUT",seriesPath(externo,exercise(externo),1),set()).andExpect(status().isOk());
+        completarFaltantes(externo);
         write("PUT","/api/v1/sesiones/"+externo+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         bearer = ownerBearer;
         var aislada = mapper.readTree(write("POST",auto,solicitud).andExpect(status().isOk())
@@ -706,6 +790,7 @@ class FinalPostgresTests {
         write("PUT","/api/v1/plan-actual",plan(rutinaReciente,false)).andExpect(status().isOk());
         long sesion = id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk()));
         for (int i=1;i<=6;i++) write("PUT",seriesPath(sesion,exercise(sesion),i),set()).andExpect(status().isOk());
+        completarFaltantes(sesion);
         write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         var personal = mapper.readTree(write("POST",auto,solicitud.replace("30","90")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
@@ -728,12 +813,13 @@ class FinalPostgresTests {
         var mes = base.plusMonths(1);
         var fechas = List.of(base.plusDays(1), base.plusDays(3), mes.plusDays(1), mes.plusDays(3), mes.plusDays(4), mes.plusDays(5));
         for (int i=0; i<fechas.size(); i++) {
-            long sesion = start();
+            long sesion = start(1);
             int reps = i==2 || i==3 ? 12 : 10;
             String carga = i==4 ? "55.12" : i==5 ? "18" : "20";
             String unidad = i==4 ? "LB" : "KG";
             write("PUT", seriesPath(sesion, exercise(sesion), 1),
                 "{\"repeticiones\":"+reps+",\"carga\":"+carga+",\"unidad\":\""+unidad+"\"}").andExpect(status().isOk());
+            completarFaltantes(sesion);
             write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
             jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?", fechas.get(i),sesion);
             jdbc.update("""
@@ -794,10 +880,11 @@ class FinalPostgresTests {
         var hoy = LocalDate.now(java.time.ZoneId.of("America/La_Paz"));
         var lunes = hoy.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
         for (int offset : List.of(14, 13, 7, 6, 6, 5)) {
-            long sesion = start();
+            long sesion = start(1);
             write("PUT", seriesPath(sesion, exercise(sesion), 1),
                     "{\"repeticiones\":" + (offset >= 13 ? 10 : 12) + ",\"carga\":20,\"unidad\":\"KG\"}")
                     .andExpect(status().isOk());
+            if(offset!=5) completarFaltantes(sesion);
             write("PUT", "/api/v1/sesiones/" + sesion + "/cierre",
                     offset == 5 ? "{\"estado\":\"PENDIENTE_COMPLETAR\"}" : "{\"estado\":\"COMPLETADO\"}")
                     .andExpect(status().isOk());
@@ -917,6 +1004,7 @@ class FinalPostgresTests {
         assertEquals(LocalDate.of(2025,12,31),local);
         long sesion = start();
         write("PUT", seriesPath(sesion, exercise(sesion), 1), set()).andExpect(status().isOk());
+        completarFaltantes(sesion);
         write("PUT", "/api/v1/sesiones/" + sesion + "/cierre", "{\"estado\":\"COMPLETADO\"}")
             .andExpect(status().isOk());
         jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?",local,sesion);
@@ -943,6 +1031,7 @@ class FinalPostgresTests {
             .minusDays(1);
         long sesion = start();
         write("PUT", seriesPath(sesion, exercise(sesion), 1), set()).andExpect(status().isOk());
+        completarFaltantes(sesion);
         write("PUT", "/api/v1/sesiones/" + sesion + "/cierre", "{\"estado\":\"COMPLETADO\"}")
             .andExpect(status().isOk());
         jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?",domingo,sesion);
@@ -972,6 +1061,7 @@ class FinalPostgresTests {
             write("PUT", seriesPath(session, exercise(session), 1),
                     "{\"repeticiones\":10,\"carga\":" + (i < 2 ? 20 : 25) + ",\"unidad\":\"KG\"}")
                     .andExpect(status().isOk());
+            completarFaltantes(session);
             write("PUT", "/api/v1/sesiones/" + session + "/cierre", "{\"estado\":\"COMPLETADO\"}")
                     .andExpect(status().isOk());
             jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=CURRENT_DATE-? WHERE id_sesion=?",
@@ -987,8 +1077,8 @@ class FinalPostgresTests {
             write("POST", trends, "{}").andExpect(status().isOk())
                     .andExpect(jsonPath("$[?(@.metrica == 'RENDIMIENTO' && @.estado == 'PROGRESO')]").isNotEmpty());
             mvc.perform(get("/api/v1/notificaciones").header("Authorization", bearer))
-                    .andExpect(jsonPath("$.total").value(1))
-                    .andExpect(jsonPath("$.contenido[0].tipo").value("PROGRESO"));
+                    .andExpect(jsonPath("$.contenido[?(@.tipo == 'PROGRESO')]",
+                        org.hamcrest.Matchers.hasSize(1)));
         }
         bearer = bearer(createUser());
         mvc.perform(get(trends).header("Authorization", bearer)).andExpect(jsonPath("$.length()").value(0));
@@ -1025,9 +1115,10 @@ class FinalPostgresTests {
         write("PUT",seriesPath(s,e,4),"{\"repeticiones\":10,\"carga\":10,\"unidad\":\"KG\"}").andExpect(status().isOk());
         write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"PENDIENTE_COMPLETAR\"}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("PENDIENTE_COMPLETAR")).andExpect(jsonPath("$.resumen.series").value(2)).andExpect(jsonPath("$.resumen.seriesFaltantes").value(2)).andExpect(jsonPath("$.resumen.seriesAdicionales").value(1)).andExpect(jsonPath("$.resumen.volumen").value(243)).andExpect(jsonPath("$.resumen.ejercicios").value(1)).andExpect(jsonPath("$.ejercicios[0].icono").value("PECHO"));
-        write("PUT",seriesPath(s,e,2),"{\"duracion\":30}").andExpect(status().isOk());
+        write("PUT",seriesPath(s,e,2),"{\"duracion\":30,\"repeticiones\":1,\"carga\":0,\"unidad\":\"KG\"}").andExpect(status().isOk());
+        completarFaltantes(s);
         write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
-        mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(jsonPath("$.estado").value("COMPLETADO")).andExpect(jsonPath("$.resumen.series").value(3)).andExpect(jsonPath("$.ejercicios[0].registros[0].segmentos.length()").value(2));
+        mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(jsonPath("$.estado").value("COMPLETADO")).andExpect(jsonPath("$.resumen.series").value(4)).andExpect(jsonPath("$.ejercicios[0].registros[0].segmentos.length()").value(2));
         write("PUT",seriesPath(s,e,2),set()).andExpect(status().isConflict());
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer)).andExpect(jsonPath("$.historial[0].id").value(s));
         bearer=bearer(createUser());mvc.perform(get("/api/v1/sesiones/"+s+"/resumen").header("Authorization",bearer)).andExpect(status().isNotFound());

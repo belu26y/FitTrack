@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { vQuantity } from './quantity'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LoadContext, LoadConvention } from '../api/training'
@@ -51,10 +52,10 @@ function chooseEquipment() {
           </label>
           <template v-if="context.equipo === 'CORPORAL'">
             <label>{{ t('loadContext.assistance') }}
-              <input v-model.number="context.asistenciaKg" type="number" min="0" max="999999.99" step="0.01">
+              <input v-model.number="context.asistenciaKg" v-quantity type="text" inputmode="decimal" min="0" max="999999.99" step="0.01">
             </label>
             <label>{{ t('loadContext.bodyWeight') }}
-              <input v-model.number="context.pesoCorporalKg" type="number" min="0.01" max="500" step="0.01">
+              <input v-model.number="context.pesoCorporalKg" v-quantity type="text" inputmode="decimal" min="0.01" max="500" step="0.01">
             </label>
           </template>
         </template>

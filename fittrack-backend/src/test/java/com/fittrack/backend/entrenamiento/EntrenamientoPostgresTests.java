@@ -125,9 +125,13 @@ class EntrenamientoPostgresTests {
                 .andExpect(jsonPath("$.estado").value("SIN_PLAN"));
         long sesion = id(write("POST","/api/v1/sesiones"+zona,"{}").andExpect(status().isOk()));
         write("PUT",seriesPath(sesion,exercise(sesion),1),set()).andExpect(status().isOk());
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isBadRequest());
+        completarRestantes(sesion);
         write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         mvc.perform(get("/api/v1/entrenamiento-hoy"+zona).header("Authorization",bearer))
-                .andExpect(jsonPath("$.rutina.id").value(rutina));
+                .andExpect(jsonPath("$.estado").value("COMPLETADO")).andExpect(jsonPath("$.racha").value(1));
+        write("POST","/api/v1/sesiones"+zona,"{}").andExpect(status().isConflict());
+        write("PUT","/api/v1/plan-actual"+zona,planManana).andExpect(status().isConflict());
 
         var inicio = java.time.LocalDate.of(2026,11,30);
         repo.savePlan(user,planPara.apply(inicio),inicio);
@@ -139,6 +143,11 @@ class EntrenamientoPostgresTests {
     long exercise(long session) { return jdbc.queryForObject("SELECT id_sesion_ejercicio FROM sesion_ejercicios WHERE id_sesion=?",Long.class,session); }
     String seriesPath(long s,long e,int number) { return "/api/v1/sesiones/"+s+"/ejercicios/"+e+"/series/"+number; }
     String set() { return "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"LB\",\"duracion\":null}"; }
+    private void completarRestantes(long sesion) throws Exception {
+        long e=exercise(sesion);
+        for(int i=2;i<=3;i++) write("PUT",seriesPath(sesion,e,i),"{\"repeticiones\":1,\"carga\":0,\"unidad\":\"KG\"}")
+            .andExpect(status().isOk());
+    }
     @Test void listadoVacioYCRUD() throws Exception {
         mvc.perform(get("/api/v1/rutinas").header("Authorization",bearer)).andExpect(jsonPath("$.length()").value(0));
         long r=routine();
@@ -169,6 +178,7 @@ class EntrenamientoPostgresTests {
         started.andExpect(jsonPath("$.ejercicios[0].registros.length()").value(0));
         write("PUT",seriesPath(session,exercise(session),1),set()).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ejercicios[0].registros[0].repeticiones").value(10));
+        completarRestantes(session);
         write("PUT","/api/v1/sesiones/"+session+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
     }
 
@@ -235,13 +245,14 @@ class EntrenamientoPostgresTests {
         for(int i=0;i<2;i++)write("PUT",seriesPath(s,e,1),set()).andExpect(status().isOk());
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM series_entrenamiento WHERE id_sesion_ejercicio=?",Integer.class,e));
         assertEquals(new java.math.BigDecimal("45.36"),jdbc.queryForObject("SELECT carga_kg_normalizada FROM series_entrenamiento WHERE id_sesion_ejercicio=?",java.math.BigDecimal.class,e));
+        completarRestantes(s);
         jdbc.update("UPDATE sesiones_entrenamiento SET hora_inicio=CURRENT_TIMESTAMP-interval '5 minutes' WHERE id_sesion=?",s);
         for(int i=0;i<2;i++)write("PUT","/api/v1/sesiones/"+s+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("COMPLETADO"));
         assertTrue(jdbc.queryForObject("SELECT duracion_segundos FROM sesiones_entrenamiento WHERE id_sesion=?",Integer.class,s)>=300);
         write("PUT",seriesPath(s,e,2),set()).andExpect(status().isConflict());
         mvc.perform(get("/api/v1/progreso").header("Authorization",bearer)).andExpect(jsonPath("$.completados").value(1)).andExpect(jsonPath("$.volumen").value(453.6)).andExpect(jsonPath("$.semana").value(1));
     }
-    @ParameterizedTest @CsvSource({"repeticiones,0","carga,-1","carga,1.123","duracion,0","unidad,INVALIDO"})
+    @ParameterizedTest @CsvSource({"repeticiones,0","repeticiones,51","repeticiones,1000","repeticiones,1.5","repeticiones,1e1","repeticiones,null","carga,null","carga,1e2","carga,-1","carga,1.123","duracion,0","unidad,INVALIDO"})
     void seriesInvalidas(String field,String value) throws Exception {
         long s=start(),e=exercise(s);String body=set();
         if(field.equals("unidad")) body=body.replace("LB",value);else body=body.replaceAll("\""+field+"\":(?:[0-9]+|null)","\""+field+"\":"+value);
