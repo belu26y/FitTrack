@@ -26,7 +26,7 @@ const closeLabels = {
 type CloseAction = keyof typeof closeLabels
 const startLabels = { title: 'flow.startTitle', description: 'flow.startDescription', confirm: 'flow.confirm' }
 const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<CloseAction | 'START'>()
-const missing = ref('')
+const fieldIssue = ref<{ set: string; message: string }>()
 const dialogLabels = shallowRef(closeLabels.COMPLETADO)
 const isStartDialog = computed(() => dialogLabels.value === startLabels)
 const finishDialog = ref<HTMLDialogElement>()
@@ -127,6 +127,7 @@ async function loaded(s: Session) {
   accept(s)
 }
 async function load() {
+  fieldIssue.value = undefined
   error.value = ''; loading.value = true
   try {
     if (route.params.id) { const s = await getSession(String(route.params.id)); if (alive) await loaded(s) }
@@ -152,17 +153,18 @@ async function record(number: number, event: Event) {
     return { repeticiones: nullable(d.repeticiones), carga, unidad: carga === null ? null : d.unidad || 'KG', duracion: nullable(d.duracion), notas: d.notas }
   }
   const input: SetInput = { ...normalize(draft), rir: nullable(draft.rir), segmentos: (draft.segmentos ?? []).map(normalize) }
-  missing.value = ''
+  fieldIssue.value = undefined
+  error.value = ''
+  const set = `${e.id}-${number}`
   if (input.repeticiones === null || input.carga === null) {
-    missing.value = `${e.id}-${number}`
-    error.value = 'flow.requiredSet'; return
+    fieldIssue.value = { set, message: 'flow.requiredSet' }; return
   }
   if ([input, ...input.segmentos!].some(segment => segment.repeticiones !== null
     && (!Number.isInteger(segment.repeticiones) || segment.repeticiones < 1 || segment.repeticiones > 50))) {
-    error.value = 'flow.repsRange'; return
+    fieldIssue.value = { set, message: 'flow.repsRange' }; return
   }
   if (!(event.currentTarget as HTMLFormElement).checkValidity()) {
-    error.value = 'round.emptySet'; return
+    fieldIssue.value = { set, message: 'round.emptySet' }; return
   }
   if (draft.contextoCarga === null) input.contextoCarga = null
   const context = draft.contextoCarga
@@ -296,7 +298,12 @@ onUnmounted(() => {
           <form v-for="number in (exercise.series || exercise.registros.length)" :key="`${exercise.id}-${number}`" class="set-form" :class="{ completed: hasRecord(number) && !editing[`${exercise.id}-${number}`] }" novalidate @submit.prevent="record(number, $event)">
             <fieldset :disabled="readonly || saving || hasRecord(number) && !editing[`${exercise.id}-${number}`]">
               <legend>{{ hasRecord(number) ? '✓ ' : '' }}{{ t('flow.setNumber', { number }) }} — {{ t(hasRecord(number) ? 'flow.done' : 'flow.pending') }}</legend>
-              <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!" :show-missing="missing === `${exercise.id}-${number}`" />
+              <SegmentFields v-model="drafts[`${exercise.id}-${number}`]!"
+                :show-missing="fieldIssue?.set === `${exercise.id}-${number}` && fieldIssue.message === 'flow.requiredSet'"
+                :show-repetition-error="fieldIssue?.set === `${exercise.id}-${number}` && fieldIssue.message === 'flow.repsRange'" />
+              <p v-if="fieldIssue?.set === `${exercise.id}-${number}`" class="error" role="alert">
+                {{ t(fieldIssue.message) }}
+              </p>
               <label :for="`rir-${exercise.id}-${number}`">{{ t('rir.label') }}</label>
               <input :id="`rir-${exercise.id}-${number}`" v-model.number="drafts[`${exercise.id}-${number}`]!.rir" class="rir-input" v-quantity type="text" inputmode="numeric" min="0" max="10" step="1" :aria-describedby="`rir-help-${exercise.id}-${number}`" :placeholder="t('rir.unknown')">
               <p :id="`rir-help-${exercise.id}-${number}`">

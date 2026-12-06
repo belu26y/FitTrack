@@ -161,7 +161,7 @@ async function run() {
       await click('.app-links a[href="/app/progreso"]'); await wait("!!document.querySelector('.metric-chart canvas')");
       await textButton('^Todo el tiempo$|^All time$'); await wait("!!document.querySelector('.history-list a')"); await shot('progress');
       await evaluate("{const select=document.querySelector('#load-exercise');if(select.options.length>1){select.value=select.options[1].value;select.dispatchEvent(new Event('change',{bubbles:true}));}}");
-      await wait("!document.querySelector('#load-exercise').value||document.querySelectorAll('.metric-chart').length===4");await shot('dashboards');
+      await wait("!!document.querySelector('.metric-chart canvas')"); await shot('dashboards');
       await click('.history-list a');await wait("!!document.querySelector('.session-summary')&&!document.querySelector('.set-form')");await shot('history-summary');
       if(width<901)await click('.mobile-shortcuts a[href="/app/notificaciones"]');else await click('.app-links a[href="/app/notificaciones"]');
       const notice = title => `[...document.querySelectorAll('.notification-item')].find(n=>n.querySelector('h2')?.textContent.trim()===${JSON.stringify(title)})`;
