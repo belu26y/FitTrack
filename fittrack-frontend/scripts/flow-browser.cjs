@@ -181,8 +181,8 @@ async function run() {
       }
       await click('.app-links a[href="/app/rutinas"]');await wait("!!document.querySelector('a[href=\"/app/rutinas/generar-ia\"]')");
       await click('a[href="/app/rutinas/generar-ia"]');await wait("document.body.innerText.includes('orientativ')||document.body.innerText.includes('suggested routine')");await shot('ia-context');
-      await click('.app-links a[href="/app/rutinas"]');await wait("!!document.querySelector('a.text-button[href=\"/app/ejercicios\"]')");
-      await click('a.text-button[href="/app/ejercicios"]');await wait("!!document.querySelector('#exercise-search')");await shot('exercises');
+      await click(width<901 ? '.mobile-shortcuts a[href="/app/ejercicios"]' : '.app-links a[href="/app/ejercicios"]');
+      await wait("!!document.querySelector('#exercise-search')");await shot('exercises');
       await evaluate("{const input=document.querySelector('#exercise-search');input.value='zzzz_no_results';input.dispatchEvent(new Event('input',{bubbles:true}));}");await wait("!document.querySelector('.exercise-card')&&!document.querySelector('[aria-busy=true]')");
       await evaluate("{const input=document.querySelector('#exercise-search');input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));}");await wait("!!document.querySelector('.exercise-card')");
       await click('a[href="/app/ejercicios/nuevo"]');await wait("!!document.querySelector('#exercise-file')");
