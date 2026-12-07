@@ -70,6 +70,13 @@ async function run() {
           await wait(`document.querySelector(${JSON.stringify(selector)}).checked`);
         }
       };
+      const submit=async()=>{
+        await wait("!!document.querySelector('.exercise-form button[type=submit]:not(:disabled)')");
+        await evaluate("document.querySelector('.exercise-form button[type=submit]').focus()");
+        await wait("document.activeElement.matches('.exercise-form button[type=submit]')");
+        await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
+        await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+      };
       const screenshot=async label=>{const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,label+'.png'),Buffer.from(r.data,'base64'));};
       for(const image of [false,true]) {
         await send('Page.navigate',{url:'http://127.0.0.1:18083/app/ejercicios?locale=es'});await wait("!!document.querySelector('#exercise-search')");
@@ -78,7 +85,7 @@ async function run() {
         await evaluate(`{for(const [selector,value] of [['#exercise-nombre',${JSON.stringify(label)}],['#exercise-descripcion','Descripción válida'],['#exercise-instrucciones','Movimiento controlado']]){const e=document.querySelector(selector);e.value=value;e.dispatchEvent(new Event('input',{bubbles:true}));}}`);
         await selectRequired();
         if(image){const doc=await send('DOM.getDocument');const n=await send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'#exercise-file'});await send('DOM.setFileInputFiles',{nodeId:n.nodeId,files:[path.join(output,'upload.png')]});await wait("!!document.querySelector('.upload-preview')");}
-        await pointer('.exercise-form button[type=submit]');
+        await submit();
         for(let i=0;i<100;i++){if(await evaluate(`!!document.querySelector('[role=alert]')||(location.pathname.startsWith('/app/ejercicios/')&&!location.pathname.endsWith('/nuevo')&&!!document.querySelector('.exercise-detail')&&${process.env.FITTRACK_SAVE_DIAG==='true'?'true':"!!document.querySelector('.app-toast')"})`))break;await pause(50);}
         const state=await evaluate("({path:location.pathname,form:!!document.querySelector('.exercise-form'),alert:document.querySelector('[role=alert]')?.textContent,status:document.querySelector('.app-toast')?.textContent,body:document.body.innerText.slice(-2000),requests:window.__saveRequests})");
         results.push({image,...state});await screenshot(image?'con-imagen':'sin-imagen');
@@ -93,7 +100,7 @@ async function run() {
       }
 
       await send('Page.navigate',{url:'http://127.0.0.1:18083/app/ejercicios/nuevo?locale=es'});await wait("!!document.querySelector('#exercise-nombre')");
-      await evaluate("{const i=document.querySelector('#exercise-nombre');i.value='QA guardar sin imagen';i.dispatchEvent(new Event('input',{bubbles:true}));}");await selectRequired();await pointer('.exercise-form button[type=submit]');
+      await evaluate("{const i=document.querySelector('#exercise-nombre');i.value='QA guardar sin imagen';i.dispatchEvent(new Event('input',{bubbles:true}));}");await selectRequired();await submit();
       await wait("!!document.querySelector('[role=alert]')");
       const duplicate=await evaluate("{const a=document.querySelector('[role=alert]'),r=a.getBoundingClientRect();({path:location.pathname,form:!!document.querySelector('.exercise-form'),message:a.textContent,visible:r.bottom>0&&r.top<innerHeight,top:r.top,requests:window.__saveRequests})}");
       results.push({duplicate});await screenshot('duplicado');fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({results,consoleErrors},null,2));
@@ -102,7 +109,7 @@ async function run() {
       await send('Page.navigate',{url:'http://127.0.0.1:18083/app/ejercicios/nuevo?locale=es'});await wait("!!document.querySelector('#exercise-nombre')");
       await evaluate("{const i=document.querySelector('#exercise-nombre');i.value='QA guardar imagen invalida';i.dispatchEvent(new Event('input',{bubbles:true}));}");await selectRequired();
       const documentNode=await send('DOM.getDocument'),fileNode=await send('DOM.querySelector',{nodeId:documentNode.root.nodeId,selector:'#exercise-file'});await send('DOM.setFileInputFiles',{nodeId:fileNode.nodeId,files:[path.join(output,'invalid.png')]});
-      await pointer('.exercise-form button[type=submit]');await wait("!!document.querySelector('.image-recovery')");
+      await submit();await wait("!!document.querySelector('.image-recovery')");
       const partial=await evaluate("{const a=document.querySelector('[role=alert]'),r=a.getBoundingClientRect();({path:location.pathname,message:a.textContent,visible:r.bottom>0&&r.top<innerHeight,recovery:document.querySelector('.image-recovery a').getAttribute('href'),requests:window.__saveRequests})}");results.push({partial});await screenshot('imagen-rechazada');
       if(!partial.visible||!partial.message.includes('Ejercicio guardado.'))throw Error('Partial image failure not visible');
       fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({results,consoleErrors},null,2));
