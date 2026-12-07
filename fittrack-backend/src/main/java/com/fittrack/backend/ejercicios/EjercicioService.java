@@ -82,6 +82,14 @@ public class EjercicioService {
         var e = ejercicios.propio(id,usuario).orElseThrow(EjercicioService::ausente);
         if (e.activo) { e.activo=false; e.actualizado=Instant.now(); }
     }
+    public List<CatalogoRepository.ResumenCatalogo> archivados(long usuario, String idioma) {
+        return catalogo.resumen(usuario,"","en".equals(idioma),true,false);
+    }
+    @Transactional
+    public void restaurar(long usuario,long id) {
+        var e=ejercicios.propio(id,usuario).orElseThrow(EjercicioService::ausente);
+        if (!e.activo) { e.activo=true; e.actualizado=Instant.now(); }
+    }
     private void validar(Metadata m,EjercicioRequest r,Long exercise,long usuario) {
         var ids = new HashSet<>(r.principales());
         if (ids.size()!=r.principales().size() || !Collections.disjoint(ids,r.secundarios())) throw invalido();

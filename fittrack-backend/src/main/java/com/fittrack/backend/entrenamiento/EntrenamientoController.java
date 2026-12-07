@@ -20,6 +20,15 @@ public class EntrenamientoController {
     public EntrenamientoController(EntrenamientoService service) { this.service=service; }
     private <T> ResponseEntity<T> ok(T body) { return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body); }
     @GetMapping("/rutinas") public ResponseEntity<?> routines(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.routines(u.idUsuario())); }
+    @GetMapping("/rutinas/archivadas") public ResponseEntity<?> archived(@AuthenticationPrincipal UsuarioResumen u) {
+        return ok(service.archivedRoutines(u.idUsuario()));
+    }
+    @PutMapping({"/rutinas/{id}/archivar","/rutinas/{id}/restaurar"})
+    public ResponseEntity<Void> changeArchive(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,
+            jakarta.servlet.http.HttpServletRequest request) {
+        service.changeRoutineArchive(u.idUsuario(),id,request.getRequestURI().endsWith("/archivar"));
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
     @GetMapping("/rutinas/{id}") public ResponseEntity<?> routine(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { return ok(service.routine(u.idUsuario(),id)); }
     @PostMapping("/rutinas") public ResponseEntity<?> create(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody Rutina r) {
         var result=service.saveRoutine(u.idUsuario(),null,r);

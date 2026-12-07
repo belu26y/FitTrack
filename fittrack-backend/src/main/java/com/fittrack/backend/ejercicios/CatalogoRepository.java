@@ -14,6 +14,10 @@ public class CatalogoRepository {
     public record ResumenCatalogo(long id, String nombre, String nombreAlternativo, List<Opcion> principales) {}
 
     public List<ResumenCatalogo> catalogoAdmin(long usuario, String texto, boolean ingles, boolean archivados) {
+        return resumen(usuario,texto,ingles,archivados,true);
+    }
+
+    public List<ResumenCatalogo> resumen(long usuario, String texto, boolean ingles, boolean archivados, boolean sistema) {
         return jdbc.query("""
             SELECT e.id_ejercicio, CASE WHEN :ingles THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END AS nombre,
                    CASE WHEN :ingles THEN e.nombre ELSE e.nombre_en END AS alternativo,
@@ -22,9 +26,9 @@ public class CatalogoRepository {
             LEFT JOIN (ejercicios_musculos m JOIN grupos_musculares g ON g.id_grupo_muscular=m.id_grupo_muscular
                        AND g.activo AND (g.es_catalogo_sistema OR g.id_creador_usuario=:usuario))
               ON m.id_ejercicio=e.id_ejercicio AND m.tipo_participacion='PRINCIPAL'
-            WHERE e.activo = :activo AND e.es_catalogo_sistema
+            WHERE e.activo = :activo AND e.es_catalogo_sistema=:sistema AND (:sistema OR e.id_creador_usuario=:usuario)
             """ + (texto.isEmpty() ? "" : BUSQUEDA_NOMBRE) + " ORDER BY e.id_ejercicio,g.id_grupo_muscular",
-            Map.of("usuario", usuario, "texto", texto, "ingles", ingles, "activo", !archivados), rows -> {
+            Map.of("usuario", usuario, "texto", texto, "ingles", ingles, "activo", !archivados, "sistema", sistema), rows -> {
                 Map<Long, ResumenCatalogo> ejercicios = new LinkedHashMap<>();
                 while (rows.next()) {
                     long id = rows.getLong("id_ejercicio");

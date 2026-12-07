@@ -170,6 +170,22 @@ class EntrenamientoPostgresTests {
         write("PUT","/api/v1/sesiones/"+session+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
         mvc.perform(deleteRemaining).andExpect(status().isConflict());
     }
+    @Test void archivoMovilRespetaPlanYPropiedad() throws Exception {
+        long r=routine();
+        write("PUT","/api/v1/plan-actual",plan(r,false)).andExpect(status().isOk());
+        write("PUT","/api/v1/rutinas/"+r+"/archivar","{}").andExpect(status().isConflict());
+        write("PUT","/api/v1/plan-actual",plan(r,true)).andExpect(status().isOk());
+        write("PUT","/api/v1/rutinas/"+r+"/archivar","{}").andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/rutinas/archivadas").header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(r));
+        String owner=bearer;
+        bearer=bearer(createUser());
+        write("PUT","/api/v1/rutinas/"+r+"/restaurar","{}").andExpect(status().isNotFound());
+        bearer=owner;
+        write("PUT","/api/v1/rutinas/"+r+"/restaurar","{}").andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/rutinas/"+r).header("Authorization",bearer))
+            .andExpect(status().isOk());
+    }
     @Test void listadoVacioYCRUD() throws Exception {
         mvc.perform(get("/api/v1/rutinas").header("Authorization",bearer)).andExpect(jsonPath("$.length()").value(0));
         long r=routine();

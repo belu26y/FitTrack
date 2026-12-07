@@ -24,6 +24,10 @@ public class EntrenamientoService {
         catch(DateTimeException e) { throw EntrenamientoRepository.invalid(); }
     }
     public List<Map<String,Object>> routines(long u) { return repository.routines(u); }
+    public List<Map<String,Object>> archivedRoutines(long u) { return repository.routines(u,true); }
+    @Transactional public void changeRoutineArchive(long u,long id,boolean archived) {
+        repository.changeRoutineArchive(u,id,archived);
+    }
     public Map<String,Object> routine(long u,long id) { return repository.routine(u,id); }
     @Transactional public Map<String,Object> saveRoutine(long u,Long id,Rutina r) { return repository.saveRoutine(u,id,r); }
     @Transactional public void archive(long u,long id,String zone) { repository.archiveRoutine(u,id,date(zone)); }

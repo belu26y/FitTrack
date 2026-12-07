@@ -32,14 +32,20 @@ public class EntrenamientoRepository {
             FOR SHARE
             """,Long.class,exercise,referenciaExistente,user).isEmpty()) throw invalid();
     }
-    public List<Map<String,Object>> routines(long user) {
+    public List<Map<String,Object>> routines(long user) { return routines(user,false); }
+    public List<Map<String,Object>> routines(long user, boolean archived) {
         return db.queryForList("""
             SELECT r.id_rutina AS id,r.nombre,r.descripcion,
             (SELECT count(*) FROM rutina_ejercicios e WHERE e.id_rutina=r.id_rutina) AS cantidad,
             COALESCE((SELECT string_agg(g.nombre,', ' ORDER BY g.nombre) FROM rutinas_grupos_musculares m JOIN grupos_musculares g USING(id_grupo_muscular) WHERE m.id_rutina=r.id_rutina),'') AS musculos,
+            (SELECT min(g.codigo) FROM rutinas_grupos_musculares m JOIN grupos_musculares g USING(id_grupo_muscular)
+                WHERE m.id_rutina=r.id_rutina) AS "codigoMusculo",
+            (SELECT string_agg(DISTINCT g.nombre,', ') FROM rutina_ejercicios e
+                JOIN ejercicios_musculos m USING(id_ejercicio) JOIN grupos_musculares g USING(id_grupo_muscular)
+                WHERE e.id_rutina=r.id_rutina AND g.activo) AS "musculosEjercicios",
             COALESCE((SELECT string_agg(d.dia_semana,', ' ORDER BY CASE d.dia_semana WHEN 'LUNES' THEN 1 WHEN 'MARTES' THEN 2 WHEN 'MIERCOLES' THEN 3 WHEN 'JUEVES' THEN 4 WHEN 'VIERNES' THEN 5 WHEN 'SABADO' THEN 6 ELSE 7 END) FROM plan_dias d JOIN planes_entrenamiento p USING(id_plan) WHERE p.id_usuario=r.id_usuario AND p.estado='ACTIVO' AND d.id_rutina=r.id_rutina),'') AS dias
-            FROM rutinas r WHERE r.id_usuario=? AND r.activa ORDER BY r.fecha_actualizacion DESC,r.id_rutina DESC LIMIT 200
-            """,user);
+            FROM rutinas r WHERE r.id_usuario=? AND r.activa=? ORDER BY r.fecha_actualizacion DESC,r.id_rutina DESC LIMIT 200
+            """,user,!archived);
     }
     public Map<String,Object> routine(long user,long id) {
         var r=one("SELECT id_rutina AS id,nombre,descripcion FROM rutinas WHERE id_rutina=? AND id_usuario=? AND activa",id,user);
@@ -76,6 +82,18 @@ public class EntrenamientoRepository {
             VALUES (?,?,?,?,?,?,?,?,?)
             """,id,e.idEjercicio(),++order,e.series(),e.repsMin(),e.repsMax(),e.descanso(),e.unidad().name(),e.notas());
         return routine(user,id);
+    }
+    void changeRoutineArchive(long user,long id,boolean archived) {
+        lock(user);
+        one("SELECT id_rutina FROM rutinas WHERE id_rutina=? AND id_usuario=?",id,user);
+        if (archived && Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM planes_entrenamiento p JOIN plan_dias d USING(id_plan)
+                WHERE p.id_usuario=? AND p.estado='ACTIVO' AND d.id_rutina=?)
+            """,Boolean.class,user,id))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"La rutina está asignada al plan vigente.");
+        }
+        db.update("UPDATE rutinas SET activa=?,fecha_actualizacion=CURRENT_TIMESTAMP WHERE id_rutina=? AND id_usuario=? AND activa<>?",
+            !archived,id,user,!archived);
     }
     public void archiveRoutine(long user,long id,LocalDate date) {
         lock(user);

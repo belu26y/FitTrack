@@ -208,6 +208,21 @@ class EjercicioPostgresTests {
         mvc.perform(get("/api/v1/ejercicios?origen=PERSONALIZADO").header("Authorization",bearer)).andExpect(jsonPath("$.total").value(0));
         assertFalse(jdbc.queryForObject("SELECT activo FROM ejercicios WHERE id_ejercicio=?",Boolean.class,id));
     }
+    @Test void archivoDeEjerciciosEsPrivadoYReversible() throws Exception {
+        long id=create();
+        String owner=bearer;
+        mvc.perform(delete("/api/v1/ejercicios/"+id).header("Authorization",owner)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/ejercicios/archivados").header("Authorization",owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+        String other=bearer(createUser());
+        mvc.perform(get("/api/v1/ejercicios/archivados").header("Authorization",other))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(put("/api/v1/ejercicios/"+id+"/restaurar").header("Authorization",other))
+            .andExpect(status().isNotFound());
+        mvc.perform(put("/api/v1/ejercicios/"+id+"/restaurar").header("Authorization",owner))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",owner)).andExpect(status().isOk());
+    }
     @Test void usuarioAjenoNoPuedeVerEditarNiArchivar() throws Exception {
         long id=create(); bearer=bearer(createUser());
         mvc.perform(get("/api/v1/ejercicios/"+id).header("Authorization",bearer)).andExpect(status().isNotFound());

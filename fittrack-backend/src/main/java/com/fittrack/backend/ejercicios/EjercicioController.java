@@ -27,6 +27,15 @@ public class EjercicioController {
     }
     @GetMapping("/api/v1/ejercicios/metadata") public ResponseEntity<Metadata> metadata(@AuthenticationPrincipal UsuarioResumen u) { return ok(servicio.metadata(u.idUsuario())); }
     @GetMapping("/api/v1/ejercicios/{id}") public ResponseEntity<EjercicioResponse> detalle(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id, @RequestParam(defaultValue="es") String idioma) { return ok(servicio.detalle(u.idUsuario(),id,idioma)); }
+    @GetMapping("/api/v1/ejercicios/archivados") public ResponseEntity<?> archivados(
+            @AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="es") String idioma) {
+        return ok(servicio.archivados(u.idUsuario(),idioma));
+    }
+    @PutMapping("/api/v1/ejercicios/{id}/restaurar") public ResponseEntity<Void> restaurar(
+            @AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) {
+        servicio.restaurar(u.idUsuario(),id);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
     @PostMapping("/api/v1/ejercicios") public ResponseEntity<EjercicioResponse> crear(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody EjercicioRequest r) {
         var body=servicio.guardar(u.idUsuario(),null,r);
         return ResponseEntity.created(java.net.URI.create("/api/v1/ejercicios/"+body.id())).cacheControl(CacheControl.noStore()).body(body);
