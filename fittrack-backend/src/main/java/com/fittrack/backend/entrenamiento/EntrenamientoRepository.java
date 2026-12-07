@@ -185,6 +185,119 @@ public class EntrenamientoRepository {
             SELECT count(*) FROM finalizados f CROSS JOIN corte c WHERE c.fecha IS NULL OR f.fecha>c.fecha
             """, Integer.class,user,today,today,today,user);
     }
+    Map<String,Object> constancy(long user, LocalDate today, LocalDate month, String zone) {
+        var first = db.queryForObject(
+            "SELECT (fecha_creacion AT TIME ZONE ?)::date FROM usuarios WHERE id_usuario=?",
+            LocalDate.class, zone, user);
+        var days = db.queryForList("""
+            SELECT d.fecha::date::text AS fecha,
+                CASE WHEN d.fecha::date>? THEN 'FUTURO'
+                     WHEN s.estado='COMPLETADO' THEN 'COMPLETADO'
+                     WHEN p.es_descanso THEN 'DESCANSO'
+                     WHEN d.fecha::date=? AND (p.id_rutina IS NOT NULL OR s.id_sesion IS NOT NULL) THEN 'PENDIENTE'
+                     WHEN p.id_rutina IS NOT NULL THEN 'INCUMPLIDO'
+                     ELSE 'SIN_REGISTRO' END AS estado,
+                CASE WHEN d.fecha::date<=? THEN COALESCE(s.nombre_rutina_snapshot,
+                    CASE WHEN (r.fecha_actualizacion AT TIME ZONE ?)::date<=d.fecha THEN r.nombre END) END AS rutina,
+                CASE WHEN s.estado='COMPLETADO' THEN s.id_sesion END AS sesion
+            FROM generate_series(CAST(? AS date), CAST(? AS date), interval '1 day') d(fecha)
+            LEFT JOIN LATERAL (
+                SELECT pd.id_rutina,pd.es_descanso
+                FROM planes_entrenamiento plan JOIN plan_dias pd USING(id_plan)
+                WHERE plan.id_usuario=? AND plan.fecha_inicio<=d.fecha
+                  AND (plan.fecha_fin IS NULL OR plan.fecha_fin>d.fecha)
+                  AND pd.dia_semana=(ARRAY['LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO','DOMINGO'])
+                      [EXTRACT(ISODOW FROM d.fecha)::int]
+                ORDER BY plan.fecha_inicio DESC,plan.id_plan DESC LIMIT 1
+            ) p ON d.fecha>=CAST(? AS date)
+            LEFT JOIN rutinas r ON r.id_rutina=p.id_rutina AND r.id_usuario=?
+            LEFT JOIN LATERAL (
+                SELECT se.id_sesion,se.estado,se.nombre_rutina_snapshot
+                FROM sesiones_entrenamiento se
+                WHERE se.id_usuario=? AND se.fecha_entrenamiento=d.fecha::date
+                  AND se.estado IN ('COMPLETADO','EN_PROGRESO','PENDIENTE_COMPLETAR')
+                ORDER BY (se.estado='COMPLETADO') DESC,se.id_sesion DESC LIMIT 1
+            ) s ON true
+            ORDER BY fecha
+            """, today,today,today,zone,month,month.plusMonths(1).minusDays(1),user,first,user,user);
+        int best = db.queryForObject("""
+            WITH finalizados AS (
+                SELECT DISTINCT fecha_entrenamiento AS fecha
+                FROM sesiones_entrenamiento
+                WHERE id_usuario=? AND estado='COMPLETADO' AND finalizado_en IS NOT NULL
+                  AND zona_entrenamiento IS NOT NULL AND fecha_entrenamiento<=?
+                  AND (finalizado_en AT TIME ZONE zona_entrenamiento)::date=fecha_entrenamiento
+            ), actividad AS (
+                SELECT d.fecha::date AS fecha, f.fecha IS NOT NULL AS entreno,
+                    f.fecha IS NULL AND NOT COALESCE((
+                        SELECT pd.es_descanso FROM planes_entrenamiento p JOIN plan_dias pd USING(id_plan)
+                        WHERE p.id_usuario=? AND p.fecha_inicio<=d.fecha
+                          AND (p.fecha_fin IS NULL OR p.fecha_fin>d.fecha)
+                          AND pd.dia_semana=(ARRAY['LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO','DOMINGO'])
+                              [EXTRACT(ISODOW FROM d.fecha)::int]
+                        ORDER BY p.fecha_inicio DESC,p.id_plan DESC LIMIT 1
+                    ), false) AS corte
+                FROM generate_series((SELECT min(fecha) FROM finalizados),CAST(? AS date),interval '1 day') d(fecha)
+                LEFT JOIN finalizados f ON f.fecha=d.fecha::date
+            ), rachas AS (
+                SELECT entreno,count(*) FILTER (WHERE corte) OVER (ORDER BY fecha) AS grupo
+                FROM actividad
+            )
+            SELECT COALESCE(max(total),0) FROM (
+                SELECT count(*) FILTER (WHERE entreno) AS total FROM rachas GROUP BY grupo
+            ) totales
+            """,Integer.class,user,today,user,today);
+        return Map.of("hoy",today.toString(),"desde",first.toString(),
+            "actual",streak(user,today),"mejor",best,"dias",days);
+    }
+    List<Map<String,Object>> personalRecords(long user) {
+        // Volumen comparable por sesión y ejercicio: suma de kg normalizados × repeticiones.
+        return db.queryForList("""
+            WITH tramos AS (
+                SELECT s.id_sesion AS sesion,s.fecha_entrenamiento AS fecha,
+                    COALESCE(s.finalizado_en,s.hora_fin,s.fecha_creacion) AS fin,
+                    e.id_ejercicio_realizado AS ejercicio, e.nombre_realizado_snapshot AS nombre,
+                    round(t.carga_kg_normalizada,2) AS kg,t.repeticiones AS reps
+                FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
+                JOIN serie_tramos t USING(id_sesion_ejercicio)
+                WHERE s.id_usuario=? AND s.estado='COMPLETADO'
+                    AND t.carga_kg_normalizada>=0 AND t.repeticiones BETWEEN 1 AND 50
+                    AND NOT EXISTS (
+                        SELECT FROM sesion_ejercicios x WHERE x.id_sesion=s.id_sesion
+                        AND (SELECT count(*) FROM series_entrenamiento a
+                            WHERE a.id_sesion_ejercicio=x.id_sesion_ejercicio
+                              AND a.repeticiones BETWEEN 1 AND 50 AND a.carga IS NOT NULL)
+                            < COALESCE(x.series_programadas,0)+x.series_adicionales
+                    )
+            ), comparables AS (
+                SELECT sesion,fecha,fin,ejercicio,max(nombre) AS nombre,'CARGA' AS tipo,
+                    NULL::numeric AS misma_carga,max(kg) AS valor
+                FROM tramos GROUP BY sesion,fecha,fin,ejercicio HAVING max(kg)>0
+                UNION ALL
+                SELECT sesion,fecha,fin,ejercicio,max(nombre),'REPETICIONES',kg,max(reps)::numeric
+                FROM tramos GROUP BY sesion,fecha,fin,ejercicio,kg
+                UNION ALL
+                SELECT sesion,fecha,fin,ejercicio,max(nombre),'VOLUMEN',NULL::numeric,sum(kg*reps)
+                FROM tramos GROUP BY sesion,fecha,fin,ejercicio HAVING sum(kg*reps)>0
+            ), maximos AS (
+                SELECT *,max(valor) OVER (
+                    PARTITION BY ejercicio,tipo,misma_carga ORDER BY fin,sesion
+                    ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+                ) AS anterior FROM comparables
+            )
+            SELECT m.sesion,m.fecha::text AS fecha,m.ejercicio,
+                COALESCE(m.nombre,e.nombre) AS nombre,m.tipo,m.misma_carga AS "mismaCarga",
+                m.valor,m.anterior,m.valor-m.anterior AS mejora,
+                (SELECT string_agg(g.nombre, ', ' ORDER BY g.nombre)
+                  FROM ejercicios_musculos x JOIN grupos_musculares g USING(id_grupo_muscular)
+                  WHERE x.id_ejercicio=m.ejercicio AND x.tipo_participacion='PRINCIPAL') AS musculos,
+                (SELECT min(g.codigo) FROM ejercicios_musculos x JOIN grupos_musculares g USING(id_grupo_muscular)
+                  WHERE x.id_ejercicio=m.ejercicio AND x.tipo_participacion='PRINCIPAL') AS "codigoMusculo"
+            FROM maximos m JOIN ejercicios e ON e.id_ejercicio=m.ejercicio
+            WHERE m.anterior IS NULL OR m.valor>m.anterior
+            ORDER BY m.fin DESC,m.sesion DESC,(m.anterior IS NULL),m.ejercicio,m.tipo,m.misma_carga
+            """,user);
+    }
     public Map<String,Object> current(long user) {
         var ids=db.queryForList("SELECT id_sesion FROM sesiones_entrenamiento WHERE id_usuario=? AND estado IN ('EN_PROGRESO','PENDIENTE_COMPLETAR') ORDER BY (estado='EN_PROGRESO') DESC,fecha_creacion DESC LIMIT 1",Long.class,user);
         return ids.isEmpty() ? Map.of() : session(user,ids.getFirst());

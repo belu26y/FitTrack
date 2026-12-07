@@ -42,7 +42,10 @@ class TrainingRepository {
 
   Future<List<Json>> routines() async =>
       (await request('rutinas') as List).cast<Json>();
-  Future<Json> plan() => object('plan-actual');
+  Future<List<Json>> personalRecords() async =>
+      (await request('records-personales') as List).cast<Json>();
+  Future<Json> plan() async =>
+      object('plan-actual', query: {'zona': ?await deviceTimeZone()});
   Future<Json> savePlan(String name, Map<String, int?> assignments) async {
     final plan = await object(
       'plan-actual',

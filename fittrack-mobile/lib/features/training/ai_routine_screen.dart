@@ -66,7 +66,8 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         goals.addAll(
           initial
               .map((g) => g['idObjetivo'] as int)
-              .where((id) => objectives.any((g) => g['id'] == id)),
+              .where((id) => objectives.any((g) => g['id'] == id))
+              .take(1),
         );
       }
       blocked = missingProfile.isNotEmpty || context['experiencia'] == null;
@@ -237,7 +238,6 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       minutes,
       requestedLevel ?? profile!['experiencia'] as String,
       acknowledged,
-      additionalGoals: goals.skip(1).toList(),
     );
     final days = value['dias'];
     if (days is! List || days.isEmpty || days.first is! Json)
@@ -366,11 +366,24 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       Text(s.iaGoal),
-                      chips(
-                        objectives,
-                        goals,
-                        10,
-                        (item) => goalName(s, item['nombre']),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final item in objectives)
+                            ChoiceChip(
+                              label: Text(goalName(s, item['nombre'])),
+                              selected: goals.contains(item['id']),
+                              onSelected: busy
+                                  ? null
+                                  : (selected) {
+                                      setState(() {
+                                        goals.clear();
+                                        if (selected)
+                                          goals.add(item['id'] as int);
+                                      });
+                                    },
+                            ),
+                        ],
                       ),
                       Text(s.iaGroups),
                       chips(

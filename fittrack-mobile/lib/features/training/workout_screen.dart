@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/fittrack_theme.dart';
+import '../../core/muscle_icon.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
+import '../home/evolution_screen.dart';
 import 'routines_screen.dart';
 import '../catalog/exercises.dart';
 import 'training_repository.dart';
@@ -15,11 +18,15 @@ class WorkoutScreen extends StatefulWidget {
     required this.onPlan,
     required this.onHome,
     this.resumeSessionId,
+    this.athleteName,
+    this.now = DateTime.now,
     super.key,
   });
   final TrainingRepository repository;
   final VoidCallback onPlan, onHome;
   final int? resumeSessionId;
+  final String? athleteName;
+  final DateTime Function() now;
   @override
   State<WorkoutScreen> createState() => _WorkoutScreenState();
 }
@@ -31,6 +38,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   bool busy = false, failed = false;
   int exerciseIndex = 0;
   Timer? timer;
+  final restChanges = ValueNotifier(0);
   bool reloadOnResume = false;
   bool foreground = true;
 
@@ -45,6 +53,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
+    restChanges.dispose();
     super.dispose();
   }
 
@@ -53,7 +62,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     foreground = state == AppLifecycleState.resumed;
     syncTicker();
     if (!foreground) return;
-    setState(() {});
+    updateRest(() {});
     if (busy) {
       reloadOnResume = true;
     } else {
@@ -69,11 +78,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     }
     timer ??= Timer.periodic(const Duration(milliseconds: 250), (_) {
       final deadline = rest?.deadline;
-      if (deadline != null && !deadline.isAfter(DateTime.now())) {
+      if (deadline != null && !deadline.isAfter(widget.now())) {
         widget.repository.rest = null;
+        unawaited(HapticFeedback.mediumImpact());
       }
       syncTicker();
-      setState(() {});
+      updateRest(() {});
     });
   }
 
@@ -121,14 +131,16 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       if (mounted) today = daily;
     }
   });
-  Future<void> close(String state) async {
-    if (!await confirm(
-          context,
-          AppLocalizations.of(context)!.trainflow_confirmClose,
-        ) ||
+  Future<void> close(String state, {bool ask = true}) async {
+    if ((ask &&
+            !await confirm(
+              context,
+              AppLocalizations.of(context)!.trainflow_confirmClose,
+            )) ||
         !mounted) {
       return;
     }
+    if (state == 'COMPLETADO' && !allSetsRecorded(session!)) return;
     await run(() async {
       final result = await widget.repository.object(
         'sesiones/${session!['id']}/cierre',
@@ -137,7 +149,49 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       );
       if (!mounted) return;
       accept(result);
+      if (state == 'COMPLETADO')
+        unawaited(celebrateRecords(result['id'] as int));
     });
+  }
+
+  Future<void> celebrateRecords(int sessionId) async {
+    try {
+      final records = await widget.repository.personalRecords();
+      if (!mounted) return;
+      final exercises = records
+          .where(
+            (record) =>
+                record['sesion'] == sessionId && record['anterior'] != null,
+          )
+          .map((record) => record['nombre'] as String)
+          .toSet();
+      if (exercises.isEmpty) return;
+      final s = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${s.recordsCelebrate} ${exercises.join(', ')}'),
+        ),
+      );
+    } catch (_) {
+      // Session completion is independent of the records lookup.
+    }
+  }
+
+  bool allSetsRecorded(Json current) {
+    final exercises = (current['ejercicios'] as List).cast<Json>();
+    return exercises.isNotEmpty &&
+        exercises.every((exercise) {
+          final records = (exercise['registros'] as List).cast<Json>();
+          return records.length == exercise['series'] &&
+              records.every((record) {
+                final segments = (record['segmentos'] as List? ?? [])
+                    .cast<Json>();
+                return [record, ...segments].every(
+                  (item) =>
+                      item['carga'] != null && item['repeticiones'] != null,
+                );
+              });
+        });
   }
 
   void accept(Json result) {
@@ -172,15 +226,38 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   }
 
   void startRest(int sessionId, int seconds) {
-    widget.repository.rest = seconds <= 0
+    final programmed = seconds < 180 ? 180 : seconds;
+    widget.repository.rest = seconds < 0
         ? null
         : (
             session: sessionId,
-            seconds: seconds,
-            deadline: DateTime.now().add(Duration(seconds: seconds)),
+            seconds: programmed,
+            deadline: widget.now().add(Duration(seconds: programmed)),
             paused: Duration.zero,
           );
     syncTicker();
+  }
+
+  void adjustRest(int change) {
+    final current = rest;
+    if (current == null) return;
+    final seconds = current.seconds + change;
+    if (seconds < 180) return;
+    final delta = Duration(seconds: change);
+    final now = widget.now();
+    final remaining =
+        (current.deadline?.difference(now) ?? current.paused) + delta;
+    updateRest(() {
+      widget.repository.rest = remaining <= Duration.zero
+          ? null
+          : (
+              session: current.session,
+              seconds: seconds,
+              deadline: current.deadline == null ? null : now.add(remaining),
+              paused: current.deadline == null ? remaining : Duration.zero,
+            );
+      syncTicker();
+    });
   }
 
   @override
@@ -193,12 +270,6 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     final exercise = exercises.isEmpty
         ? null
         : exercises[exerciseIndex.clamp(0, exercises.length - 1)];
-    final countdown = rest;
-    final timeLeft =
-        countdown?.deadline?.difference(DateTime.now()) ??
-        countdown?.paused ??
-        Duration.zero;
-    final remaining = (timeLeft.inMilliseconds / 1000).ceil();
     final active = state == 'EN_PROGRESO' || state == 'PENDIENTE_COMPLETAR';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -225,6 +296,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               children: [
                 Text(s.today, style: Theme.of(context).textTheme.titleLarge),
                 Text(switch (daily.state) {
+                  'COMPLETADO' => s.trainRoutineComplete,
                   'RUTINA' => s.today_RUTINA,
                   'DESCANSO' => s.today_DESCANSO,
                   _ => s.today_SIN_PLAN,
@@ -232,21 +304,24 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 if (daily.name case final name?) Text(name),
                 for (final name in daily.exercises(s.localeName))
                   Text('• $name'),
-                FilledButton(
-                  onPressed: busy
-                      ? null
-                      : daily.state == 'RUTINA'
-                      ? () => run(() async {
-                          final result = await widget.repository.start(
-                            s.localeName,
-                          );
-                          if (mounted) accept(result);
-                        })
-                      : widget.onPlan,
-                  child: Text(
-                    daily.state == 'RUTINA' ? s.flowStart : s.flowPlanTraining,
+                if (daily.state != 'COMPLETADO')
+                  FilledButton(
+                    onPressed: busy
+                        ? null
+                        : daily.state == 'RUTINA'
+                        ? () => run(() async {
+                            final result = await widget.repository.start(
+                              s.localeName,
+                            );
+                            if (mounted) accept(result);
+                          })
+                        : widget.onPlan,
+                    child: Text(
+                      daily.state == 'RUTINA'
+                          ? s.flowStart
+                          : s.flowPlanTraining,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -261,49 +336,6 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 ),
                 if (state == 'PENDIENTE_COMPLETAR')
                   Text(s.trainfinal_dataPending),
-                if (countdown != null && remaining > 0) ...[
-                  Text(
-                    '${s.trainRestTimer} · ${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}',
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () => setState(() {
-                          final now = DateTime.now();
-                          final deadline = countdown.deadline;
-                          final paused =
-                              deadline?.difference(now) ?? countdown.paused;
-                          widget.repository.rest = (
-                            session: countdown.session,
-                            seconds: countdown.seconds,
-                            deadline: deadline == null ? now.add(paused) : null,
-                            paused: paused,
-                          );
-                          syncTicker();
-                        }),
-                        child: Text(
-                          countdown.deadline == null
-                              ? s.resumeRest
-                              : s.pauseRest,
-                        ),
-                      ),
-                      OutlinedButton(
-                        onPressed: () => setState(
-                          () => startRest(countdown.session, countdown.seconds),
-                        ),
-                        child: Text(s.restartRest),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          widget.repository.rest = null;
-                          syncTicker();
-                        }),
-                        child: Text(s.skipRest),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -399,14 +431,10 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               spacing: 8,
               children: [
                 FilledButton(
-                  onPressed:
-                      busy ||
-                          !exercises.any(
-                            (e) => (e['registros'] as List).isNotEmpty,
-                          )
+                  onPressed: busy || !allSetsRecorded(current)
                       ? null
                       : () => close('COMPLETADO'),
-                  child: Text(s.trainflow_finish),
+                  child: Text(s.trainSaveRoutine),
                 ),
                 if (state != 'PENDIENTE_COMPLETAR')
                   OutlinedButton(
@@ -425,7 +453,9 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    s.trainfinal_summaryTitle,
+                    state == 'COMPLETADO'
+                        ? s.trainRoutineComplete
+                        : s.trainfinal_summaryTitle,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   Text(
@@ -438,6 +468,17 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                       '${s.trainflow_elapsed}: ${Duration(seconds: seconds.toInt()).toString().split('.').first}',
                     ),
                   if (current['resumen'] case final Json summary) ...[
+                    if (summary['grupos'] case final List groups)
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final group in groups.cast<Json>())
+                            Chip(
+                              avatar: MuscleIcon(group['codigo']),
+                              label: Text(group['nombre'] as String),
+                            ),
+                        ],
+                      ),
                     Text(
                       '${s.trainflow_sets}: ${summary['series']} / ${summary['seriesObjetivo']}',
                     ),
@@ -446,15 +487,36 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                   for (final e in exercises) ...[
                     const SizedBox(height: 12),
                     Text(e['nombre'] as String),
-                    for (final record in (e['registros'] as List).cast<Json>())
+                    Text(
+                      '${(e['registros'] as List).length} / ${e['series']} ${s.trainflow_sets}',
+                    ),
+                    for (final record
+                        in (e['registros'] as List).cast<Json>()) ...[
                       Text(
                         '${s.trainSetNumber(record['numero'])} · ${setDetails(record, s)}',
                       ),
+                      for (final drop
+                          in (record['segmentos'] as List? ?? []).cast<Json>())
+                        Text('• ${setDetails(drop, s)}'),
+                    ],
                   ],
                   TextButton(
                     onPressed: widget.onHome,
                     child: Text(s.trainfinal_goHome),
                   ),
+                  if (state == 'COMPLETADO' &&
+                      widget.repository.session.user != null)
+                    TextButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => EvolutionScreen(
+                            widget.repository.session,
+                            sessionId: current['id'] as int,
+                          ),
+                        ),
+                      ),
+                      child: Text(s.albumTrainingMemory),
+                    ),
                 ],
               ),
             ),
@@ -467,6 +529,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   Widget setTile(Json current, Json exercise, int number, AppLocalizations s) {
     final records = (exercise['registros'] as List).cast<Json>();
     final record = records.where((r) => r['numero'] == number).firstOrNull;
+    final path =
+        'sesiones/${current['id']}/ejercicios/${exercise['id']}/series/$number';
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(
@@ -476,7 +540,28 @@ class _WorkoutScreenState extends State<WorkoutScreen>
       subtitle: Text(
         record == null ? s.trainflow_pending : setDetails(record, s),
       ),
-      trailing: const Icon(Icons.edit_outlined),
+      trailing: (exercise['series'] as int) > 1
+          ? IconButton(
+              tooltip: s.trainRemoveSet,
+              icon: const Icon(Icons.remove_circle_outline),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      if (record != null &&
+                          !await confirm(context, s.trainConfirmRemoveSet)) {
+                        return;
+                      }
+                      if (!mounted) return;
+                      await run(() async {
+                        final result = await widget.repository.object(
+                          path,
+                          method: 'DELETE',
+                        );
+                        if (mounted) accept(result);
+                      });
+                    },
+            )
+          : const Icon(Icons.edit_outlined),
       onTap: busy
           ? null
           : () async {
@@ -485,29 +570,214 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 builder: (_) => SetEditor(record, exercise['unidad'] as String),
               );
               if (!mounted || result == null) return;
+              final wasComplete = allSetsRecorded(current);
+              var celebrate = false;
               await run(() async {
                 final updated = await widget.repository.object(
-                  'sesiones/${current['id']}/ejercicios/${exercise['id']}/series/$number',
+                  path,
                   method: 'PUT',
                   body: result,
                 );
                 if (!mounted) return;
                 accept(updated);
-                if (record == null && updated['estado'] == 'EN_PROGRESO') {
-                  final hasPending = (updated['ejercicios'] as List)
-                      .cast<Json>()
-                      .any(
-                        (item) =>
-                            (item['registros'] as List).length <
-                            (item['series'] as int),
-                      );
+                celebrate = !wasComplete && allSetsRecorded(updated);
+                if (celebrate ||
+                    (record == null && updated['estado'] == 'EN_PROGRESO')) {
                   startRest(
                     current['id'] as int,
-                    hasPending ? exercise['descanso'] as int : 0,
+                    celebrate ? -1 : (exercise['descanso'] as int? ?? 0),
                   );
                 }
               });
+              if (!mounted) return;
+              if (celebrate) {
+                await showCelebration(s);
+              } else if (record == null && rest != null) {
+                await showRestDialog(s, exercise['nombre'] as String);
+              }
             },
+    );
+  }
+
+  void updateRest(VoidCallback action) {
+    setState(action);
+    restChanges.value++;
+  }
+
+  Future<void> showRestDialog(
+    AppLocalizations s,
+    String currentExercise,
+  ) async {
+    if (rest == null) return;
+    final exercises = (session?['ejercicios'] as List? ?? []).cast<Json>();
+    final next = [
+      for (final exercise in exercises)
+        for (var number = 1; number <= (exercise['series'] as int); number++)
+          if (!(exercise['registros'] as List).cast<Json>().any(
+            (record) => record['numero'] == number,
+          ))
+            (exercise['nombre'] as String, number),
+    ].firstOrNull;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialog) => ValueListenableBuilder<int>(
+        valueListenable: restChanges,
+        builder: (context, _, _) {
+          final countdown = rest;
+          final timeLeft =
+              countdown?.deadline?.difference(widget.now()) ??
+              countdown?.paused ??
+              Duration.zero;
+          final remaining = timeLeft.isNegative
+              ? 0
+              : (timeLeft.inMilliseconds / 1000).ceil();
+          return AlertDialog(
+            scrollable: true,
+            title: Text(s.trainRestAfterSet),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(currentExercise),
+                if (next != null)
+                  Text(
+                    '${s.trainRestNext}: ${next.$1} · ${s.trainSetNumber(next.$2)}',
+                  ),
+                const SizedBox(height: 16),
+                if (countdown == null || remaining == 0) ...[
+                  Text(s.trainRestDone),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: Text(s.skipRest),
+                  ),
+                ] else ...[
+                  CircularProgressIndicator(
+                    value: (remaining / countdown.seconds).clamp(0.0, 1.0),
+                  ),
+                  Text(
+                    '${s.trainRestTimer} · ${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}',
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: () => adjustRest(60),
+                        child: const Text('+1 min'),
+                      ),
+                      TextButton(
+                        onPressed: countdown.seconds < 240
+                            ? null
+                            : () => adjustRest(-60),
+                        child: const Text('−1 min'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => updateRest(() {
+                          final now = widget.now();
+                          final deadline = countdown.deadline;
+                          final paused =
+                              deadline?.difference(now) ?? countdown.paused;
+                          widget.repository.rest = (
+                            session: countdown.session,
+                            seconds: countdown.seconds,
+                            deadline: deadline == null ? now.add(paused) : null,
+                            paused: paused,
+                          );
+                          syncTicker();
+                        }),
+                        child: Text(
+                          countdown.deadline == null
+                              ? s.resumeRest
+                              : s.pauseRest,
+                        ),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => updateRest(
+                          () => startRest(countdown.session, countdown.seconds),
+                        ),
+                        child: Text(s.restartRest),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: Text(s.skipRest),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (mounted) updateRest(() => startRest(0, -1));
+  }
+
+  Future<void> showCelebration(AppLocalizations s) async {
+    final name = widget.athleteName?.trim() ?? '';
+    var sending = false;
+    var saveFailed = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => PopScope(
+          canPop: !sending,
+          child: AlertDialog(
+            icon: const Icon(Icons.celebration_outlined),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    name.isEmpty
+                        ? s.trainRoutineComplete
+                        : s.trainCelebrateName(name),
+                  ),
+                ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(dialogContext)
+                      .closeButtonTooltip,
+                  onPressed: sending
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(s.trainCelebrateMessage),
+                if (sending) const LinearProgressIndicator(),
+                if (saveFailed) Text(s.trainflow_saveError),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: sending ? null : () => Navigator.pop(dialogContext),
+                child: Text(s.trainKeepEditing),
+              ),
+              FilledButton(
+                onPressed: sending
+                    ? null
+                    : () async {
+                        refresh(() {
+                          sending = true;
+                          saveFailed = false;
+                        });
+                        await close('COMPLETADO', ask: false);
+                        if (!dialogContext.mounted) return;
+                        refresh(() {
+                          sending = false;
+                          saveFailed = session?['estado'] != 'COMPLETADO';
+                        });
+                        if (!saveFailed) Navigator.pop(dialogContext);
+                      },
+                child: Text(s.trainSaveRoutine),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -521,6 +791,7 @@ String setDetails(
     '${record['repeticiones']} ${s.trainflow_reps}',
   if (record['carga'] != null)
     '${record['carga']} ${lowercaseUnit ? record['unidad'].toString().toLowerCase() : record['unidad']}',
+  if (record['rir'] != null) 'RIR: ${record['rir']}',
   if (record['duracion'] != null) '${record['duracion']} s',
 ].join(' · ');
 
@@ -540,7 +811,6 @@ class _SetEditorState extends State<SetEditor> {
       {...drop, 'unidad': drop['unidad'] ?? widget.unit},
   ];
   final form = GlobalKey<FormState>();
-  bool invalid = false;
 
   void submit() {
     if (!form.currentState!.validate()) return;
@@ -553,20 +823,12 @@ class _SetEditorState extends State<SetEditor> {
               'unidad',
               'duracion',
               'notas',
+              if (identical(item, values.first)) 'rir',
             ])
               key: key == 'unidad' && item['carga'] == null ? null : item[key],
           },
         )
         .toList();
-    if (payload.any(
-      (v) =>
-          v['repeticiones'] == null &&
-          v['duracion'] == null &&
-          ((v['carga'] as num?) ?? 0) <= 0,
-    )) {
-      setState(() => invalid = true);
-      return;
-    }
     Navigator.pop(context, {
       ...payload.first,
       'segmentos': payload.skip(1).toList(),
@@ -601,33 +863,40 @@ class _SetEditorState extends State<SetEditor> {
                         ),
                       ),
                     for (final (key, label, max) in [
-                      ('repeticiones', s.trainflow_reps, 1000),
+                      ('repeticiones', s.trainflow_reps, 50),
                       ('carga', s.trainflow_weight, 999999.99),
+                      if (i == 0) ('rir', 'RIR', 10),
                       ('duracion', s.trainflow_durationSeconds, 86400),
                     ])
                       TextFormField(
                         initialValue: values[i][key]?.toString(),
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                        keyboardType: TextInputType.numberWithOptions(
+                          decimal: key == 'carga',
                         ),
                         decoration: InputDecoration(labelText: label),
                         validator: (text) {
-                          if (text!.trim().isEmpty) return null;
+                          final input = text!.trim();
+                          if (input.isEmpty) {
+                            return key == 'carga' || key == 'repeticiones'
+                                ? s.trainflow_invalidSet
+                                : null;
+                          }
+                          final pattern = key == 'carga'
+                              ? RegExp(r'^\d+(?:[.,]\d{1,2})?$')
+                              : RegExp(r'^\d+$');
                           final parsed = key == 'carga'
-                              ? double.tryParse(
-                                  text.trim().replaceAll(',', '.'),
-                                )
-                              : int.tryParse(text.trim());
-                          return parsed == null ||
-                                  !parsed.isFinite ||
-                                  parsed < (key == 'carga' ? 0 : 1) ||
-                                  parsed > max ||
-                                  (key == 'carga' &&
-                                      (parsed * 100 - (parsed * 100).round())
-                                              .abs() >
-                                          0.000001)
-                              ? s.profileRequired
-                              : null;
+                              ? double.tryParse(input.replaceAll(',', '.'))
+                              : int.tryParse(input);
+                          final min = key == 'carga' || key == 'rir' ? 0 : 1;
+                          if (pattern.hasMatch(input) &&
+                              parsed != null &&
+                              parsed >= min &&
+                              parsed <= max) {
+                            return null;
+                          }
+                          return key == 'repeticiones'
+                              ? s.trainRepsRange
+                              : s.trainInvalidNumber;
                         },
                         onChanged: (text) => values[i][key] = key == 'carga'
                             ? double.tryParse(text.trim().replaceAll(',', '.'))
@@ -651,7 +920,6 @@ class _SetEditorState extends State<SetEditor> {
                   ],
                 ),
               ),
-            if (invalid) Text(s.trainflow_invalidSet),
             TextButton(
               onPressed: values.length >= 64
                   ? null

@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:intl/intl.dart';
+
 import 'reminders.dart';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/fittrack_theme.dart';
+import '../../core/muscle_icon.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
 import '../training/training_repository.dart';
@@ -180,65 +182,7 @@ class _InboxState extends State<Inbox> {
         if (error) Text(s.trainflow_loadError),
         if (data != null && rows.isEmpty) Text(s.catalogfinal_noNotifications),
         for (final item in {for (final row in rows) row['id']: row}.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: FittrackPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${category(s, item['tipo'])} · ${item['leida'] == true ? s.catalogfinal_read : s.catalogfinal_unread}',
-                  ),
-                  if (decodePeriodSummary(item['resumenPeriodo'])
-                      case final Json summary) ...[
-                    Text(
-                      summary['tipo'] == 'semanaCerrada'
-                          ? s.periodWeeklyNotice
-                          : s.periodMonthlyNotice,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text('${summary['inicio']} – ${summary['fin']}'),
-                    Text(
-                      '${s.progressmetrics_completados}: ${summary['sesiones']} · ${s.periodActiveDays}: ${summary['dias']}',
-                    ),
-                    Text('${s.periodPrevious}: ${summary['anteriores']}'),
-                    PeriodSignals(summary['señales']),
-                  ] else ...[
-                    Text(
-                      item['inicioRachaRecuperacion'] != null
-                          ? s.periodRecoveryTitle
-                          : item['titulo'] as String,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      item['inicioRachaRecuperacion'] != null
-                          ? s.periodRecoveryMessage
-                          : item['mensaje'] as String,
-                    ),
-                  ],
-                  Text(item['fecha'] as String),
-                  Wrap(
-                    children: [
-                      if (item['leida'] != true)
-                        TextButton(
-                          onPressed: busy
-                              ? null
-                              : () => load(
-                                  mark: 'notificaciones/${item['id']}/lectura',
-                                ),
-                          child: Text(s.catalogfinal_markRead),
-                        ),
-                      if (item['contexto'] == '/app/progreso')
-                        TextButton(
-                          onPressed: widget.onProgress,
-                          child: Text(s.catalogfinal_openContext),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
+          noticeTile(item, s),
         if (data != null)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -263,13 +207,122 @@ class _InboxState extends State<Inbox> {
     );
   }
 
+  Widget noticeTile(Json item, AppLocalizations s) {
+    final trend = decodeNoticeData(item['tendencia']);
+    final summary = decodePeriodSummary(item['resumenPeriodo']);
+    final title = summary != null
+        ? (summary['tipo'] == 'semanaCerrada'
+              ? s.periodWeeklyNotice
+              : s.periodMonthlyNotice)
+        : item['inicioRachaRecuperacion'] != null
+        ? s.periodRecoveryTitle
+        : (s.localeName == 'en' ? (trend?['ejercicioEn']) : null) ??
+              trend?['ejercicio'] ??
+              item['titulo'] ??
+              '';
+    final tone = switch (item['tipo']) {
+      'PROGRESO' => (Colors.green, Icons.trending_up),
+      'POSIBLE_ESTANCAMIENTO' ||
+      'DESCENSO' => (Colors.red, Icons.trending_down),
+      _ => (Colors.blue, Icons.info_outline),
+    };
+    final read = item['leida'] == true;
+    final rawDate = item['fecha']?.toString() ?? '';
+    final parsed = DateTime.tryParse(rawDate)?.toLocal();
+    final date = parsed == null
+        ? rawDate
+        : DateFormat.yMd(s.localeName).add_Hms().format(parsed);
+    final kind = category(s, item['tipo']);
+    return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: tone.$1, width: 2),
+      ),
+      child: ListTile(
+        leading: Icon(tone.$2),
+        title: Text(title.toString()),
+        subtitle: Text(
+          '$kind · ${read ? s.catalogfinal_read : s.catalogfinal_unread}\n$date',
+        ),
+        onTap: () {
+          showDialog<void>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              scrollable: true,
+              title: Row(
+                children: [
+                  Expanded(child: Text(title.toString())),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(dialogContext)
+                        .closeButtonTooltip,
+                    onPressed: () => Navigator.pop(dialogContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              content: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(kind),
+                  if (trend?['codigo'] != null) MuscleIcon(trend!['codigo']),
+                  Text(
+                    item['inicioRachaRecuperacion'] != null
+                        ? s.periodRecoveryMessage
+                        : item['mensaje']?.toString() ?? '',
+                  ),
+                  if (trend?['inicio'] != null && trend?['fin'] != null)
+                    Text('${trend!['inicio']} – ${trend['fin']}'),
+                  if (trend?['antes'] != null && trend?['despues'] != null)
+                    Text(
+                      '${s.periodPrevious} ${trend!['antes']} · ${trend['despues']}',
+                    ),
+                  if (summary != null) ...[
+                    Text('${summary['inicio']} – ${summary['fin']}'),
+                    Text(
+                      '${s.progressmetrics_completados}: ${summary['sesiones']} · ${s.periodActiveDays}: ${summary['dias']}',
+                    ),
+                    PeriodSignals(summary['señales']),
+                  ],
+                  Text(date),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: Text(
+                    MaterialLocalizations.of(dialogContext).closeButtonLabel,
+                  ),
+                ),
+              ],
+            ),
+          );
+          if (!read) load(mark: 'notificaciones/${item['id']}/lectura');
+        },
+      ),
+    );
+  }
+
   String category(AppLocalizations s, Object? type) => switch (type) {
     'PROGRESO' => s.notice_PROGRESO,
+    'POSIBLE_ESTANCAMIENTO' => s.noticePlateau,
+    'DESCENSO' => s.noticeDecline,
     'FRECUENCIA' => s.notice_FRECUENCIA,
     'ADHERENCIA' => s.notice_ADHERENCIA,
     'RECORDATORIO' => s.notice_RECORDATORIO,
     _ => s.notice_SISTEMA,
   };
+}
+
+Json? decodeNoticeData(Object? raw) {
+  if (raw is Json) return raw;
+  if (raw is! String) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    return decoded is Json ? decoded : null;
+  } on FormatException {
+    return null;
+  }
 }
 
 Json? decodePeriodSummary(Object? raw) {

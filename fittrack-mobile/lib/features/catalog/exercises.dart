@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/fittrack_theme.dart';
+import '../../core/muscle_icon.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
 import '../auth/auth_repository.dart';
@@ -217,7 +218,7 @@ class _ExercisesState extends State<Exercises> {
                 for (final item in rows)
                   Card(
                     child: ListTile(
-                      leading: const Icon(Icons.fitness_center),
+                      leading: MuscleIcon(item['icono']),
                       title: Text(item['nombre'] as String),
                       subtitle: Text(
                         [

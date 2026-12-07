@@ -43,14 +43,18 @@ class TrainingToday {
   TrainingToday.fromJson(Json json)
     : state = json['estado'] as String,
       minutes = json['minutosEstimados'] as int?,
-      routine = json['rutina'] as Json?;
+      routine = (json['rutina'] ?? json['completado']) as Json?,
+      streak = (json['racha'] as int?) ?? 0;
 
   final String state;
   final int? minutes;
+  final int streak;
   final Json? routine;
 
   String? get name => routine?['nombre'] as String?;
   String? get muscles => routine?['musculos'] as String?;
+  List<Json> get muscleGroups =>
+      (((routine?['resumen'] as Json?)?['grupos'] as List?) ?? []).cast<Json>();
   List<String> exercises(String language) =>
       ((routine?['ejercicios'] as List?) ?? const [])
           .cast<Json>()

@@ -7,6 +7,7 @@ class ProfileViewModel extends ChangeNotifier {
 
   final ProfileRepository repository;
   Profile? profile;
+  Uint8List? photo;
   bool loading = false;
   bool failed = false;
   bool deferred = false;
@@ -33,6 +34,29 @@ class ProfileViewModel extends ChangeNotifier {
     failed = false;
     if (!_disposed) notifyListeners();
     return result;
+  }
+
+  Future<void> loadPhoto() async {
+    try {
+      final session = repository.session;
+      photo = await session.authorized(session.repository.api.profilePhoto);
+      if (!_disposed) notifyListeners();
+    } catch (_) {
+      // The default avatar can still be displayed.
+    }
+  }
+
+  Future<void> updatePhoto({Uint8List? bytes, bool remove = false}) async {
+    final session = repository.session;
+    await session.authorized(
+      (token) => session.repository.api.profilePhoto(
+        token,
+        photo: bytes,
+        remove: remove,
+      ),
+    );
+    photo = remove ? null : bytes;
+    if (!_disposed) notifyListeners();
   }
 
   void defer() {

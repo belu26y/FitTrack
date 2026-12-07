@@ -67,6 +67,9 @@ void main() {
       if (path != 'usuarios/login') {
         expect(request.headers['authorization'], 'Bearer access');
       }
+      if (path == 'plan-actual') {
+        expect(request.url.queryParameters['zona'], 'America/La_Paz');
+      }
       final body = switch (path) {
         'usuarios/login' => {
           'accessToken': 'access',
@@ -113,6 +116,7 @@ void main() {
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
       ReminderScheduler.device,
       (call) async {
+        if (call.method == 'timeZone') return 'America/La_Paz';
         calls.add(call);
         return null;
       },

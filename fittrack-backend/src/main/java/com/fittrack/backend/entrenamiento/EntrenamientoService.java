@@ -36,6 +36,13 @@ public class EntrenamientoService {
         return resumen;
     }
     public Map<String,Object> current(long u) { return repository.withPreviousSets(u, repository.current(u)); }
+    public List<Map<String,Object>> personalRecords(long u) { return repository.personalRecords(u); }
+    public Map<String,Object> constancy(long u,String zone,LocalDate month) {
+        var today = date(zone);
+        var start = (month == null ? today : month).withDayOfMonth(1);
+        if (start.isAfter(today) || start.isBefore(LocalDate.of(1900,1,1))) throw EntrenamientoRepository.invalid();
+        return repository.constancy(u,today,start,zone);
+    }
     @Transactional public Map<String,Object> start(long u,String zone,String idioma) {
         if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid();
         return repository.withPreviousSets(u, repository.start(u,date(zone),zone,"en".equals(idioma)));

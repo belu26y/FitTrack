@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/fittrack_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -37,12 +40,91 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int? days;
   bool failed = false;
   bool saving = false;
+  bool photoBusy = false;
   int? saveError;
 
   @override
   void initState() {
     super.initState();
     load();
+    widget.model.loadPhoto();
+  }
+
+  Future<void> changePhoto({bool remove = false}) async {
+    final s = AppLocalizations.of(context)!;
+    setState(() => photoBusy = true);
+    try {
+      if (remove) {
+        await widget.model.updatePhoto(remove: true);
+        return;
+      }
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        requestFullMetadata: false,
+      );
+      if (!mounted || file == null) return;
+      if (await file.length() > 5 * 1024 * 1024) {
+        throw const FormatException();
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      const png = [137, 80, 78, 71, 13, 10, 26, 10];
+      if (bytes.length < 8 ||
+          !(bytes[0] == 255 && bytes[1] == 216) &&
+              !List.generate(
+                8,
+                (i) => bytes[i] == png[i],
+              ).every((match) => match)) {
+        throw const FormatException();
+      }
+      final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+      try {
+        final image = await ui.ImageDescriptor.encoded(buffer);
+        try {
+          if (image.width > 4096 ||
+              image.height > 4096 ||
+              image.width * image.height > 12000000) {
+            throw const FormatException();
+          }
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        buffer.dispose();
+      }
+      if (!mounted) return;
+      final save = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(s.profilePhoto),
+          scrollable: true,
+          content: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            height: 220,
+            cacheWidth: 440,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(s.trainex_cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(s.profilePhotoSave),
+            ),
+          ],
+        ),
+      );
+      if (save == true && mounted) await widget.model.updatePhoto(bytes: bytes);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.profilePhotoError)));
+      }
+    } finally {
+      if (mounted) setState(() => photoBusy = false);
+    }
   }
 
   @override
@@ -90,6 +172,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       double.tryParse(value.trim().replaceAll(',', '.'));
 
   bool validDecimal(String value, int min, int max) {
+    if (!RegExp(r'^\d+(?:[.,]\d{1,2})?$').hasMatch(value.trim())) {
+      return false;
+    }
     final parsed = decimal(value);
     return parsed != null &&
         parsed.isFinite &&
@@ -227,6 +312,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         Text(s.profileIntro),
+        ListenableBuilder(
+          listenable: widget.model,
+          builder: (context, _) {
+            final photo = widget.model.photo;
+            return Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                CircleAvatar(
+                  backgroundImage: photo == null ? null : MemoryImage(photo),
+                  child: photo == null
+                      ? const Icon(Icons.person_outline)
+                      : null,
+                ),
+                TextButton(
+                  onPressed: photoBusy ? null : () => changePhoto(),
+                  child: Text(
+                    photo == null ? s.profilePhoto : s.profilePhotoChange,
+                  ),
+                ),
+                if (photo != null)
+                  TextButton(
+                    onPressed: photoBusy
+                        ? null
+                        : () => changePhoto(remove: true),
+                    child: Text(s.profilePhotoRemove),
+                  ),
+              ],
+            );
+          },
+        ),
         const SizedBox(height: 20),
         if (failed) ...[
           Text(s.profileLoadError),

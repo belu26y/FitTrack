@@ -37,6 +37,37 @@ class FittrackApi {
 
   bool get configured => _base != null;
 
+  Future<Uint8List?> profilePhoto(
+    String token, {
+    Uint8List? photo,
+    bool remove = false,
+  }) async {
+    final base = _base;
+    if (base == null) throw const ApiFailure(0);
+    final uri = base.replace(
+      path: '${base.path.replaceFirst(RegExp(r'/+$'), '')}/api/v1/perfil/foto',
+    );
+    final http.BaseRequest request;
+    if (photo != null) {
+      request = http.MultipartRequest('PUT', uri)
+        ..files.add(
+          http.MultipartFile.fromBytes('archivo', photo, filename: 'foto'),
+        );
+    } else {
+      request = http.Request(remove ? 'DELETE' : 'GET', uri);
+    }
+    request.followRedirects = false;
+    request.headers['Authorization'] = 'Bearer $token';
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 15));
+    if (response.statusCode == 204) return null;
+    if (response.statusCode == 200 && !remove && photo == null)
+      return response.bodyBytes;
+    throw ApiFailure(response.statusCode);
+  }
+
   Future<void> wakeRoutineService() async {
     if (_base?.host != 'fittrack-backend-126q.onrender.com') return;
     try {

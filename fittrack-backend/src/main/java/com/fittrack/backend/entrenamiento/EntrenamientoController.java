@@ -31,6 +31,12 @@ public class EntrenamientoController {
     @PutMapping("/plan-actual") public ResponseEntity<?> plan(@AuthenticationPrincipal UsuarioResumen u,@Valid @RequestBody Plan p,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.savePlan(u.idUsuario(),p,zona)); }
     @GetMapping("/entrenamiento-hoy") public ResponseEntity<?> today(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.today(u.idUsuario(),zona)); }
     @GetMapping("/sesiones/actual") public ResponseEntity<?> current(@AuthenticationPrincipal UsuarioResumen u) { return ok(service.current(u.idUsuario())); }
+    @GetMapping("/constancia") public ResponseEntity<?> constancy(@AuthenticationPrincipal UsuarioResumen u,
+            @RequestParam(defaultValue="America/La_Paz") String zona,
+            @RequestParam(required=false) java.time.LocalDate mes) { return ok(service.constancy(u.idUsuario(),zona,mes)); }
+    @GetMapping("/records-personales") public ResponseEntity<?> personalRecords(@AuthenticationPrincipal UsuarioResumen u) {
+        return ok(service.personalRecords(u.idUsuario()));
+    }
     @PostMapping("/sesiones") public ResponseEntity<?> start(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona,@RequestParam(defaultValue="es") String idioma) { return ok(service.start(u.idUsuario(),zona,idioma)); }
     @GetMapping("/sesiones/{id}") public ResponseEntity<?> session(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id) { return ok(service.session(u.idUsuario(),id)); }
     @PutMapping("/sesiones/{id}/ejercicios/{exercise}/series/{number}") public ResponseEntity<?> set(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise,@PathVariable int number,@Valid @RequestBody Serie r) { return ok(service.set(u.idUsuario(),id,exercise,number,r)); }

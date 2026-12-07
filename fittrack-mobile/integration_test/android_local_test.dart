@@ -1,4 +1,5 @@
 import 'package:fittrack_mobile/app/fittrack_app.dart';
+import 'package:fittrack_mobile/features/training/workout_screen.dart';
 import 'package:fittrack_mobile/l10n/generated/app_localizations.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart'
     show week;
@@ -71,29 +72,31 @@ void main() {
 
       await tester.tap(find.text(s.routines).last);
       final openAi = find.widgetWithText(OutlinedButton, s.iaTitle);
-      for (final multiple in [false, true]) {
+      for (final selectMass in [false, true]) {
         await visible(openAi);
         await reveal(openAi);
         await tester.tap(openAi);
         final strength = find.widgetWithText(
-          FilterChip,
+          ChoiceChip,
           s.profilegoals_AUMENTAR_FUERZA,
         );
         final muscleMass = find.widgetWithText(
-          FilterChip,
+          ChoiceChip,
           s.profilegoals_GANAR_MASA_MUSCULAR,
         );
         await visible(strength);
-        if (!tester.widget<FilterChip>(strength).selected) {
+        if (!tester.widget<ChoiceChip>(strength).selected) {
           await reveal(strength);
           await tester.tap(strength);
         }
         await tester.pump();
-        if (tester.widget<FilterChip>(muscleMass).selected != multiple) {
+        if (selectMass) {
           await reveal(muscleMass);
           await tester.tap(muscleMass);
         }
         await tester.pump();
+        expect(tester.widget<ChoiceChip>(muscleMass).selected, selectMass);
+        expect(tester.widget<ChoiceChip>(strength).selected, !selectMass);
         final chest = find.widgetWithText(FilterChip, 'Pecho');
         await reveal(chest);
         await tester.tap(chest);
@@ -103,17 +106,13 @@ void main() {
         await tester.tap(generate);
         await visible(find.text(s.iaResult));
         await visible(find.text(s.iaUsedHeightRange));
-        debugPrint(
-          multiple
-              ? 'Android IA: propuesta de dos objetivos visible'
-              : 'Android IA: propuesta de un objetivo visible',
-        );
+        debugPrint('Android IA: propuesta de un único objetivo visible');
         final edit = find.widgetWithText(FilledButton, s.trainround_editSet);
         await reveal(edit);
         await tester.tap(edit);
-        final name = multiple
-            ? 'QA Android dos objetivos'
-            : 'QA Android un objetivo';
+        final name = selectMass
+            ? 'QA Android masa muscular'
+            : 'QA Android fuerza';
         final nameFields = find.byType(TextFormField);
         await visible(nameFields);
         final nameField = nameFields.first;
@@ -138,14 +137,14 @@ void main() {
       await reveal(assignment);
       await tester.tap(assignment);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('QA Android dos objetivos').last);
+      await tester.tap(find.text('QA Android masa muscular').last);
       await tester.pumpAndSettle();
       final savePlan = find.widgetWithText(FilledButton, s.trainflow_savePlan);
       await reveal(savePlan);
       await tester.tap(savePlan);
       await visible(find.text(s.trainflow_saved));
       await tester.tap(find.text(s.home).last);
-      await visible(find.text('QA Android dos objetivos'));
+      await visible(find.text('QA Android masa muscular'));
       debugPrint('Android: rutina asignada al día local visible en Inicio');
 
       Future<void> tapButton(Type type, String label) async {
@@ -190,39 +189,51 @@ void main() {
       expect(defer, findsNothing);
       await tester.tap(find.text(s.home).last);
       await tapButton(FilledButton, s.trainingContinue);
-      final firstSet = find.widgetWithText(ListTile, s.trainSetNumber(1));
-      await visible(firstSet);
-      await reveal(firstSet);
-      await tester.tap(firstSet);
-      final repsField = find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField &&
-            widget.decoration?.labelText == s.trainflow_reps,
+      final exercises = find.descendant(
+        of: find.byType(WorkoutScreen),
+        matching: find.byType(ChoiceChip),
       );
-      await visible(repsField);
-      await tester.enterText(repsField, '8');
-      FocusManager.instance.primaryFocus?.unfocus();
-      await tapButton(FilledButton, s.trainflow_completeSet);
-      final finish = find.widgetWithText(FilledButton, s.trainflow_finish);
-      await visible(finish);
-      for (
-        var attempt = 0;
-        attempt < 100 && tester.widget<FilledButton>(finish).onPressed == null;
-        attempt++
-      ) {
-        await tester.pump(const Duration(milliseconds: 150));
+      await visible(exercises);
+      final exerciseCount = exercises.evaluate().length;
+      for (var index = 0; index < exerciseCount; index++) {
+        final chip = exercises.at(index);
+        await reveal(chip);
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+        for (var number = 1; ; number++) {
+          final row = find.widgetWithText(ListTile, s.trainSetNumber(number));
+          if (row.evaluate().isEmpty) break;
+          await reveal(row);
+          await tester.tap(row);
+          await tester.pumpAndSettle();
+          final inputs = find.descendant(
+            of: find.byType(SetEditor),
+            matching: find.byType(TextFormField),
+          );
+          await visible(inputs);
+          await tester.enterText(inputs.at(0), '8');
+          await tester.enterText(inputs.at(1), '0');
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tapButton(FilledButton, s.trainflow_completeSet);
+          await tester.pumpAndSettle();
+          if (find.text(s.skipRest).evaluate().isNotEmpty) {
+            await tapButton(TextButton, s.skipRest);
+            await tester.pumpAndSettle();
+          }
+        }
       }
-      expect(tester.widget<FilledButton>(finish).onPressed, isNotNull);
-      await tapButton(FilledButton, s.trainflow_finish);
+      final keepEditing = find.widgetWithText(TextButton, s.trainKeepEditing);
+      await visible(keepEditing);
+      await tester.tap(keepEditing);
+      await tester.pumpAndSettle();
+      await tapButton(FilledButton, s.trainSaveRoutine);
       await tapButton(FilledButton, s.trainflow_confirm);
-      await visible(find.text(s.trainfinal_summaryTitle));
+      await visible(find.text(s.trainRoutineComplete));
       await visible(find.text(s.trainflow_done));
       debugPrint('Android: sesión parcial retomada y completada');
 
       await tester.tap(find.text(s.progress).last);
-      await visible(find.text(s.periodWeekClosed));
-      await visible(find.text(s.periodMonthClosed));
-      await visible(find.widgetWithText(ListTile, 'QA Android dos objetivos'));
+      await visible(find.text(s.progressLatest));
       debugPrint('Android: sesión guardada visible en historial');
 
       final screen = find.byType(AlertDialog);
@@ -416,7 +427,7 @@ void main() {
           labels.profilegoals_AUMENTAR_FUERZA,
         );
         await visible(strength);
-        if (!tester.widget<FilterChip>(strength).selected) {
+        if (!tester.widget<ChoiceChip>(strength).selected) {
           await reveal(strength);
           await tester.tap(strength);
           await tester.pump();

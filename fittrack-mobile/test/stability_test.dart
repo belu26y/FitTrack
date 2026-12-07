@@ -121,6 +121,8 @@ void main() {
             case '/api/v1/sesiones/3/ejercicios/5/series/2':
               expect(request.method, 'PUT');
               expect(jsonDecode(request.body)['repeticiones'], 6);
+              expect(jsonDecode(request.body)['carga'], 0);
+              expect(jsonDecode(request.body)['rir'], 0);
               return reply({
                 'id': 3,
                 'nombre': 'Rutina',
@@ -146,6 +148,7 @@ void main() {
         'https://fittrack.example.invalid',
       );
 
+      var now = DateTime(2026, 12, 7);
       Future<void> open() async {
         final model = SessionViewModel(AuthRepository(api), storage);
         addTearDown(model.dispose);
@@ -164,6 +167,7 @@ void main() {
                   TrainingRepository(model),
                   onPlan: () {},
                   onHome: () {},
+                  now: () => now,
                 ),
               ),
             ),
@@ -211,17 +215,48 @@ void main() {
           )
           .first;
       expect(tester.widget<TextFormField>(input).initialValue, isEmpty);
-      await tester.enterText(input, '6');
-      await tester.tap(
-        find.widgetWithText(FilledButton, strings.trainflow_completeSet),
+      final fields = find.descendant(
+        of: find.byType(SetEditor),
+        matching: find.byType(TextFormField),
       );
+      final submit = find.widgetWithText(
+        FilledButton,
+        strings.trainflow_completeSet,
+      );
+      await tester.enterText(input, '51');
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text(strings.trainRepsRange), findsOneWidget);
+      expect(find.text(strings.trainflow_invalidSet), findsOneWidget);
+      await tester.enterText(input, '6');
+      await tester.enterText(fields.at(1), '0e0');
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+      expect(find.text(strings.trainInvalidNumber), findsOneWidget);
+      await tester.enterText(fields.at(1), '0,00');
+      await tester.enterText(fields.at(2), '0');
+      await tester.tap(submit);
       await tester.pumpAndSettle();
       expect(find.textContaining('40 kg'), findsOneWidget);
       final pause = find.text(strings.pauseRest);
       await tester.ensureVisible(pause);
+      expect(find.text('${strings.trainRestTimer} · 3:00'), findsOneWidget);
+      now = now.add(const Duration(seconds: 10));
+      await tester.pump(const Duration(milliseconds: 250));
       await tester.tap(pause);
       await tester.pump();
       expect(find.text(strings.resumeRest), findsOneWidget);
+      await tester.tap(find.text('+1 min'));
+      await tester.pump();
+      expect(find.text('${strings.trainRestTimer} · 3:50'), findsOneWidget);
+      await tester.tap(find.text('−1 min'));
+      await tester.pump();
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, '−1 min'))
+            .onPressed,
+        isNull,
+      );
       await tester.tap(find.text(strings.skipRest));
       await tester.pump();
       expect(find.text(strings.resumeRest), findsNothing);

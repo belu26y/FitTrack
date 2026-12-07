@@ -253,6 +253,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 else if (selected == 2 && shortcut == null)
                   WorkoutScreen(
                     training,
+                    athleteName: profile.profile?.name,
                     onPlan: () => select(1),
                     onHome: () => select(0),
                   )

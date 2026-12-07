@@ -185,6 +185,61 @@ class FinalPostgresTests {
             .andExpect(jsonPath("$.ejercicios[0].realizado").value(replacement))
             .andExpect(jsonPath("$.ejercicios[0].registrosAnteriores").isEmpty());
     }
+
+    @Test void constanciaRespetaMesDescansoYCuenta() throws Exception {
+        var repo=context.getBean(EntrenamientoRepository.class);
+        var first=LocalDate.of(2026,1,1);
+        var today=first.plusDays(4);
+        jdbc.update("UPDATE usuarios SET fecha_creacion=? WHERE id_usuario=?",
+            first.atStartOfDay(ZONA_RACHA).toOffsetDateTime(),user);
+        long plan=jdbc.queryForObject("""
+            INSERT INTO planes_entrenamiento(id_usuario,nombre,fecha_inicio) VALUES (?,'Calendario',?) RETURNING id_plan
+            """,Long.class,user,first);
+        jdbc.update("INSERT INTO plan_dias(id_plan,dia_semana,es_descanso) VALUES (?,'VIERNES',true)",plan);
+        for (var fecha : List.of(first,first.plusDays(2))) {
+            var inicio=fecha.atTime(10,0).atZone(ZONA_RACHA).toOffsetDateTime();
+            long sesion=sesionRacha(user,fecha,"COMPLETADO",inicio,ZONA_RACHA.getId());
+            jdbc.update("UPDATE sesiones_entrenamiento SET finalizado_en=? WHERE id_sesion=?",inicio.plusMinutes(1),sesion);
+        }
+        var calendario=context.getBean(tools.jackson.databind.ObjectMapper.class)
+            .valueToTree(repo.constancy(user,today,first,ZONA_RACHA.getId()));
+        assertEquals(2,calendario.path("mejor").asInt());
+        assertEquals(0,calendario.path("actual").asInt());
+        assertEquals("COMPLETADO",calendario.path("dias").get(0).path("estado").asText());
+        assertEquals("DESCANSO",calendario.path("dias").get(1).path("estado").asText());
+        assertEquals("FUTURO",calendario.path("dias").get(5).path("estado").asText());
+        mvc.perform(get("/api/v1/constancia").param("mes","2026-01-01")
+            .header("Authorization",bearer(createUser())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.dias[0].estado").value("SIN_REGISTRO"));
+    }
+
+    @Test void recordsComparanUnidadesYExcluyenSesionesAbiertasYOtrasCuentas() throws Exception {
+        var today=LocalDate.now(ZONA_RACHA);
+        var repo=context.getBean(EntrenamientoRepository.class);
+        var fechas=List.of(today.minusDays(3),today.minusDays(2),today.minusDays(1),today);
+        for (int i=0;i<fechas.size();i++) {
+            var fecha=fechas.get(i);
+            var inicio=fecha.atTime(10,0).atZone(ZONA_RACHA).toOffsetDateTime();
+            long sesion=sesionRacha(user,fecha,"EN_PROGRESO",inicio,ZONA_RACHA.getId());
+            String carga=switch(i) {
+                case 0 -> "\"repeticiones\":8,\"carga\":100,\"unidad\":\"LB\"";
+                case 1 -> "\"repeticiones\":10,\"carga\":45.36,\"unidad\":\"KG\"";
+                default -> "\"repeticiones\":12,\"carga\":50,\"unidad\":\"KG\"";
+            };
+            write("PUT",seriesPath(sesion,exercise(sesion),1),"{"+carga+"}").andExpect(status().isOk());
+            if (i<3) completarRacha(sesion,fecha);
+        }
+        var records=repo.personalRecords(user);
+        var carga=records.stream().filter(r -> "CARGA".equals(r.get("tipo"))).toList();
+        assertEquals(2,carga.size());
+        assertEquals(50.0,((Number)carga.getFirst().get("valor")).doubleValue());
+        assertEquals(45.36,((Number)carga.getFirst().get("anterior")).doubleValue());
+        assertTrue(records.stream().anyMatch(r -> "REPETICIONES".equals(r.get("tipo"))
+            && r.get("anterior") instanceof Number n && n.intValue()==8));
+        assertEquals(records,repo.personalRecords(user));
+        mvc.perform(get("/api/v1/records-personales").header("Authorization",bearer(createUser())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+    }
     @Test void v24EsAditivaYConservaTodasLasSeriesHistoricasSinInferirRir() throws Exception {
         assertTrue(URL.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres"));
         String schema="rir_upgrade_"+UUID.randomUUID().toString().replace("-","");

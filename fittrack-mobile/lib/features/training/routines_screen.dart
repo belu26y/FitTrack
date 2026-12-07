@@ -149,7 +149,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                             ),
                           ),
                       ],
-                      onChanged: busy
+                      onChanged: busy || plan['diaBloqueado'] == week[i]
                           ? null
                           : (id) => setState(
                               () => assignments[week[i]] = id == 0 ? null : id,
@@ -515,8 +515,8 @@ class _RoutineEditorState extends State<RoutineEditor> {
               ),
               for (final (key, label, min, max, optional) in [
                 ('series', s.trainflow_sets, 1, 50, false),
-                ('repsMin', s.trainflow_repsMin, 1, 1000, true),
-                ('repsMax', s.trainflow_repsMax, 1, 1000, true),
+                ('repsMin', s.trainflow_repsMin, 1, 50, true),
+                ('repsMax', s.trainflow_repsMax, 1, 50, true),
                 ('descanso', s.trainflow_restSeconds, 0, 3600, false),
               ])
                 TextFormField(
@@ -526,10 +526,15 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   decoration: InputDecoration(labelText: label),
                   validator: (value) {
                     if (optional && value!.trim().isEmpty) return null;
-                    final number = int.tryParse(value!.trim());
-                    return number == null || number < min || number > max
-                        ? s.profileRequired
-                        : null;
+                    final input = value!.trim();
+                    final number = int.tryParse(input);
+                    if (RegExp(r'^\d+$').hasMatch(input) &&
+                        number != null &&
+                        number >= min &&
+                        number <= max) {
+                      return null;
+                    }
+                    return optional ? s.trainRepsRange : s.trainInvalidNumber;
                   },
                   onChanged: (value) =>
                       exercise[key] = int.tryParse(value.trim()),

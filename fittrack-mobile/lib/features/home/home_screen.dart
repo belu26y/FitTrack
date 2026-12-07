@@ -2,9 +2,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/fittrack_theme.dart';
+import '../../core/muscle_icon.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
 import '../profile/profile_view_model.dart';
+import '../training/training_repository.dart';
+import 'constancy_screen.dart';
+import 'evolution_screen.dart';
+import 'personal_records_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen(
@@ -24,14 +29,18 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<TrainingToday> today;
+  late Future<List<Json>> records;
   bool continuing = false;
 
   @override
   void initState() {
     super.initState();
     today = widget.profile.repository.today();
+    records = TrainingRepository(widget.profile.repository.session)
+        .personalRecords();
     loadSession();
     widget.profile.load();
+    widget.profile.loadPhoto();
   }
 
   Future<void> loadSession() async {
@@ -51,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final theme = Theme.of(context);
       final model = widget.profile;
       final profile = model.profile;
+      final photo = model.photo;
       final name =
           [
             profile?.name,
@@ -70,13 +80,70 @@ class _HomeScreenState extends State<HomeScreen> {
               color: theme.colorScheme.primary,
             ),
           ),
-          Text(
-            s.flowHello(name),
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.flowHello(name),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              CircleAvatar(
+                radius: 27,
+                backgroundImage: photo == null ? null : MemoryImage(photo),
+                child: photo == null
+                    ? Text(name.characters.take(1).toString().toUpperCase())
+                    : null,
+              ),
+            ],
           ),
           Text(s.intro),
+          if (model.repository.session.user != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => EvolutionScreen(model.repository.session),
+                  ),
+                ),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(s.evolutionTitle),
+              ),
+            ),
+          FutureBuilder<List<Json>>(
+            future: records,
+            builder: (context, snapshot) {
+              void open() => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => PersonalRecordsScreen(
+                    TrainingRepository(model.repository.session),
+                  ),
+                ),
+              );
+              final recent = snapshot.data?.firstOrNull;
+              return Card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.emoji_events_outlined),
+                      title: Text(s.recordsTitle),
+                      subtitle: snapshot.hasData && recent == null
+                          ? Text(s.recordsEmpty)
+                          : null,
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: open,
+                    ),
+                    if (recent != null) PersonalRecordTile(recent, onTap: open),
+                  ],
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 20),
           if (model.failed) ...[
             Text(s.profileLoadError),
@@ -150,16 +217,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 20),
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 27,
-                          backgroundColor:
-                              theme.colorScheme.surfaceContainerHighest,
-                          foregroundColor: theme.colorScheme.primary,
-                          child: Text(
-                            name.characters.take(1).toString().toUpperCase(),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
                         if (profile != null &&
                             !profile.complete &&
                             model.deferred) ...[
@@ -190,14 +247,42 @@ class _HomeScreenState extends State<HomeScreen> {
                     ] else if (training == null)
                       Semantics(liveRegion: true, child: Text(s.loadingToday))
                     else ...[
+                      TextButton.icon(
+                        onPressed: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => ConstancyScreen(
+                              TrainingRepository(model.repository.session),
+                            ),
+                          ),
+                        ),
+                        icon: Icon(
+                          Icons.local_fire_department,
+                          color: training.streak > 0
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        label: Text('${s.streakCurrent} · ${training.streak}'),
+                      ),
                       if (training.state != 'RUTINA')
                         Text(switch (training.state) {
+                          'COMPLETADO' => s.trainRoutineComplete,
                           'DESCANSO' => s.today_DESCANSO,
                           _ => s.today_SIN_PLAN,
                         }, style: theme.textTheme.titleMedium),
                       if (training.name case final name?) ...[
                         Text(name, style: theme.textTheme.titleLarge),
                         if (training.muscles case final muscles?) Text(muscles),
+                        if (training.muscleGroups.isNotEmpty)
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final group in training.muscleGroups)
+                                Chip(
+                                  avatar: MuscleIcon(group['codigo']),
+                                  label: Text(group['nombre'] as String),
+                                ),
+                            ],
+                          ),
                         Text(
                           [
                             s.flowExerciseCount(exercises.length.toString()),
@@ -208,21 +293,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         for (final exercise in exercises) Text('• $exercise'),
                       ],
                       const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: FilledButton(
-                          onPressed: continuing || training.name != null
-                              ? widget.onTrain
-                              : widget.onPlan,
-                          child: Text(
-                            continuing
-                                ? s.trainingContinue
-                                : training.name != null
-                                ? s.flowStart
-                                : s.flowPlanTraining,
+                      if (training.state != 'COMPLETADO')
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton(
+                            onPressed: continuing || training.name != null
+                                ? widget.onTrain
+                                : widget.onPlan,
+                            child: Text(
+                              continuing
+                                  ? s.trainingContinue
+                                  : training.name != null
+                                  ? s.flowStart
+                                  : s.flowPlanTraining,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ],
                 ),
