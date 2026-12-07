@@ -42,6 +42,7 @@ public class EntrenamientoController {
         return ok(service.contextoIa(u, permitirSinObjetivos));
     }
     @PostMapping("/sesiones/{id}/ejercicios/{exercise}/series") public ResponseEntity<?> extra(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise) { return ok(service.extra(u.idUsuario(),id,exercise)); }
+    @DeleteMapping("/sesiones/{id}/ejercicios/{exercise}/series/{number}") public ResponseEntity<?> remove(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long id,@PathVariable long exercise,@PathVariable int number) { return ok(service.remove(u.idUsuario(),id,exercise,number)); }
     @GetMapping("/progreso/ejercicios/{exercise}/carga") public ResponseEntity<?> history(@AuthenticationPrincipal UsuarioResumen u,@PathVariable long exercise) { return ok(service.loadHistory(u.idUsuario(),exercise)); }
     @GetMapping("/progreso") public ResponseEntity<?> progress(@AuthenticationPrincipal UsuarioResumen u,@RequestParam(defaultValue="America/La_Paz") String zona) { return ok(service.progress(u.idUsuario(),zona)); }
     @GetMapping("/progreso/dashboard")

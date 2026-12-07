@@ -33,7 +33,7 @@ const results = [];
 async function run() {
   const width=1366,height=768;
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'fittrack-flow-'));
-    const chrome = spawn(process.env.FITTRACK_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
+    const chrome = spawn(process.env.FITTRACK_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--window-size=${width},${height}`, '--user-data-dir=' + profile, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'], { windowsHide: true, stdio: 'ignore' });
     let socket;
     try {
       const portFile = path.join(profile, 'DevToolsActivePort');
@@ -54,9 +54,11 @@ async function run() {
       await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
       const pointer=async selector=>{
         const query=JSON.stringify(selector);
-        await evaluate(`document.querySelector(${query}).scrollIntoView({block:'center',behavior:'instant'})`);
         const target=`const element=document.querySelector(${query}),r=element.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;`;
-        await wait(`{${target} element.contains(document.elementFromPoint(x,y))}`);
+        await wait(`{document.querySelector(${query}).scrollIntoView({block:'center',inline:'center',behavior:'instant'}); ${target} element.contains(document.elementFromPoint(x,y))}`).catch(async error => {
+          const position = await evaluate(`{${target} ({x,y,width:innerWidth,height:innerHeight,hit:document.elementFromPoint(x,y)?.outerHTML.slice(0,180)})}`);
+          throw Error(JSON.stringify(position), { cause: error });
+        });
         const box=await evaluate(`{${target} ({x,y})}`);
         await send('Input.dispatchMouseEvent',{type:'mousePressed',...box,button:'left',clickCount:1});
         await send('Input.dispatchMouseEvent',{type:'mouseReleased',...box,button:'left',clickCount:1});

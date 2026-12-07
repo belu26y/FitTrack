@@ -357,6 +357,31 @@ public class EntrenamientoRepository {
     private static BigDecimal kg(BigDecimal load,Unidad unit) {
         return load==null ? null : load.multiply(unit==Unidad.LB ? new BigDecimal("0.45359237") : BigDecimal.ONE).setScale(2,RoundingMode.HALF_UP);
     }
+    public Map<String,Object> remove(long user,long id,long exercise,int number) {
+        lock(user); writable(user,id);
+        var count=one("""
+            SELECT COALESCE(series_programadas,0) AS programadas, series_adicionales AS adicionales
+            FROM sesion_ejercicios WHERE id_sesion=? AND id_sesion_ejercicio=?
+            """,id,exercise);
+        long planned=number(count,"programadas"), extra=number(count,"adicionales");
+        if(number<1 || number>planned+extra || planned+extra<=1) throw invalid();
+        db.update("DELETE FROM series_entrenamiento WHERE id_sesion_ejercicio=? AND numero_serie=?",exercise,number);
+        // Mover en orden ascendente deja libre cada posición antes de reutilizarla.
+        var later=db.queryForList("""
+            SELECT numero_serie FROM series_entrenamiento
+            WHERE id_sesion_ejercicio=? AND numero_serie>? ORDER BY numero_serie
+            """,Integer.class,exercise,number);
+        for(int position:later) db.update("""
+            UPDATE series_entrenamiento SET numero_serie=? WHERE id_sesion_ejercicio=? AND numero_serie=?
+            """,position-1,exercise,position);
+        db.update("""
+            UPDATE sesion_ejercicios SET series_programadas=?, series_adicionales=?
+            WHERE id_sesion_ejercicio=?
+            """,number<=planned && planned>1 ? planned-1 : planned,
+                number<=planned && planned>1 ? extra : extra-1,exercise);
+        return session(user,id);
+    }
+
     public Map<String,Object> extra(long user,long id,long exercise) {
         lock(user); writable(user,id);
         var e=one("SELECT COALESCE(series_programadas,0)+series_adicionales AS series FROM sesion_ejercicios WHERE id_sesion=? AND id_sesion_ejercicio=?",id,exercise);

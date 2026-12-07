@@ -133,7 +133,7 @@ class EntrenamientoPostgresTests {
         write("POST","/api/v1/sesiones"+zona,"{}").andExpect(status().isConflict());
         write("PUT","/api/v1/plan-actual"+zona,planManana).andExpect(status().isConflict());
 
-        var inicio = java.time.LocalDate.of(2026,11,30);
+        var inicio = hoy.plusWeeks(2);
         repo.savePlan(user,planPara.apply(inicio),inicio);
         assertEquals("SIN_PLAN",repo.today(user,inicio.minusDays(1)).get("estado"));
         assertEquals("RUTINA",repo.today(user,inicio).get("estado"));
@@ -147,6 +147,28 @@ class EntrenamientoPostgresTests {
         long e=exercise(sesion);
         for(int i=2;i<=3;i++) write("PUT",seriesPath(sesion,e,i),"{\"repeticiones\":1,\"carga\":0,\"unidad\":\"KG\"}")
             .andExpect(status().isOk());
+    }
+    @Test void quitarSeriesSoloDeLaSesionEditable() throws Exception {
+        long session=start(), exercise=exercise(session);
+        write("PUT",seriesPath(session,exercise,1),set().replace("}",",\"segmentos\":[{\"repeticiones\":6,\"carga\":20,\"unidad\":\"KG\"}]}"))
+                .andExpect(status().isOk());
+        write("PUT",seriesPath(session,exercise,3),set()).andExpect(status().isOk());
+        mvc.perform(delete(seriesPath(session,exercise,1))
+                .header("Authorization",bearer(createUser()))).andExpect(status().isNotFound());
+        mvc.perform(delete(seriesPath(session,exercise,1))
+                .header("Authorization",bearer)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ejercicios[0].series").value(2))
+                .andExpect(jsonPath("$.ejercicios[0].registros[0].numero").value(2));
+        assertEquals(0,jdbc.queryForObject("""
+                SELECT count(*) FROM serie_segmentos seg JOIN series_entrenamiento s USING (id_serie)
+                WHERE s.id_sesion_ejercicio=?
+                """,Integer.class,exercise));
+        var deleteRemaining=delete(seriesPath(session,exercise,1))
+                .header("Authorization",bearer);
+        mvc.perform(deleteRemaining).andExpect(status().isOk()).andExpect(jsonPath("$.ejercicios[0].series").value(1));
+        mvc.perform(deleteRemaining).andExpect(status().isBadRequest());
+        write("PUT","/api/v1/sesiones/"+session+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        mvc.perform(deleteRemaining).andExpect(status().isConflict());
     }
     @Test void listadoVacioYCRUD() throws Exception {
         mvc.perform(get("/api/v1/rutinas").header("Authorization",bearer)).andExpect(jsonPath("$.length()").value(0));

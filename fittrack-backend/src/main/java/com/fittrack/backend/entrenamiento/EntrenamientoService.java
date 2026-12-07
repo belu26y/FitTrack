@@ -52,6 +52,7 @@ public class EntrenamientoService {
         return cierre.sesion();
     }
     @Transactional public Map<String,Object> extra(long u,long id,long exercise) { return repository.extra(u,id,exercise); }
+    @Transactional public Map<String,Object> remove(long u,long id,long exercise,int number) { return repository.remove(u,id,exercise,number); }
     public List<Map<String,Object>> loadHistory(long u,long exercise) { return repository.loadHistory(u,exercise); }
     public ContextoIa contextoIa(com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen u) {
         return contextoIa(u, false);

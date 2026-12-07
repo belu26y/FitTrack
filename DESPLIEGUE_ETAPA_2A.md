@@ -19,3 +19,16 @@ Con el Spring anterior, Android 1.0.3 puede mostrar el temporizador y registrar 
 2. Confirma arranque, autorización, guardado de series y el nuevo campo con los clientes anteriores y nuevos en el entorno de validación. Después publica Web en Vercel con su configuración existente. Distribuye el APK firmado 1.0.3 tras aprobar esa validación.
 3. Ante un fallo Web, restaura primero el despliegue Web anterior. Si falla Spring, restaura su despliegue anterior y comprueba de nuevo autenticación, sesión activa y guardado. La ausencia del campo oculta el panel en los clientes 2A. Conserva PostgreSQL y las series registradas durante el despliegue.
 4. Para corregir un APK 1.0.3 ya instalado, compila el código Android del punto 1.0.2 con la firma original y un código de versión superior a 4. Mantén el mismo paquete y valida la instalación encima de 1.0.3, la sesión y los recordatorios. Un APK 1.0.2 intacto sirve como referencia y respaldo de distribución.
+
+## Continuidad de Android tras la segunda etapa web
+
+- Validar valores numéricos estrictamente. Exigir carga y repeticiones, admitir cero y decimales en la carga y limitar repeticiones a 50. Respetar la respuesta de perfil incompleto del generador de rutinas mediante IA.
+- Reutilizar la consulta de sesiones y los contratos para agregar y registrar series. Integrar `DELETE /api/v1/sesiones/{id}/ejercicios/{ejercicio}/series/{numero}` para quitar una serie editable, conservar al menos una y aplicar la respuesta de sesión actualizada. El backend protege las sesiones cerradas y elimina los segmentos de la serie retirada.
+- Mostrar felicitación al registrar la última serie de toda la sesión. Ofrecer «Guardar rutina» mediante el cierre existente y «Continuar editando». Reutilizar el resumen, el historial, los grupos musculares, el estado diario y la racha que devuelve el backend.
+- Adaptar el resumen a los datos registrados y mostrar la fotografía junto al saludo. Reutilizar la API de foto de perfil y los códigos musculares de los ejercicios para las ilustraciones.
+- Mostrar tarjetas compactas con bordes verde, rojo y azul y abrir el detalle en un diálogo. Reutilizar los contratos de listado, detalle incluido en la respuesta y lectura de notificaciones. Conservar el análisis y la generación existentes.
+- Mantener el temporizador interactivo exclusivamente en Android. La duración programada mínima será de 180 segundos. Ofrecer pausa, reanudación, reinicio y salto voluntario.
+
+## Permiso de producción para quitar series
+
+El 7 de diciembre de 2026 se aplicó `GRANT DELETE ON TABLE public.series_entrenamiento TO fittrack_app_render` en la rama de producción de Neon. La verificación devolvió Flyway V34, historial exitoso y permiso efectivo. El rol ya contaba con los permisos de actualización requeridos para renumerar.

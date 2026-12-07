@@ -97,6 +97,7 @@ export function exerciseName(e: RoutineExercise) { return i18n.global.locale.val
 export function setValid(s: SetInput) { return segmentValid(s) && (s.rir === undefined || s.rir === null || Number.isInteger(s.rir) && s.rir >= 0 && s.rir <= 10) && (s.segmentos?.length ?? 0) <= 63 && (s.segmentos ?? []).every(segmentValid) }
 export const blankSegment = (): SegmentInput => ({ repeticiones: null, carga: null, unidad: 'KG', duracion: null })
 export const addSet = (id: number, exercise: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/series`, 'POST')
+export const removeSet = (id: number, exercise: number, number: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/series/${number}`, 'DELETE')
 export const loadHistory = (exercise: number) => api<{ fecha: string; carga: number }[]>(`progreso/ejercicios/${exercise}/carga`)
 export interface IaProposal { id: number; modeloAplicado: boolean; minutosEstimados: number; gruposSinCobertura: string[]; dias: Routine[]; version: string; cantidadSolicitada: number; cantidadGenerada: number }
 export interface IaLoadReference { kg: number; diasComparables: number; fechaReferencia?: string; repeticionesMinimas?: number; convencion?: LoadConvention; equipo?: string; idEjercicio?: number; series?: number[] }

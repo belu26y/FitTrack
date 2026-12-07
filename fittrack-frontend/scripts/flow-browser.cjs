@@ -4,7 +4,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const root = path.resolve('fittrack-frontend/dist');
-const output = path.resolve('evidencias/validacion-web');
+const output = path.resolve('evidencias/validacion-web-etapa2');
 const runtime = JSON.parse(fs.readFileSync(path.join(output, 'runtime.json'), 'utf8'));
 // Authentication bootstrap uses a real test JWT. Every domain request reaches the real HTTP backend.
 const inject = `<script>
@@ -121,6 +121,7 @@ async function run() {
       await click('.app-links a[href="/app/entrenar"]'); await wait("!!document.querySelector('.flow-panel button.primary')");await shot('train-route');await send('Page.reload');await wait("!!document.querySelector('.flow-panel button.primary')");await shot('train-refresh'); await click('.flow-panel button.primary');
       await wait("!!document.querySelector('.finish-dialog[open] .primary')"); await click('.finish-dialog[open] .primary');
       await wait("!!document.querySelector('.set-form')");
+      if (await evaluate("!!document.querySelector('[role=timer]')")) throw Error('Unexpected web rest timer');
       await shot('workout');
       await evaluate("document.querySelector('.set-form').requestSubmit()");
       await wait("document.querySelector('[role=alert]')?.textContent.match(/Completa los campos|Complete the fields/)");
@@ -129,11 +130,19 @@ async function run() {
       await wait("document.querySelector('[role=alert]')?.textContent.match(/entre 1 y 50|between 1 and 50/)");
       await shot('repeticiones-invalidas');
       await click('.add-set'); await wait("document.querySelectorAll('.set-form').length===4");
+      await shot('quitar-serie');
+      await evaluate("document.querySelector('.set-form:last-of-type .remove-set').click()");
+      await wait("document.querySelectorAll('.set-form').length===3&&!document.querySelector('.finish-dialog[open]')");
+      await click('.add-set'); await wait("document.querySelectorAll('.set-form').length===4");
       for (let d = 0; d < 2; d++) await evaluate("[...document.querySelector('.set-form').querySelectorAll('button')].find(b=>b.textContent.includes('+ Dropset')).click()");
       await evaluate("{const f=document.querySelector('.set-form');const fields=f.querySelectorAll('.segment-fields');for(let i=0;i<fields.length;i++){const inputs=fields[i].querySelectorAll('input');inputs[0].value=String([8,6,3][i]);inputs[0].dispatchEvent(new Event('input',{bubbles:true}));inputs[1].value=String([10,8,5][i]);inputs[1].dispatchEvent(new Event('input',{bubbles:true}));}f.requestSubmit();}");
       await wait("document.querySelector('.set-form').classList.contains('completed')"); await shot('drops');
       await click('.set-form .edit-set'); await evaluate("{const f=document.querySelector('.set-form');const input=f.querySelector('input');input.value='9';input.dispatchEvent(new Event('input',{bubbles:true}));f.requestSubmit();}");
       await wait("document.querySelector('.set-form').classList.contains('completed')");
+      await click('.set-form .remove-set');
+      await wait("!!document.querySelector('.finish-dialog[open]')");
+      await shot('confirmacion-quitar-serie');
+      await click('.finish-dialog[open] .secondary.finish-dismiss');
       await click('.defer-workout'); await wait("!!document.querySelector('.finish-dialog[open] .primary')"); await click('.finish-dialog[open] .primary'); await wait("location.pathname.endsWith('/pendiente')&&!!document.querySelector('.session-summary')"); await shot('pending-summary');
       await send('Page.navigate', { url: `http://127.0.0.1:18081/app/entrenar?theme=${theme}&locale=${locale}` });
       await wait("location.pathname.endsWith('/pendiente')&&!!document.querySelector('.session-summary')");await click('a[href$="/completar"]');
@@ -151,7 +160,11 @@ async function run() {
       }
       await shot('sets');
       const sessionId = (await (await fetch('http://127.0.0.1:18080/api/v1/sesiones/actual', { headers: { Authorization: 'Bearer ' + primary.accessToken } })).json()).id;
-      await textButton('^Finalizar entrenamiento$|^Finish workout$'); await textButton('^Confirmar$|^Confirm$');
+      await wait("!!document.querySelector('.finish-dialog[open]')");
+      await shot('felicitacion');
+      await click('.finish-dialog[open] .finish-actions .secondary');
+      await wait("!document.querySelector('.finish-dialog[open]')");
+      await textButton('^Finalizar entrenamiento$|^Finish workout$'); await textButton('^Guardar rutina$|^Save workout$');
       await wait("location.pathname.endsWith('/resumen')&&!!document.querySelector('.summary-sets')&&!document.querySelector('.set-form')"); await shot('completed');
       const r = await (await fetch(`http://127.0.0.1:18080/api/v1/rutinas/${routinePath.split('/').pop()}`, { headers: { Authorization: 'Bearer ' + primary.accessToken } })).json();
       if (r.ejercicios.length !== 2 || r.ejercicios.some(e => e.series !== 3)) throw Error('Workout changed template');
@@ -164,19 +177,21 @@ async function run() {
       await wait("!!document.querySelector('.metric-chart canvas')"); await shot('dashboards');
       await click('.history-list a');await wait("!!document.querySelector('.session-summary')&&!document.querySelector('.set-form')");await shot('history-summary');
       if(width<901)await click('.mobile-shortcuts a[href="/app/notificaciones"]');else await click('.app-links a[href="/app/notificaciones"]');
-      const notice = title => `[...document.querySelectorAll('.notification-item')].find(n=>n.querySelector('h2')?.textContent.trim()===${JSON.stringify(title)})`;
+      const notice = title => `[...document.querySelectorAll('.notification-item')].find(n=>n.querySelector('.notice-card strong')?.textContent.trim()===${JSON.stringify(title)})`;
       await wait(`!!(${notice('Aviso QA')})&&!!(${notice('Segundo aviso QA')})`);
       if(await evaluate(`!!(${notice('Aviso privado QA')})`))throw Error('Notification ownership leaked');await shot('notifications');
-      for(const [kind, stage] of [['positive','notificacion-progreso'],['warning','notificacion-estancamiento']]) {
-        const selector = `.notification-item.${kind} h2 button`;
+      for(const [kind, stage] of [['positive','notificacion-progreso'],['warning','notificacion-estancamiento'],['neutral','notificacion-informativa']]) {
+        const selector = `.notification-item.${kind} .notice-card`;
         await wait(`!!document.querySelector(${JSON.stringify(selector)})`);
         await click(selector);
-        await wait(`document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-expanded')==='true'`);
+        await wait("!!document.querySelector('.notification-item dialog[open]')");
         await shot(stage);
+        await click('.notification-item dialog[open] .secondary');
       }
       if(name==='desktop-light') {
         await evaluate(`(${notice('Aviso QA')}).querySelector('button').click()`);
         await wait(`!(${notice('Aviso QA')}).classList.contains('unread')&&(${notice('Segundo aviso QA')}).classList.contains('unread')`);
+        await click('.notification-item dialog[open] header button');
         await textButton('^Marcar todas como leídas$|^Mark all as read$');await wait("!document.querySelector('.notification-badge')&&document.querySelectorAll('.notification-item.unread').length===0");await shot('notifications-read');
       }
       await click('.app-links a[href="/app/rutinas"]');await wait("!!document.querySelector('a[href=\"/app/rutinas/generar-ia\"]')");
@@ -207,6 +222,9 @@ async function run() {
       await wait("!!document.querySelector('.profile-photo img')"); await textButton('^Guardar foto$|^Save photo$');
       await wait("!!document.querySelector('.profile-photo img') && !document.querySelector('.profile-photo .primary')");
       await shot('foto-perfil');
+      await click('.app-links a[href="/app"]');
+      await wait("!!document.querySelector('.greeting-photo img') && !!document.querySelector('.workout-streak')");
+      await shot('foto-junto-al-saludo');
       const denied = await fetch(`http://127.0.0.1:18080/api/v1/sesiones/${sessionId}`, { headers: { Authorization: 'Bearer ' + runtime.other.accessToken } });
       if (denied.status !== 404) throw Error('Session ownership leaked');
       await send('Page.navigate', { url: `http://127.0.0.1:18081/app/progreso/sesiones/${sessionId}?other=1&theme=${theme}&locale=${locale}` });

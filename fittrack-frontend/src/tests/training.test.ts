@@ -26,7 +26,13 @@ const today: Today = { estado: 'RUTINA', fecha: '2026-11-10', dia: 'MARTES', rut
 const session: Session = { id: 4, nombre: 'Rutina A', estado: 'EN_PROGRESO', inicio: '2026-11-10T12:00:00Z', fin: null, duracion: null, ejercicios: [{ id: 5, nombre: 'Press banca', nombrePlanificado: 'Press banca', sustitucion: false, series: 2, repsMin: 8, repsMax: 12, descanso: 60, unidad: 'KG', registros: [] }] }
 const response = (data: unknown, status = 200) => new Response(status === 204 ? null : JSON.stringify(data), { status })
 let wrapper: VueWrapper | undefined
-beforeEach(() => { setActivePinia(createPinia()); i18n.global.locale.value = 'es' })
+beforeEach(() => {
+  setActivePinia(createPinia()); i18n.global.locale.value = 'es'
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) { this.open = true },
+    close(this: HTMLDialogElement) { this.open = false },
+  })
+})
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; useToastStore().clear(); vi.restoreAllMocks(); vi.useRealTimers() })
 function network(state: Today['estado'] = 'RUTINA', running = false, progress = false, goals = false, previous?: Session['ejercicios'][number]['registrosAnteriores']) {
   let current = running ? structuredClone(session) : undefined
@@ -53,6 +59,13 @@ function network(state: Today['estado'] = 'RUTINA', running = false, progress = 
     if (path.endsWith('/sesiones/actual')) return response(current ?? {})
     if (path.endsWith('/sesiones') && init?.method === 'POST') { current = structuredClone(session); return response(current) }
     if (path.endsWith('/series') && init?.method === 'POST') { current!.ejercicios[0]!.series++; return response(current) }
+    if (path.includes('/series/') && init?.method === 'DELETE') {
+      const number = Number(path.split('/').at(-1)), exercise = current!.ejercicios[0]!
+      exercise.series--
+      exercise.registros = exercise.registros.filter(r => r.numero !== number)
+        .map(r => r.numero > number ? { ...r, numero: r.numero - 1 } : r)
+      return response(current)
+    }
     if (path.includes('/series/')) { const number = Number(path.split('/').at(-1)); const input = JSON.parse(init!.body as string); current!.ejercicios[0]!.registros = [...current!.ejercicios[0]!.registros.filter(r => r.numero !== number), { ...input, numero: number }]; return response(current) }
     if (path.endsWith('/sustitucion')) { current!.ejercicios[0]!.nombre = 'Sustituido'; current!.ejercicios[0]!.sustitucion = true; return response(current) }
     if (path.endsWith('/cierre')) { current!.estado = JSON.parse(init!.body as string).estado; current!.fin = '2026-11-10T12:10:00Z'; current!.duracion = 600; return response(current) }
@@ -158,8 +171,12 @@ it('renders real notifications and updates the badge after reading one and all',
   })
   const { view, auth } = await page('/app/notificaciones', fetch)
   expect(view.findAll('.notification-item')).toHaveLength(2); expect(view.get('.notification-badge').text()).toBe('2')
-  await button(view, 'Aviso 1').trigger('click'); await flushPromises()
-  expect(view.get('#notice-1').isVisible()).toBe(true)
+  const card = view.get('.notice-card')
+  expect(card.text()).toContain('Aviso 1')
+  expect(card.text()).not.toContain('Mensaje real')
+  await card.trigger('click'); await flushPromises()
+  expect(view.get<HTMLDialogElement>('#notice-1').element.open).toBe(true)
+  expect(view.get('#notice-1').text()).toContain('Mensaje real')
   expect(view.findAll('.notification-item.unread')).toHaveLength(1); expect(view.get('.notification-badge').text()).toBe('1')
   await button(view, 'Marcar todas como leídas').trigger('click'); await flushPromises()
   expect(view.find('.notification-badge').exists()).toBe(false)
@@ -322,35 +339,27 @@ it('validates routine before posting', async () => {
   expect(view.get('[role="alert"]').text()).toContain('Revisa nombre')
   expect(fetch.mock.calls.some(c => c[1]?.method === 'POST')).toBe(false)
 })
-it('keeps one rest countdown through navigation and clears it after the last set', async () => {
-  let clock = Date.now()
-  vi.spyOn(Date, 'now').mockImplementation(() => clock)
-  const { view, router } = await page('/app/entrenar', network('RUTINA', true))
+it('keeps recommended rest and opens the celebration only after the last set', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  const dialog = finishModal(view)
   await view.get('.set-form input[inputmode]').setValue('10')
   await view.get('.set-form .segment-fields input[max="50"]').setValue(10)
   await view.get('.set-form').trigger('submit')
   await flushPromises()
-  expect(view.get('[role=timer]').text()).toContain('1:00')
-  clock += 12000
-  document.dispatchEvent(new Event('visibilitychange'))
-  await flushPromises()
-  expect(view.get('[role=timer]').text()).toContain('0:48')
-  const click = (label: string) => view.findAll('button').find(button => button.text() === label)!.trigger('click')
-  await click('Pausar descanso')
-  const paused = view.get('[role=timer]').text()
-  clock += 30000
-  await router.push('/app/perfil')
-  await router.push('/app/entrenar')
-  await flushPromises()
-  expect(view.get('[role=timer]').text()).toBe(paused)
-  await click('Reanudar descanso')
-  await click('Reiniciar descanso')
-  expect(view.get('[role=timer]').text()).toContain('1:00')
+  expect(view.find('[role=timer]').exists()).toBe(false)
+  expect(view.text()).toContain('Descanso 60 s')
+  expect(dialog.element.open).toBe(false)
   await view.findAll('.set-form')[1]!.get('input[inputmode]').setValue('8')
   await view.findAll('.set-form')[1]!.get('.segment-fields input[max="50"]').setValue(8)
   await view.findAll('.set-form')[1]!.trigger('submit')
   await flushPromises()
   expect(view.find('[role=timer]').exists()).toBe(false)
+  expect(dialog.element.open).toBe(true)
+  expect(dialog.text()).toContain('¡Felicidades, Yara!')
+  expect(dialog.text()).toContain('¡Nos vemos en tu próximo entrenamiento!')
+  await button(view, 'Continuar editando').trigger('click')
+  expect(dialog.element.open).toBe(false)
+  expect(fetch.mock.calls.some(([url]) => url.endsWith('/cierre'))).toBe(false)
 })
 
 it.each([false, true])('shows last workout separately from editable values (history: %s)', async present => {
@@ -389,13 +398,31 @@ it('starts without planned reps and records only the reps entered', async () => 
   await reps.setValue(20); await view.get('.set-form').trigger('submit'); await flushPromises()
   expect(view.text()).toContain('1 de 2 series registradas')
   expect(JSON.parse(fetch.mock.calls.find(c => c[0].includes('/series/1'))![1]!.body as string).repeticiones).toBe(20)
-  expect(view.text()).toContain('Descanso:')
+  expect(view.find('[role=timer]').exists()).toBe(false)
 })
 it('saving one set keeps unsaved values in another set', async () => {
   const { view } = await page('/app/entrenar', network('RUTINA', true))
   await view.findAll('.set-form')[1]!.get('input').setValue(99)
   await view.get('.set-form').trigger('submit'); await flushPromises()
   expect((view.findAll('.set-form')[1]!.get('input').element as HTMLInputElement).value).toBe('99')
+})
+it('confirms a recorded set, then removes it and renumbers an unsaved draft', async () => {
+  const { view, fetch } = await page('/app/entrenar', network('RUTINA', true))
+  const second = view.findAll('.set-form')[1]!
+  await second.get('input').setValue(35)
+  const first = view.get('.set-form')
+  await first.get('input').setValue(0)
+  await first.get('.segment-fields input[max="50"]').setValue(10)
+  await first.trigger('submit'); await flushPromises()
+  await first.get('.remove-set').trigger('click')
+  const modal = finishModal(view)
+  expect(modal.element.open).toBe(true)
+  expect(fetch.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false)
+  await modal.get('.primary').trigger('click'); await flushPromises()
+  expect(view.findAll('.set-form')).toHaveLength(1)
+  expect(view.get<HTMLInputElement>('.set-form input').element.value).toBe('35')
+  expect(view.find('.remove-set').exists()).toBe(false)
+  expect(view.text()).toContain('0 de 1 series registradas')
 })
 it('resumes an existing workout without creating another', async () => {
   const { view, fetch } = await page('/app/entrenar', network('DESCANSO', true))
@@ -485,7 +512,7 @@ it('finishes with confirmation and shows a read-only snapshot', async () => {
   expect(view.find('.flow-panel[role="group"]').exists()).toBe(false)
   expect(fetch.mock.calls.some(([url]) => url.endsWith('/cierre'))).toBe(false)
   await modal.get('.finish-actions .primary').trigger('click'); await flushPromises()
-  expect(view.text()).toContain('Completado'); expect(view.find('.set-form').exists()).toBe(false); expect(view.find('.session-summary').exists()).toBe(true)
+  expect(view.text()).toContain('¡Rutina completa!'); expect(view.find('.set-form').exists()).toBe(false); expect(view.find('.session-summary').exists()).toBe(true)
   expect(fetch.mock.calls.find(c => c[0].endsWith('/cierre'))?.[1]?.body).toContain('COMPLETADO')
 })
 it.each(['es', 'en'] as const)('dismisses all workout confirmations in %s without changing the workout', async locale => {
@@ -496,11 +523,12 @@ it.each(['es', 'en'] as const)('dismisses all workout confirmations in %s withou
     await form.trigger('submit'); await flushPromises()
   }
   const modal = finishModal(view)
+  await modal.get('.finish-dismiss').trigger('click')
   i18n.global.locale.value = locale
   await flushPromises()
   const actions = locale === 'es'
-    ? [['Finalizar entrenamiento', 'Confirmar'], ['Completar datos después', 'Guardar y salir'], ['Cancelar entrenamiento', 'Confirmar cancelación']]
-    : [['Finish workout', 'Confirm'], ['Complete details later', 'Save and exit'], ['Cancel workout', 'Confirm cancellation']]
+    ? [['Finalizar entrenamiento', 'Guardar rutina'], ['Completar datos después', 'Guardar y salir'], ['Cancelar entrenamiento', 'Confirmar cancelación']]
+    : [['Finish workout', 'Save workout'], ['Complete details later', 'Save and exit'], ['Cancel workout', 'Confirm cancellation']]
   for (const dismiss of [
     () => modal.get('.finish-actions .secondary').trigger('click'),
     () => modal.get('.finish-dismiss').trigger('click'),
@@ -509,9 +537,11 @@ it.each(['es', 'en'] as const)('dismisses all workout confirmations in %s withou
     for (const [title, confirm] of actions) {
       await button(view, title!).trigger('click')
       expect(modal.element.open).toBe(true)
-      expect(modal.get('h2').text()).toBe(title)
+      if (confirm === 'Guardar rutina' || confirm === 'Save workout')
+        expect(modal.get('h2').text()).toContain('Yara')
+      else expect(modal.get('h2').text()).toBe(title)
       expect(modal.get('.finish-actions .primary').text()).toBe(confirm)
-      expect(modal.get('.finish-actions .secondary').text()).toBe(locale === 'es' ? 'Volver' : 'Back')
+      expect(modal.get('.finish-actions .secondary').text()).toBe(confirm === 'Guardar rutina' ? 'Continuar editando' : confirm === 'Save workout' ? 'Keep editing' : locale === 'es' ? 'Volver' : 'Back')
       await dismiss()
       expect(modal.element.open).toBe(false)
     }
@@ -531,6 +561,7 @@ it.each(['Finalizar entrenamiento', 'Completar datos después', 'Cancelar entren
     await form.trigger('submit'); await flushPromises()
   }
   const modal = finishModal(view)
+  await modal.get('.finish-dismiss').trigger('click')
   await button(view, title).trigger('click')
   const confirm = modal.get<HTMLButtonElement>('.finish-actions .primary')
   confirm.element.click()

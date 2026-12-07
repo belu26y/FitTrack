@@ -24,12 +24,13 @@ onMounted(() => { void profile.load(); void loadToday() })
 </script>
 <template>
   <AppLayout>
-    <section class="dashboard-heading">
+    <section class="dashboard-heading greeting">
       <div>
         <p class="eyebrow">
           {{ t('dashboard.eyebrow') }}
         </p><h1>{{ t('flow.hello', { name }) }}</h1><p>{{ t('dashboard.intro') }}</p>
       </div>
+      <ProfilePhoto class="greeting-photo" :initials="name.slice(0, 1).toUpperCase()" />
     </section>
     <p v-if="profile.loading" role="status">
       {{ t('profile.loading') }}
@@ -53,7 +54,6 @@ onMounted(() => { void profile.load(); void loadToday() })
     </section>
     <section class="flow-panel today-panel">
       <div class="today-content">
-        <ProfilePhoto :initials="name.slice(0, 1).toUpperCase()" />
         <RouterLink v-if="profile.profile && !profile.completeForWeb && profile.deferred" class="text-button" to="/app/perfil">
           {{ t('profile.complete') }}
         </RouterLink>
@@ -94,6 +94,9 @@ onMounted(() => { void profile.load(); void loadToday() })
 </template>
 
 <style scoped>
+.greeting { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.greeting-photo { flex: none; }
+.greeting-photo :deep(.avatar-fallback) { width: clamp(56px, 10vw, 72px); height: clamp(56px, 10vw, 72px); border-radius: 50%; }
 .workout-streak { display: inline-flex; gap: .35rem; align-items: center; font-weight: 700; }
 .workout-streak.inactive span { filter: grayscale(1); opacity: .65; }
 </style>

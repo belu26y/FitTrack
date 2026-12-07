@@ -55,7 +55,7 @@ class FlujoBrowserTests {
         }
         jdbc.update("INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje) VALUES (?,'SISTEMA','Aviso privado QA','Solo otro usuario')",other);
         Path root=Path.of(System.getProperty("user.dir")).toAbsolutePath().getParent();
-        Path output=root.resolve("evidencias/validacion-web");Files.createDirectories(output);
+        Path output=root.resolve("evidencias/validacion-web-etapa2");Files.createDirectories(output);
         Files.writeString(output.resolve("runtime.json"),new tools.jackson.databind.ObjectMapper().writeValueAsString(Map.of("cuentas",cuentas,"other",identity(other))));
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(8,8,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",output.resolve("upload.png").toFile());
         for(int[] shape:List.of(new int[]{1200,600},new int[]{600,1200},new int[]{800,800})) {

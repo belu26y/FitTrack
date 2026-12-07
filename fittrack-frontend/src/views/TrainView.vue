@@ -8,16 +8,19 @@ import BackLink from '../components/common/BackLink.vue'
 import AppLayout from '../layouts/AppLayout.vue'
 import { useNotificationsStore } from '../stores/notifications'
 import { useAuthStore } from '../stores/auth'
-import { useWorkoutRest } from '../stores/workoutRest'
-import { storeToRefs } from 'pinia'
+import { useProfileStore } from '../stores/profile'
 import SegmentFields from '../components/SegmentFields.vue'
 import LoadContextFields from '../components/LoadContextFields.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
-import { addSet, blankSegment, closeSession, currentSession, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
+import { addSet, removeSet, blankSegment, closeSession, currentSession, days, getPlan, getSession, getToday, saveSet, setValid, summaryPath, startSession, substitute, type Session, type SegmentInput, type SetInput, type Today } from '../api/training'
 const { t } = useI18n(), route = useRoute(), router = useRouter()
 const notifications = useNotificationsStore()
 const auth = useAuthStore()
-const { countdown: workoutRest } = storeToRefs(useWorkoutRest())
+const profile = useProfileStore()
+const name = computed(() => profile.profile?.nombre || profile.profile?.nombreUsuario || auth.user?.correo.split('@')[0] || '')
+const trainsTomorrow = ref(false)
+const removing = ref<number>()
+const celebrating = ref(false)
 const closeLabels = {
   COMPLETADO: { title: 'flow.finish', description: 'flow.finishDescription', confirm: 'flow.confirm' },
   PENDIENTE_COMPLETAR: { title: 'round.defer', description: 'flow.deferDescription', confirm: 'flow.confirmDefer' },
@@ -25,7 +28,7 @@ const closeLabels = {
 }
 type CloseAction = keyof typeof closeLabels
 const startLabels = { title: 'flow.startTitle', description: 'flow.startDescription', confirm: 'flow.confirm' }
-const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<CloseAction | 'START'>()
+const session = ref<Session>(), today = ref<Today>(), loading = ref(true), saving = ref(false), error = ref(''), index = ref(0), changing = ref(false), confirmation = ref<CloseAction | 'START' | 'REMOVE'>()
 const fieldIssue = ref<{ set: string; message: string }>()
 const dialogLabels = shallowRef(closeLabels.COMPLETADO)
 const isStartDialog = computed(() => dialogLabels.value === startLabels)
@@ -43,6 +46,7 @@ watch(confirmation, action => {
 }, { flush: 'post' })
 function openConfirmation(action: CloseAction | 'START', event?: MouseEvent) {
   if (saving.value || confirmation.value) return
+  celebrating.value = action === 'COMPLETADO' && readyToSave.value
   error.value = ''
   startTrigger = action === 'START' && event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
   dialogLabels.value = action === 'START' ? startLabels : closeLabels[action]
@@ -67,44 +71,21 @@ const total = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + 
 const validRecord = (r: { repeticiones: number | null; carga: number | null }) =>
   r.repeticiones !== null && r.repeticiones >= 1 && r.repeticiones <= 50 && r.carga !== null
 const completed = computed(() => session.value?.ejercicios.reduce((sum, e) => sum + e.registros.filter(validRecord).length, 0) ?? 0)
+const registeredAll = computed(() => !readonly.value && total.value > 0 && !!session.value?.ejercicios.every(e =>
+  Array.from({ length: e.series || e.registros.length }, (_, i) => e.registros.find(r => r.numero === i + 1))
+    .every(r => r && validRecord(r) && setValid(r))))
+const readyToSave = computed(() => registeredAll.value && !Object.values(editing).some(Boolean))
 const incompleteExercise = computed(() => !!exercise.value
   && exercise.value.registros.filter(validRecord).length < exercise.value.series)
 const elapsed = computed(() => session.value?.inicio ? Math.max(0, session.value.duracion ?? Math.floor((now.value - Date.parse(session.value.inicio)) / 1000)) : 0)
-const countdown = computed(() => {
-  const state = workoutRest.value
-  return state && state.owner === auth.user?.idUsuario && state.session === session.value?.id ? state : undefined
-})
-const remaining = computed(() => {
-  const state = countdown.value
-  return state ? Math.max(0, state.deadline === null ? state.paused : state.deadline - now.value) : 0
-})
-const rest = computed(() => Math.ceil(remaining.value / 1000))
 function tick() { now.value = Date.now() }
 function syncTicker() {
   clearInterval(timer)
   tick()
-  if (!document.hidden) timer = setInterval(tick, 250)
-}
-function startRest(seconds: number, sessionId: number) {
-  tick()
-  workoutRest.value = seconds > 0 ? {
-    owner: auth.user?.idUsuario, session: sessionId, duration: seconds * 1000,
-    deadline: now.value + seconds * 1000, paused: 0,
-  } : undefined
-}
-function toggleRest() {
-  const state = countdown.value
-  if (!state) return
-  tick()
-  if (!remaining.value) return
-  workoutRest.value = state.deadline === null
-    ? { ...state, deadline: now.value + state.paused }
-    : { ...state, deadline: null, paused: remaining.value }
+  if (!document.hidden) timer = setInterval(tick, 1000)
 }
 let alive = true, timer: ReturnType<typeof setInterval> | undefined
 function accept(s: Session, changed?: string, reset = false) {
-  if (workoutRest.value && (workoutRest.value.session !== s.id ||
-      workoutRest.value.owner !== auth.user?.idUsuario || s.estado !== 'EN_PROGRESO')) workoutRest.value = undefined
   const previous = session.value
   if (previous && previous.id === s.id && ['EN_PROGRESO', 'PENDIENTE_COMPLETAR'].includes(s.estado)) {
     for (const item of s.ejercicios ?? []) {
@@ -133,6 +114,10 @@ async function load() {
     if (route.params.id) { const s = await getSession(String(route.params.id)); if (alive) await loaded(s) }
     else { const [s, d] = await Promise.all([currentSession(), getToday()]); if (alive) { today.value = d; if (s.id && !d.completado) await loaded(s) } }
   } catch { if (alive) error.value = 'flow.loadError' } finally { if (alive) loading.value = false }
+  if (today.value) void getPlan().then(plan => {
+    const day = today.value?.dia
+    if (alive && day) trainsTomorrow.value = plan.dias.some(d => d.dia === days[(days.indexOf(day) + 1) % 7] && !d.descanso && d.idRutina)
+  }).catch(() => undefined)
 }
 async function start() {
   if (confirmation.value !== 'START' || saving.value || session.value?.id) return
@@ -178,18 +163,16 @@ async function record(number: number, event: Event) {
       asistenciaKg: corporal ? nullable(context.asistenciaKg) : null, pesoCorporalKg: corporal ? nullable(context.pesoCorporalKg) : null }
   }
   if (!setValid(input)) { error.value = 'round.emptySet'; return }
-  const firstRecording = !e.registros.some(r => r.numero === number)
+  const wasReady = registeredAll.value
   saving.value = true; error.value = ''
   try {
     const result = await saveSet(s.id, e.id, number, input)
     if (alive) {
       accept(result, `${e.id}-${number}`)
-      if (firstRecording && result.estado === 'EN_PROGRESO') {
-        startRest(result.ejercicios.some(item => item.registros.length < item.series) ? e.descanso : 0, s.id)
-      }
     }
   }
   catch { if (alive) error.value = 'flow.saveError' } finally { saving.value = false }
+  if (alive && !error.value && !wasReady && readyToSave.value) openConfirmation('COMPLETADO')
 }
 async function replace(id: number) {
   if (!session.value?.id || !exercise.value || saving.value) return
@@ -197,12 +180,42 @@ async function replace(id: number) {
   try { const s = await substitute(session.value.id, exercise.value.id, id); if (alive) { accept(s, undefined, true); changing.value = false } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
 }
 async function close() {
-  if (!session.value?.id || !confirmation.value || confirmation.value === 'START' || saving.value) return
-  if (confirmation.value === 'COMPLETADO' && completed.value < total.value) {
+  if (!session.value?.id || !confirmation.value || confirmation.value === 'START' || confirmation.value === 'REMOVE' || saving.value) return
+  if (confirmation.value === 'COMPLETADO' && !readyToSave.value) {
     error.value = 'flow.requiredSet'; return
   }
   saving.value = true; error.value = ''
   try { const s = await closeSession(session.value.id, confirmation.value); if (s.estado === 'COMPLETADO') void notifications.refresh(); if (alive) { accept(s, undefined, true); confirmation.value = undefined; await router.push(summaryPath(s)) } } catch { error.value = 'flow.saveError' } finally { saving.value = false }
+}
+function requestRemove(number: number) {
+  if (saving.value || readonly.value || !exercise.value || exercise.value.series <= 1) return
+  removing.value = number
+  const draft = drafts[`${exercise.value.id}-${number}`]
+  if (exercise.value.registros.some(r => r.numero === number) || (draft && [draft.carga, draft.repeticiones, draft.duracion, draft.rir, draft.notas].some(v => v != null && v !== '') || draft?.segmentos?.length || draft?.contextoCarga)) {
+    error.value = ''
+    celebrating.value = false
+    dialogLabels.value = { title: 'flow.removeSet', description: 'flow.removeSetConfirmation', confirm: 'flow.removeSet' }
+    confirmation.value = 'REMOVE'
+  } else void remove()
+}
+async function remove() {
+  const s = session.value, e = exercise.value, number = removing.value
+  if (!s?.id || !e || !number || saving.value || readonly.value) return
+  saving.value = true; error.value = ''
+  try {
+    const result = await removeSet(s.id, e.id, number)
+    if (!alive) return
+    for (let n = number; n <= e.series; n++) {
+      const key = `${e.id}-${n}`, next = `${e.id}-${n + 1}`
+      if (drafts[next]) drafts[key] = drafts[next]!
+      else delete drafts[key]
+      editing[key] = editing[next] ?? false
+    }
+    fieldIssue.value = undefined
+    accept(result)
+    confirmation.value = undefined
+  } catch { if (alive) error.value = 'flow.saveError' }
+  finally { saving.value = false }
 }
 async function extra() {
   if (!session.value?.id || !exercise.value || saving.value) return
@@ -213,6 +226,7 @@ function hasRecord(number: number) { return exercise.value?.registros.some(r => 
 function drop(number: number) { const key = `${exercise.value!.id}-${number}`; const d = drafts[key]!; if (!d.segmentos) d.segmentos = []; if (d.segmentos.length < 63) d.segmentos.push(blankSegment()) }
 onMounted(() => {
   void load()
+  void profile.load()
   syncTicker()
   document.addEventListener('visibilitychange', syncTicker)
   document.addEventListener('keydown', finishEscape)
@@ -257,14 +271,6 @@ onUnmounted(() => {
         </p><h2>{{ session.nombre }}</h2><p>{{ t('flow.elapsed') }}: {{ Math.floor(elapsed / 60) }}:{{ String(elapsed % 60).padStart(2, '0') }}</p><p v-if="session.fin">
           {{ t('flow.finishedAt') }}: {{ new Date(session.fin).toLocaleString() }}
         </p><label for="workout-progress">{{ t('flow.completedSets', { done: completed, total }) }}</label><progress id="workout-progress" :value="completed" :max="total || 1" />
-        <div v-if="rest && countdown && !readonly">
-          <p role="timer">{{ t('flow.restTimer', { seconds: `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}` }) }}</p>
-          <div class="profile-actions">
-            <button type="button" class="secondary" @click="toggleRest">{{ t(countdown.deadline === null ? 'flow.resumeRest' : 'flow.pauseRest') }}</button>
-            <button type="button" class="secondary" @click="startRest(countdown.duration / 1000, countdown.session)">{{ t('flow.restartRest') }}</button>
-            <button type="button" class="secondary" @click="workoutRest = undefined">{{ t('flow.skipRest') }}</button>
-          </div>
-        </div>
       </section>
       <div class="workout-grid">
         <aside class="flow-panel">
@@ -332,6 +338,9 @@ onUnmounted(() => {
             <button v-if="!readonly && hasRecord(number) && !editing[`${exercise.id}-${number}`]" class="secondary edit-set" type="button" :disabled="saving" @click="editing[`${exercise.id}-${number}`] = true">
               {{ t('round.editSet') }}
             </button>
+            <button v-if="!readonly && exercise.series > 1" class="text-button remove-set" type="button" :disabled="saving" @click="requestRemove(number)">
+              {{ t('flow.removeSet') }}
+            </button>
           </form>
           <button v-if="!readonly" class="secondary add-set" :disabled="saving || exercise.series >= 200" @click="extra">
             {{ t('round.addSet') }}
@@ -359,14 +368,14 @@ onUnmounted(() => {
     <dialog ref="finishDialog" class="finish-dialog" aria-labelledby="finish-title" aria-describedby="finish-description finish-sets" @cancel.prevent="dismissFinish">
       <header>
         <h2 id="finish-title">
-          {{ t(dialogLabels.title) }}
+          <span v-if="celebrating" aria-hidden="true">🏆 </span>{{ celebrating ? t('flow.congratulations', { name }) : t(dialogLabels.title) }}
         </h2>
         <button type="button" class="secondary finish-dismiss" :aria-label="t('flow.dismissFinish')" :disabled="saving" @click="dismissFinish">
           ×
         </button>
       </header>
       <p id="finish-description">
-        {{ t(dialogLabels.description) }}
+        {{ t(celebrating ? (trainsTomorrow ? 'flow.seeTomorrow' : 'flow.seeNextWorkout') : dialogLabels.description) }}
       </p>
       <p v-if="isStartDialog && today?.rutina" id="finish-sets">
         <strong>{{ today.rutina.nombre }}</strong><br>
@@ -380,10 +389,10 @@ onUnmounted(() => {
       </p>
       <div class="finish-actions">
         <button type="button" class="secondary" autofocus :disabled="saving" @click="dismissFinish">
-          {{ t(isStartDialog ? 'ex.cancel' : 'final.back') }}
+          {{ t(celebrating ? 'flow.keepEditing' : isStartDialog || confirmation === 'REMOVE' ? 'ex.cancel' : 'final.back') }}
         </button>
-        <button type="button" class="primary" :aria-busy="saving" :disabled="saving" @click="isStartDialog ? start() : close()">
-          {{ t(saving ? (isStartDialog ? 'flow.starting' : 'ex.saving') : dialogLabels.confirm) }}
+        <button type="button" class="primary" :aria-busy="saving" :disabled="saving" @click="isStartDialog ? start() : confirmation === 'REMOVE' ? remove() : close()">
+          {{ t(saving ? (isStartDialog ? 'flow.starting' : 'ex.saving') : celebrating ? 'flow.saveWorkout' : dialogLabels.confirm) }}
         </button>
       </div>
     </dialog>

@@ -378,7 +378,9 @@ class FinalPostgresTests {
         for(int dia : List.of(-2,-1)) sesionRacha(hoy.plusDays(dia),"COMPLETADO");
         completarRacha(sesionRacha(hoy,"EN_PROGRESO"),hoy);
         assertTrue(recordatorios(user).isEmpty());
-        mvc.perform(get("/api/v1/notificaciones/no-leidas").header("Authorization",bearer)).andExpect(jsonPath("$.noLeidas").value(1));
+        assertEquals(1,jdbc.queryForObject("""
+                SELECT count(*) FROM notificaciones WHERE id_usuario=? AND tipo='SISTEMA' AND titulo='Sistema'
+                """,Integer.class,user));
     }
 
     @Test void finalizacionesConcurrentesTienenUnaSolaClaveDeRacha() throws Exception {

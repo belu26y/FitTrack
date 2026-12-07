@@ -574,6 +574,7 @@
     "retry": "Reintentar Google"
   },
   "notice": {
+    "close": "Cerrar ventana",
     "repetitions": "Repeticiones representativas de {antes} a {despues}",
     "sessions": "{count} sesiones analizadas | {count} sesión analizada | {count} sesiones analizadas",
     "general": "tu entrenamiento",
@@ -765,6 +766,15 @@
     }
   },
   "flow": {
+    "removeSet": "Quitar serie",
+    "removeSetConfirmation": "¿Quieres quitar esta serie? Los datos registrados en ella se eliminarán.",
+    "congratulations": "¡Felicidades, {name}!",
+    "seeTomorrow": "Has completado la rutina. ¡Nos vemos mañana para un nuevo entrenamiento!",
+    "seeNextWorkout": "Has completado la rutina. ¡Nos vemos en tu próximo entrenamiento!",
+    "keepEditing": "Continuar editando",
+    "saveWorkout": "Guardar rutina",
+    "workoutSaved": "¡Rutina completa!",
+    "recordedDuration": "Duración: {seconds} s",
     "home": "Inicio",
     "routines": "Rutinas",
     "train": "Entrenar",
@@ -817,11 +827,6 @@
     "elapsed": "Tiempo transcurrido",
     "finishedAt": "Finalización",
     "completedSets": "{done} de {total} series registradas",
-    "restTimer": "Descanso: {seconds}",
-    "pauseRest": "Pausar descanso",
-    "resumeRest": "Reanudar descanso",
-    "restartRest": "Reiniciar descanso",
-    "skipRest": "Saltar descanso",
     "previousWorkout": "Último entrenamiento",
     "noPreviousWorkout": "Todavía no tienes series registradas de este ejercicio en entrenamientos completados.",
     "substituted": "Planificado: {name}",

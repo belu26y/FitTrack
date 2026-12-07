@@ -5,9 +5,17 @@ import { useI18n } from 'vue-i18n'
 import AppLayout from '../layouts/AppLayout.vue'
 import BackLink from '../components/common/BackLink.vue'
 import ExerciseVisual from '../components/ExerciseVisual.vue'
-import { getSessionSummary, type Session } from '../api/training'
+import { getSessionSummary, type SegmentInput, type Session } from '../api/training'
 const { t, te, locale } = useI18n(), route = useRoute()
 const session = ref<Session>(), loading = ref(true), error = ref(false)
+function metrics(set: SegmentInput) {
+  const format = (value: number) => value.toLocaleString(locale.value, { maximumFractionDigits: 2 })
+  return [
+    set.carga == null ? '' : `${t('flow.weight')}: ${[format(set.carga), set.unidad].filter(Boolean).join(' ')}`,
+    set.repeticiones == null ? '' : `${t('flow.reps')}: ${format(set.repeticiones)}`,
+    set.duracion == null ? '' : t('flow.recordedDuration', { seconds: format(set.duracion) }),
+  ].filter(Boolean).join(' · ')
+}
 let alive = true
 async function load() {
   loading.value = true; error.value = false
@@ -27,9 +35,9 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
       </button>
     </p>
     <template v-if="session">
-      <section class="flow-panel session-summary">
+      <section class="flow-panel session-summary" :class="{ 'saved-workout': session.estado === 'COMPLETADO' }">
         <p class="eyebrow">
-          {{ t(session.estado === 'PENDIENTE_COMPLETAR' ? 'final.dataPending' : `flow.states.${session.estado}`) }}
+          {{ t(session.estado === 'PENDIENTE_COMPLETAR' ? 'final.dataPending' : session.estado === 'COMPLETADO' ? 'flow.workoutSaved' : `flow.states.${session.estado}`) }}
         </p><h1>{{ t(session.estado === 'PENDIENTE_COMPLETAR' ? 'final.pendingTitle' : 'final.summaryTitle') }}</h1><h2>{{ session.nombre }}</h2><p>{{ session.fecha }} · {{ t('flow.elapsed') }}: {{ Math.floor((session.duracion || 0) / 60) }}:{{ String((session.duracion || 0) % 60).padStart(2, '0') }}</p><p v-if="session.inicio">
           {{ t('final.startedAt') }}: {{ new Date(session.inicio).toLocaleString(locale) }}
         </p><p v-if="session.fin">
@@ -52,10 +60,12 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
           {{ t('final.noRecordedSets') }}
         </p><ol v-else class="summary-sets">
           <li v-for="s in e.registros" :key="s.numero">
-            <span class="rir-summary">{{ s.rir !== null && s.rir !== undefined ? t('rir.recorded', { value: s.rir }) : t('rir.notRecorded') }}</span>
-            <strong>{{ t('flow.setNumber', { number: s.numero }) }} <span v-if="s.numero > (e.seriesProgramadas ?? e.series)">{{ t('final.extraSet') }}</span></strong><p>{{ t('flow.weight') }}: {{ s.carga ?? '—' }} {{ s.unidad || '' }} · {{ t('flow.reps') }}: {{ s.repeticiones ?? '—' }} · {{ t('flow.durationSeconds') }}: {{ s.duracion ?? '—' }}</p><ol v-if="s.segmentos?.length">
+            <span v-if="s.rir != null" class="rir-summary">{{ t('rir.recorded', { value: s.rir }) }}</span>
+            <strong>{{ t('flow.setNumber', { number: s.numero }) }} <span v-if="s.numero > (e.seriesProgramadas ?? e.series)">{{ t('final.extraSet') }}</span></strong>
+            <p v-if="metrics(s)">{{ metrics(s) }}</p>
+            <ol v-if="s.segmentos?.length">
               <li v-for="(drop, i) in s.segmentos" :key="i">
-                {{ t('round.dropNumber', { number: i + 1 }) }}: {{ drop.carga ?? '—' }} {{ drop.unidad || '' }} × {{ drop.repeticiones ?? '—' }} <span v-if="drop.duracion">· {{ drop.duracion }} s</span>
+                {{ t('round.dropNumber', { number: i + 1 }) }}<span v-if="metrics(drop)"> · {{ metrics(drop) }}</span>
               </li>
             </ol>
           </li>
@@ -64,3 +74,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
     </template>
   </AppLayout>
 </template>
+
+<style scoped>
+.saved-workout { border-top: 3px solid #18834d; }
+</style>
