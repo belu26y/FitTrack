@@ -1,3 +1,6 @@
+import '../../core/muscle_icon.dart';
+import '../auth/auth_repository.dart';
+
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -101,21 +104,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
         ],
         if (list != null) ...[
           const SizedBox(height: 12),
-          FilledButton(
-            onPressed: busy ? null : () => edit(null),
-            child: Text(s.trainflow_newRoutine),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: busy
-                ? null
-                : () async {
-                    final changed = await widget.onAi(context);
-                    if (mounted && changed == true) await load();
-                  },
-            child: Text(s.iaTitle),
-          ),
-          const SizedBox(height: 12),
           FittrackPanel(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,49 +165,126 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          if (list.isEmpty) Text(s.trainflow_noRoutines),
-          for (final r in list)
-            Card(
-              child: ListTile(
-                title: Text(r['nombre'] as String),
-                subtitle: Text(
-                  [
-                    r['descripcion'],
-                    r['musculos'],
-                    r['dias'],
-                  ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
-                ),
-                onTap: busy ? null : () => edit(r['id'] as int),
-                trailing: IconButton(
-                  tooltip: s.trainex_archive,
-                  icon: const Icon(Icons.archive_outlined),
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          if (!await confirm(
-                                context,
-                                s.trainflow_archiveWarning,
-                              ) ||
-                              !mounted) {
-                            return;
-                          }
-                          await act(() async {
-                            await widget.repository.deleteRoutine(
-                              r['id'] as int,
-                            );
-                            if (mounted) await load();
-                          });
-                        },
-                ),
-              ),
-            ),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.list),
+            label: Text(s.mobileAllRoutines),
+            onPressed: busy
+                ? null
+                : () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => _RoutineList(widget.repository, list),
+                      ),
+                    );
+                    if (mounted) await load();
+                  },
+          ),
+          FilledButton(
+            onPressed: busy ? null : () => edit(null),
+            child: Text(s.trainflow_newRoutine),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    final changed = await widget.onAi(context);
+                    if (mounted && changed == true) await load();
+                  },
+            child: Text(s.iaTitle),
+          ),
+          const SizedBox(height: 12),
         ],
       ],
     );
   }
 }
 
-Future<bool> confirm(BuildContext context, String message) async {
+String _fold(String value) {
+  const accented = 'áéíóúüñ';
+  const plain = 'aeiouun';
+  return value.toLowerCase().replaceAllMapped(
+    RegExp('[áéíóúüñ]'),
+    (match) => plain[accented.indexOf(match[0]!)],
+  );
+}
+
+class _RoutineList extends StatefulWidget {
+  const _RoutineList(this.repository, this.initial);
+  final TrainingRepository repository;
+  final List<Json> initial;
+  @override
+  State<_RoutineList> createState() => _RoutineListState();
+}
+
+class _RoutineListState extends State<_RoutineList> {
+  late List<Json> rows = widget.initial;
+  String query = '';
+  bool failed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppLocalizations.of(context)!;
+    final matches = rows.where(
+      (row) => _fold(
+        '${row['nombre']} ${row['musculos']} ${row['musculosEjercicios'] ?? ''}',
+      ).contains(query),
+    );
+    return Scaffold(
+      appBar: AppBar(title: Text(s.mobileAllRoutines)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          TextField(
+            onChanged: (value) => setState(() => query = _fold(value.trim())),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              labelText: s.mobileRoutineSearch,
+            ),
+          ),
+          if (failed) Text(s.trainflow_loadError),
+          if (matches.isEmpty) Text(s.mobileRoutineEmpty),
+          for (final row in matches)
+            Card(
+              child: ListTile(
+                leading: MuscleIcon(row['codigoMusculo']),
+                title: Text(row['nombre'] as String),
+                subtitle: Text(
+                  '${row['musculos'] ?? ''} · ${s.flowExerciseCount('${row['cantidad']}')}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final changed = await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          RoutineEditor(widget.repository, row['id'] as int),
+                    ),
+                  );
+                  if (changed != true || !mounted) return;
+                  try {
+                    final updated = await widget.repository.routines();
+                    if (mounted)
+                      setState(() {
+                        rows = updated;
+                        failed = false;
+                      });
+                  } catch (_) {
+                    if (mounted) setState(() => failed = true);
+                  }
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<bool> confirm(
+  BuildContext context,
+  String message, {
+  String? action,
+}) async {
   final s = AppLocalizations.of(context)!;
   return await showDialog<bool>(
         context: context,
@@ -232,7 +297,7 @@ Future<bool> confirm(BuildContext context, String message) async {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(s.trainflow_confirm),
+              child: Text(action ?? s.trainflow_confirm),
             ),
           ],
         ),
@@ -400,6 +465,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   children: [
                     for (final group in catalog)
                       FilterChip(
+                        avatar: MuscleIcon(group['codigo'], size: 25),
                         label: Text(group['nombre'] as String),
                         selected: groups.contains(group['id']),
                         onSelected: busy
@@ -435,8 +501,18 @@ class _RoutineEditorState extends State<RoutineEditor> {
                               )) {
                             return;
                           }
-                          setState(
-                            () => exercises.add({
+                          setState(() {
+                            final ids = (item['principales'] as List? ?? [])
+                                .whereType<Json>()
+                                .map((group) => group['id'])
+                                .whereType<int>();
+                            groups.addAll(
+                              ids.where(
+                                (id) =>
+                                    catalog.any((group) => group['id'] == id),
+                              ),
+                            );
+                            exercises.add({
                               'idEjercicio': item['id'],
                               'nombre': item['nombre'],
                               'series': 3,
@@ -445,11 +521,17 @@ class _RoutineEditorState extends State<RoutineEditor> {
                               'descanso': 60,
                               'unidad': 'KG',
                               'notas': '',
-                            }),
-                          );
+                            });
+                          });
                         },
                   child: Text(s.trainflow_addExercise),
                 ),
+                if (widget.id != null)
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : archive,
+                    icon: const Icon(Icons.archive_outlined),
+                    label: Text(s.mobileArchiveRoutine),
+                  ),
                 if (invalid) Text(s.profileInvalid),
                 if (failed) Text(s.trainflow_saveError),
                 if (busy) const LinearProgressIndicator(),
@@ -465,6 +547,43 @@ class _RoutineEditorState extends State<RoutineEditor> {
     );
   }
 
+  Future<void> archive() async {
+    final s = AppLocalizations.of(context)!;
+    if (widget.id == null ||
+        busy ||
+        !await confirm(
+          context,
+          s.mobileArchivePrompt,
+          action: s.trainex_archive,
+        ) ||
+        !mounted)
+      return;
+    setState(() => busy = true);
+    try {
+      await widget.repository.request(
+        'rutinas/${widget.id}/archivar',
+        method: 'PUT',
+      );
+      widget.repository.onPlanChanged?.call();
+      if (mounted) Navigator.pop(context, true);
+    } on ApiFailure catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error.status == 409
+                  ? s.mobileArchiveConflict
+                  : s.trainflow_saveError,
+            ),
+          ),
+        );
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Widget exerciseCard(Json exercise, int index, AppLocalizations s) =>
       KeyedSubtree(
         key: ObjectKey(exercise),
@@ -472,6 +591,7 @@ class _RoutineEditorState extends State<RoutineEditor> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text('${s.mobileExerciseLabel} ${index + 1}'),
               Text(
                 (s.localeName == 'en'
                         ? exercise['nombreEn'] ?? exercise['nombre']
@@ -513,32 +633,49 @@ class _RoutineEditorState extends State<RoutineEditor> {
                   ),
                 ],
               ),
-              for (final (key, label, min, max, optional) in [
-                ('series', s.trainflow_sets, 1, 50, false),
-                ('repsMin', s.trainflow_repsMin, 1, 50, true),
-                ('repsMax', s.trainflow_repsMax, 1, 50, true),
-                ('descanso', s.trainflow_restSeconds, 0, 3600, false),
-              ])
-                TextFormField(
-                  initialValue: exercise[key]?.toString(),
-                  enabled: !busy,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: label),
-                  validator: (value) {
-                    if (optional && value!.trim().isEmpty) return null;
-                    final input = value!.trim();
-                    final number = int.tryParse(input);
-                    if (RegExp(r'^\d+$').hasMatch(input) &&
-                        number != null &&
-                        number >= min &&
-                        number <= max) {
-                      return null;
-                    }
-                    return optional ? s.trainRepsRange : s.trainInvalidNumber;
-                  },
-                  onChanged: (value) =>
-                      exercise[key] = int.tryParse(value.trim()),
+              TextFormField(
+                initialValue: '${exercise['series']}',
+                enabled: !busy,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: s.trainflow_sets),
+                validator: (value) {
+                  final n = int.tryParse(value?.trim() ?? '');
+                  return n != null && n >= 1 && n <= 50
+                      ? null
+                      : s.trainInvalidNumber;
+                },
+                onChanged: (value) =>
+                    exercise['series'] = int.tryParse(value.trim()),
+              ),
+              TextFormField(
+                initialValue: _repsLabel(exercise),
+                enabled: !busy,
+                decoration: InputDecoration(labelText: s.trainflow_reps),
+                validator: (value) =>
+                    _reps(value ?? '') == null ? s.trainRepsRange : null,
+                onChanged: (value) {
+                  if (_reps(value) case (final low, final high)) {
+                    exercise['repsMin'] = low;
+                    exercise['repsMax'] = high;
+                  }
+                },
+              ),
+              TextFormField(
+                initialValue: ((exercise['descanso'] as num) / 60)
+                    .toStringAsFixed(4)
+                    .replaceFirst(RegExp(r'\.?0+$'), ''),
+                enabled: !busy,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
+                decoration: InputDecoration(labelText: s.mobileRestMinutes),
+                validator: (value) =>
+                    _seconds(value ?? '') == null ? s.trainInvalidNumber : null,
+                onChanged: (value) {
+                  if (_seconds(value) case final seconds?)
+                    exercise['descanso'] = seconds;
+                },
+              ),
               DropdownButtonFormField<String>(
                 initialValue: exercise['unidad'] as String,
                 decoration: InputDecoration(labelText: s.trainflow_unit),
@@ -552,11 +689,42 @@ class _RoutineEditorState extends State<RoutineEditor> {
                 initialValue: exercise['notas'] as String?,
                 enabled: !busy,
                 maxLength: 1000,
-                decoration: InputDecoration(labelText: s.trainflow_notes),
+                decoration: InputDecoration(labelText: s.mobileObservations),
                 onChanged: (value) => exercise['notas'] = value,
               ),
             ],
           ),
         ),
       );
+}
+
+String _repsLabel(Json exercise) {
+  final low = exercise['repsMin'];
+  final high = exercise['repsMax'];
+  if (low == null && high == null) return '';
+  if (low == high) return '$low';
+  return '${low ?? ''}–${high ?? ''}';
+}
+
+(int?, int?)? _reps(String text) {
+  final value = text.trim();
+  if (value.isEmpty) return (null, null);
+  final match = RegExp(r'^(\d{1,2})?\s*[-–]\s*(\d{1,2})?$').firstMatch(value);
+  final single = RegExp(r'^\d{1,2}$').hasMatch(value) ? int.parse(value) : null;
+  final low = single ?? int.tryParse(match?.group(1) ?? '');
+  final high = single ?? int.tryParse(match?.group(2) ?? '');
+  if ((low == null && high == null) ||
+      (low != null && (low < 1 || low > 50)) ||
+      (high != null && (high < 1 || high > 50)) ||
+      (low != null && high != null && low > high))
+    return null;
+  return (low, high);
+}
+
+int? _seconds(String text) {
+  final value = text.trim().replaceAll(',', '.');
+  if (!RegExp(r'^\d+(\.\d{1,4})?$').hasMatch(value)) return null;
+  final minutes = double.tryParse(value);
+  if (minutes == null || minutes > 60) return null;
+  return (minutes * 60).round();
 }

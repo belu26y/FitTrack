@@ -31,7 +31,7 @@ class Inbox extends StatefulWidget {
 class _InboxState extends State<Inbox> {
   Json? data;
   int page = 0;
-  bool? sufficient, recovery;
+  bool? sufficient;
   bool busy = false, error = false;
 
   @override
@@ -53,14 +53,6 @@ class _InboxState extends State<Inbox> {
     });
     try {
       if (refreshSummaries) {
-        try {
-          final preference = await widget.repository.object(
-            'notificaciones/preferencias/recuperacion',
-          );
-          if (mounted) recovery = preference['activa'] as bool?;
-        } catch (_) {
-          // Older servers can still provide the inbox and local reminders.
-        }
         try {
           await widget.repository.refreshPeriodSummaries();
         } catch (_) {
@@ -99,26 +91,6 @@ class _InboxState extends State<Inbox> {
     }
   }
 
-  Future<void> setRecovery(bool active) async {
-    if (busy) return;
-    setState(() {
-      busy = true;
-      error = false;
-    });
-    try {
-      final result = await widget.repository.object(
-        'notificaciones/preferencias/recuperacion',
-        method: 'PUT',
-        body: {'activa': active},
-      );
-      if (mounted) recovery = result['activa'] as bool?;
-    } catch (_) {
-      error = true;
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = AppLocalizations.of(context)!;
@@ -131,34 +103,9 @@ class _InboxState extends State<Inbox> {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         Text(s.catalogfinal_notificationsIntro),
-        if (recovery case final bool active)
-          SwitchListTile(
-            title: Text(s.periodRecoveryPreference),
-            value: active,
-            onChanged: busy ? null : setRecovery,
-          ),
-        Wrap(
-          children: [
-            IconButton(
-              tooltip: s.profileRetry,
-              onPressed: busy ? null : load,
-              icon: const Icon(Icons.refresh),
-            ),
-            TextButton(
-              onPressed: busy || data == null
-                  ? null
-                  : () => load(mark: 'notificaciones/lectura'),
-              child: Text(s.catalogfinal_readAll),
-            ),
-          ],
-        ),
         Wrap(
           spacing: 8,
           children: [
-            FilledButton(
-              onPressed: busy ? null : () => load(target: 0, analyze: true),
-              child: Text(s.refreshAnalysis),
-            ),
             TextButton(
               onPressed: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
@@ -170,6 +117,10 @@ class _InboxState extends State<Inbox> {
                 ),
               ),
               child: Text(s.reminders),
+            ),
+            FilledButton(
+              onPressed: busy ? null : () => load(target: 0, analyze: true),
+              child: Text(s.refreshAnalysis),
             ),
           ],
         ),

@@ -23,7 +23,8 @@ class AiRoutineScreen extends StatefulWidget {
 class _AiRoutineScreenState extends State<AiRoutineScreen> {
   Json? profile, proposal;
   List<Json> catalog = [], objectives = [];
-  final groups = <int>{}, goals = <int>{};
+  final groups = <int>{};
+  int? goal;
   List<String> missingProfile = [];
   bool busy = false, ready = false, loading = true, blocked = false;
   bool generationError = false;
@@ -62,14 +63,10 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       missingProfile = (context['faltantes'] as List? ?? [])
           .whereType<String>()
           .toList();
-      if (goals.isEmpty) {
-        goals.addAll(
-          initial
-              .map((g) => g['idObjetivo'] as int)
-              .where((id) => objectives.any((g) => g['id'] == id))
-              .take(1),
-        );
-      }
+      goal ??= initial
+          .map((g) => g['idObjetivo'] as int)
+          .where((id) => objectives.any((g) => g['id'] == id))
+          .firstOrNull;
       blocked = missingProfile.isNotEmpty || context['experiencia'] == null;
       if (!blocked) unawaited(prepare());
     } on ParallelWaitError catch (failure) {
@@ -233,7 +230,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       }
     }
     final value = await widget.repository.generateAutomatic(
-      goals.first,
+      goal!,
       groups.toList(),
       minutes,
       requestedLevel ?? profile!['experiencia'] as String,
@@ -372,14 +369,12 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                           for (final item in objectives)
                             ChoiceChip(
                               label: Text(goalName(s, item['nombre'])),
-                              selected: goals.contains(item['id']),
+                              selected: goal == item['id'],
                               onSelected: busy
                                   ? null
                                   : (selected) {
                                       setState(() {
-                                        goals.clear();
-                                        if (selected)
-                                          goals.add(item['id'] as int);
+                                        if (selected) goal = item['id'] as int;
                                       });
                                     },
                             ),
@@ -408,7 +403,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       ),
                       const SizedBox(height: 12),
                       FilledButton(
-                        onPressed: busy || !ready || goals.isEmpty
+                        onPressed: busy || !ready || goal == null
                             ? null
                             : generate,
                         child: Text(busy ? s.iaGenerating : s.iaGenerate),
@@ -478,7 +473,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                       Text(
                         s.iaPersonalization(
                           objectives
-                              .where((item) => goals.contains(item['id']))
+                              .where((item) => goal == item['id'])
                               .map((item) => goalName(s, item['nombre']))
                               .join(', '),
                           levelLabel(

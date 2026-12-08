@@ -1,3 +1,6 @@
+import 'archives_screen.dart';
+import '../home/evolution_screen.dart';
+import '../home/personal_records_screen.dart';
 import '../catalog/exercises.dart';
 import '../catalog/inbox.dart';
 import '../catalog/reminders.dart';
@@ -39,7 +42,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     ..onPlanChanged = syncReminders;
   late final reminders = ReminderScheduler(training)
     ..openWorkout = () {
-      if (mounted) select(2);
+      if (mounted) openShortcut(2);
     };
   String? reminderLocale;
   late final profile = ProfileViewModel(ProfileRepository(widget.session));
@@ -102,6 +105,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     shortcut = null;
   });
 
+  void openShortcut(int index) => setState(() => shortcut = index);
+
+  void openPage(Widget page) =>
+      Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -119,11 +127,117 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final destinations = [
       strings.home,
       strings.routines,
-      strings.workoutTab,
       strings.progress,
+      strings.exercises,
       strings.profile,
     ];
+    final icons = [
+      Icons.home_outlined,
+      Icons.fitness_center,
+      Icons.show_chart,
+      Icons.sports_gymnastics,
+      Icons.person_outline,
+    ];
+    final options = <(IconData, String, VoidCallback)>[
+      (
+        Icons.photo_library_outlined,
+        strings.albumTitle,
+        () => openPage(EvolutionScreen(widget.session)),
+      ),
+      (
+        Icons.emoji_events_outlined,
+        strings.recordsTitle,
+        () => openPage(PersonalRecordsScreen(training)),
+      ),
+      (Icons.fitness_center, strings.workoutTab, () => openShortcut(2)),
+      (
+        Icons.settings_outlined,
+        strings.settings,
+        () => PreferencesButton.show(
+          context,
+          widget.settings,
+          () => openPage(TrainingPreferencesScreen(profile.repository)),
+        ),
+      ),
+      (Icons.logout, strings.logout, logout),
+      (
+        Icons.inventory_2_outlined,
+        strings.mobileArchives,
+        () => openPage(ArchivesScreen(training)),
+      ),
+    ];
     return Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: Image.asset(
+          'assets/fittrack-logo.png',
+          height: 34,
+          semanticLabel: 'FITTRACK',
+        ),
+        actions: [
+          IconButton(
+            tooltip: strings.notifications,
+            onPressed: () {
+              openShortcut(1);
+              refreshUnread();
+            },
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
+        ],
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            children: [
+              ListTile(
+                title: Image.asset('assets/fittrack-logo.png', height: 48),
+                trailing: CloseButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              ListenableBuilder(
+                listenable: profile,
+                builder: (context, _) {
+                  final photo = profile.photo;
+                  return ListTile(
+                    leading: CircleAvatar(
+                      backgroundImage: photo == null
+                          ? null
+                          : MemoryImage(photo),
+                      child: photo == null
+                          ? const Icon(Icons.person_outline)
+                          : null,
+                    ),
+                    title: Text(
+                      profile.profile?.name ?? profile.profile?.alias ?? '',
+                    ),
+                    subtitle: Text(strings.dashboardEyebrow),
+                  );
+                },
+              ),
+              const Divider(),
+              for (final (icon, label, action) in options)
+                Builder(
+                  builder: (drawerContext) => ListTile(
+                    leading: Icon(
+                      icon,
+                      color: icon == Icons.logout ? colors.error : null,
+                    ),
+                    title: Text(label),
+                    onTap: () {
+                      Navigator.pop(drawerContext);
+                      action();
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -163,59 +277,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               key: ValueKey((selected, shortcut)),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 4,
-                  children: [
-                    TextButton(
-                      onPressed: () => setState(() => shortcut = 0),
-                      child: Text(strings.exercises),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        setState(() => shortcut = 1);
-                        refreshUnread();
-                      },
-                      child: Text(
-                        unread == 0
-                            ? strings.notifications
-                            : "${strings.notifications} ($unread)",
-                      ),
-                    ),
-                    PreferencesButton(
-                      widget.settings,
-                      onTrainingPreferences: () => Navigator.of(context)
-                          .push<void>(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  TrainingPreferencesScreen(profile.repository),
-                            ),
-                          ),
-                    ),
-                    if (widget.session.user?.role == 'ADMINISTRADOR')
-                      TextButton(
-                        onPressed: () => Navigator.of(context).push<void>(
-                          MaterialPageRoute(
-                            builder: (_) => AdminScreen(training),
-                          ),
-                        ),
-                        child: const Text('FITTRACK Admin'),
-                      ),
-                    OutlinedButton(
-                      onPressed: logout,
-                      child: Text(strings.logout),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
+                if (widget.session.user?.role == 'ADMINISTRADOR')
+                  TextButton(
+                    onPressed: () => openPage(AdminScreen(training)),
+                    child: const Text('FITTRACK Admin'),
+                  ),
                 if (selected == 0 && shortcut == null)
                   HomeScreen(
                     profile,
                     key: const ValueKey("home"),
                     onProfile: () => select(4),
                     onPlan: () => select(1),
-                    onTrain: () => select(2),
+                    onTrain: () => openShortcut(2),
                   )
                 else if (selected == 1 && shortcut == null)
                   RoutinesScreen(
@@ -250,14 +323,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                     ),
                   )
-                else if (selected == 2 && shortcut == null)
+                else if (shortcut == 2)
                   WorkoutScreen(
                     training,
                     athleteName: profile.profile?.name,
                     onPlan: () => select(1),
                     onHome: () => select(0),
                   )
-                else if (selected == 3 && shortcut == null)
+                else if (selected == 2 && shortcut == null)
                   ProgressScreen(training)
                 else if (selected == 4 && shortcut == null)
                   ProfileScreen(
@@ -281,13 +354,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       );
                     },
                   )
-                else if (shortcut == 0)
+                else if (selected == 3 && shortcut == null)
                   Exercises(training)
                 else if (shortcut == 1)
                   Inbox(
                     training,
                     scheduler: reminders,
-                    onProgress: () => select(3),
+                    onProgress: () => select(2),
                     onChanged: refreshUnread,
                   ),
               ],
@@ -329,13 +402,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 ),
                               )
                             : null,
-                        child: Center(
-                          heightFactor: 1,
-                          child: Text(
-                            destinations[index],
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelMedium,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              icons[index],
+                              color: selected == index && shortcut == null
+                                  ? colors.primary
+                                  : null,
+                            ),
+                            Text(
+                              destinations[index],
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelMedium,
+                            ),
+                          ],
                         ),
                       ),
                     ),

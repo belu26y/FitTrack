@@ -1,4 +1,23 @@
 {
+  "mobileTodayWorkout": "TU ENTRENAMIENTO DE HOY",
+  "mobileStreakStart": "Cada entrenamiento cuenta.",
+  "mobileStreakKeep": "Sigue a tu ritmo.",
+  "mobileExerciseLabel": "Ejercicio",
+
+  "mobileArchives": "Archivos",
+  "mobileArchivedExercises": "Ejercicios archivados",
+  "mobileArchivedRoutines": "Rutinas archivadas",
+  "mobileAllRoutines": "Todas las rutinas",
+  "mobileRoutineSearch": "Buscar rutina o grupo muscular…",
+  "mobileRoutineEmpty": "No hay coincidencias.",
+  "mobileRestMinutes": "Descanso (min)",
+  "mobileObservations": "Observaciones",
+  "mobileArchiveRoutine": "Archivar rutina",
+  "mobileArchivePrompt": "¿Quieres archivar esta rutina? Podrás recuperarla desde Archivos.",
+  "mobileArchiveConflict": "La rutina está asignada al plan vigente. Cambia la asignación antes de archivarla.",
+  "mobileArchived": "Archivado",
+  "mobileRestore": "Restaurar",
+
   "trainRestAfterSet": "Serie completada",
   "trainRestNext": "Siguiente serie",
   "trainRestDone": "Descanso terminado",

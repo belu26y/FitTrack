@@ -101,6 +101,7 @@ void main() {
         return jsonResponse({'estado': 'SIN_PLAN'});
       }
       if (path == '/api/v1/sesiones/actual') return jsonResponse({});
+      if (path == '/api/v1/records-personales') return jsonResponse([]);
       if (path == '/api/v1/progreso/dashboard') {
         expect(request.url.queryParameters['periodo'], 'DIA');
         return jsonResponse({'sesiones': [], 'historial': []});
@@ -146,16 +147,52 @@ void main() {
       '/api/v1/usuarios/me',
     ]);
     expect(
-      find.text(s.today),
+      find.text(s.mobileTodayWorkout),
       findsOneWidget,
       reason: tester
           .widgetList<Text>(find.byType(Text))
           .map((text) => text.data)
           .join(' | '),
     );
+    expect(find.text(s.albumTitle), findsNothing);
+    expect(find.text(s.recordsTitle), findsNothing);
+    expect(find.text(s.evolutionTitle), findsNothing);
+    final bar = tester
+        .widget<Scaffold>(find.byType(Scaffold))
+        .bottomNavigationBar!;
+    expect(bar, isA<Material>());
+    final labels = find.descendant(
+      of: find.byWidget(bar),
+      matching: find.byType(Text),
+    );
+    expect(tester.widgetList<Text>(labels).map((label) => label.data), [
+      s.home,
+      s.routines,
+      s.progress,
+      s.exercises,
+      s.profile,
+    ]);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(s.albumTitle));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(s.evolutionTitle), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(s.recordsTitle));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(s.recordsTitle), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text(s.progress).last);
     await tester.pumpAndSettle();
     expect(find.text(s.progressNoCompleted), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(s.logout));
     await tester.pumpAndSettle();
     expect(find.text(s.welcome), findsOneWidget);
@@ -229,7 +266,7 @@ void main() {
     await tester.pumpAndSettle();
     final s = AppLocalizations.of(tester.element(find.byType(Scaffold)))!;
     expect(find.text(s.profileInviteTitle), findsOneWidget);
-    expect(find.text(s.today), findsOneWidget);
+    expect(find.text(s.mobileTodayWorkout), findsOneWidget);
     expect(find.text(s.today_RUTINA), findsNothing);
     expect(find.text('Rutina de prueba'), findsOneWidget);
     expect(find.text(s.flowStart), findsOneWidget);
@@ -238,7 +275,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(s.profileTitle), findsOneWidget);
     expect(find.text(s.trainingPreferencesTitle), findsNothing);
-    await tester.tap(find.byTooltip(s.settings));
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(s.settings));
     await tester.pumpAndSettle();
     await tester.tap(find.text(s.trainingPreferencesTitle));
     await tester.pumpAndSettle();

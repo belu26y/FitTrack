@@ -1,4 +1,23 @@
 {
+  "mobileTodayWorkout": "TODAY’S WORKOUT",
+  "mobileStreakStart": "Every workout counts.",
+  "mobileStreakKeep": "Keep going at your pace.",
+  "mobileExerciseLabel": "Exercise",
+
+  "mobileArchives": "Archives",
+  "mobileArchivedExercises": "Archived exercises",
+  "mobileArchivedRoutines": "Archived routines",
+  "mobileAllRoutines": "All routines",
+  "mobileRoutineSearch": "Search routines or muscle groups…",
+  "mobileRoutineEmpty": "No matches found.",
+  "mobileRestMinutes": "Rest (min)",
+  "mobileObservations": "Notes",
+  "mobileArchiveRoutine": "Archive routine",
+  "mobileArchivePrompt": "Archive this routine? You can restore it from Archives.",
+  "mobileArchiveConflict": "This routine is assigned to the current plan. Change the assignment before archiving it.",
+  "mobileArchived": "Archived",
+  "mobileRestore": "Restore",
+
   "trainRestAfterSet": "Set completed",
   "trainRestNext": "Next set",
   "trainRestDone": "Rest finished",

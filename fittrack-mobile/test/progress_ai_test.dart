@@ -28,7 +28,7 @@ const session = {
   'tipoToken': 'Bearer',
 };
 http.Response reply(Object body, [int status = 200]) =>
-    http.Response(jsonEncode(body), status);
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status);
 
 Future<TrainingRepository> repository(http.Client client) async {
   FlutterSecureStorage.setMockInitialValues({});
@@ -44,6 +44,66 @@ Future<TrainingRepository> repository(http.Client client) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Todas las rutinas abre el buscador y reconoce músculos sin tilde',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 1100));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const channel = MethodChannel('fittrack/device');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => 'America/La_Paz');
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final repo = await repository(
+        MockClient((request) async {
+          return switch (request.url.path) {
+            '/api/v1/usuarios/login' => reply(session),
+            '/api/v1/usuarios/me' => reply(user),
+            '/api/v1/plan-actual' => reply({'dias': []}),
+            '/api/v1/rutinas' => reply([
+              {
+                'id': 7,
+                'nombre': 'Trabajo superior',
+                'musculos': 'Bíceps',
+                'cantidad': 2,
+              },
+              {
+                'id': 8,
+                'nombre': 'Trabajo inferior',
+                'musculos': 'Glúteos',
+                'cantidad': 1,
+              },
+            ]),
+            _ => reply({}, 404),
+          };
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: RoutinesScreen(repo, onAi: (_) async => false),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final s = AppLocalizations.of(
+        tester.element(find.byType(RoutinesScreen)),
+      )!;
+      expect(find.widgetWithText(ListTile, 'Trabajo superior'), findsNothing);
+      final all = find.text(s.mobileAllRoutines);
+      await tester.ensureVisible(all);
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'biceps');
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'Trabajo superior'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Trabajo inferior'), findsNothing);
+    },
+  );
 
   test('La activación pública de IA no envía credenciales', () async {
     var requests = 0;
@@ -174,18 +234,21 @@ void main() {
     await tester.pumpAndSettle();
     final s = AppLocalizations.of(tester.element(find.byType(RoutineEditor)))!;
     final fields = find.byType(TextFormField);
-    final min = fields.at(3);
-    final max = fields.at(4);
-    expect(tester.widget<TextFormField>(min).initialValue ?? '', isEmpty);
-    expect(tester.widget<TextFormField>(max).initialValue ?? '', isEmpty);
-    await tester.enterText(max, '12');
+    expect(find.text(s.trainflow_repsMin), findsNothing);
+    expect(find.text(s.trainflow_repsMax), findsNothing);
+    final reps = fields.at(3);
+    final rest = fields.at(4);
+    expect(tester.widget<TextFormField>(reps).initialValue ?? '', isEmpty);
+    await tester.enterText(reps, '10–12');
+    await tester.enterText(rest, '1,5');
     final save = find.text(s.trainSaveRoutine);
     await tester.ensureVisible(save);
     await tester.tap(save);
     await tester.pumpAndSettle();
     final exercise = (writes.single['ejercicios'] as List).single as Map;
     expect(exercise['series'], 3);
-    expect(exercise['repsMin'], isNull);
+    expect(exercise['repsMin'], 10);
+    expect(exercise['descanso'], 90);
     expect(exercise['repsMax'], 12);
   });
 
@@ -452,6 +515,7 @@ void main() {
           if (path.endsWith('/objetivos'))
             return reply([
               {'idObjetivo': 1, 'nombre': 'AUMENTAR_FUERZA'},
+              {'idObjetivo': 8, 'nombre': 'GANAR_MASA_MUSCULAR'},
             ]);
           if (path.endsWith('/salud')) {
             if (++healthChecks == 1) return reply({}, 503);
@@ -470,6 +534,8 @@ void main() {
           if (path.endsWith('/jornada-automatica')) {
             final body = jsonDecode(request.body) as Map;
             expect(body['nivel'], 'AVANZADO');
+            expect(body['objetivo'], 8);
+            expect(body.containsKey('objetivosAdicionales'), isFalse);
             expect(
               body['sesionesReconocidas'],
               kind == 'INCOMPLETO' ? [71] : [],
@@ -543,7 +609,21 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(s.profilelevels_AVANZADO).last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text(s.profilegoals_AUMENTAR_FUERZA));
+      final strength = find.widgetWithText(
+        ChoiceChip,
+        s.profilegoals_AUMENTAR_FUERZA,
+      );
+      final mass = find.widgetWithText(
+        ChoiceChip,
+        s.profilegoals_GANAR_MASA_MUSCULAR,
+      );
+      await tester.tap(strength);
+      await tester.pump();
+      expect(tester.widget<ChoiceChip>(strength).selected, isTrue);
+      await tester.tap(mass);
+      await tester.pump();
+      expect(tester.widget<ChoiceChip>(strength).selected, isFalse);
+      expect(tester.widget<ChoiceChip>(mass).selected, isTrue);
       await tester.tap(find.text('Pecho'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text(s.iaGenerate));

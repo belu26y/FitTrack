@@ -8,8 +8,6 @@ import '../profile/profile_repository.dart';
 import '../profile/profile_view_model.dart';
 import '../training/training_repository.dart';
 import 'constancy_screen.dart';
-import 'evolution_screen.dart';
-import 'personal_records_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen(
@@ -29,15 +27,12 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<TrainingToday> today;
-  late Future<List<Json>> records;
   bool continuing = false;
 
   @override
   void initState() {
     super.initState();
     today = widget.profile.repository.today();
-    records = TrainingRepository(widget.profile.repository.session)
-        .personalRecords();
     loadSession();
     widget.profile.load();
     widget.profile.loadPhoto();
@@ -101,49 +96,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           Text(s.intro),
-          if (model.repository.session.user != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => EvolutionScreen(model.repository.session),
-                  ),
-                ),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(s.evolutionTitle),
-              ),
-            ),
-          FutureBuilder<List<Json>>(
-            future: records,
-            builder: (context, snapshot) {
-              void open() => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => PersonalRecordsScreen(
-                    TrainingRepository(model.repository.session),
-                  ),
-                ),
-              );
-              final recent = snapshot.data?.firstOrNull;
-              return Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListTile(
-                      leading: const Icon(Icons.emoji_events_outlined),
-                      title: Text(s.recordsTitle),
-                      subtitle: snapshot.hasData && recent == null
-                          ? Text(s.recordsEmpty)
-                          : null,
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: open,
-                    ),
-                    if (recent != null) PersonalRecordTile(recent, onTap: open),
-                  ],
-                ),
-              );
-            },
-          ),
           const SizedBox(height: 20),
           if (model.failed) ...[
             Text(s.profileLoadError),
@@ -190,64 +142,12 @@ class _HomeScreenState extends State<HomeScreen> {
               final region = training?.region ?? 'full';
               final exercises =
                   training?.exercises(s.localeName) ?? const <String>[];
-              return FittrackPanel(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(28),
-                        gradient: LinearGradient(
-                          colors: [
-                            theme.colorScheme.surfaceContainerHighest,
-                            theme.colorScheme.surface,
-                          ],
-                        ),
-                      ),
-                      child: SvgPicture.asset(
-                        'assets/training/$region.svg',
-                        height: 190,
-                        semanticsLabel: switch (region) {
-                          'upper' => s.region_upper,
-                          'lower' => s.region_lower,
-                          _ => s.region_full,
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        if (profile != null &&
-                            !profile.complete &&
-                            model.deferred) ...[
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: TextButton(
-                              onPressed: widget.onProfile,
-                              child: Text(s.profileComplete),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(s.today, style: theme.textTheme.titleLarge),
-                    const SizedBox(height: 8),
-                    if (snapshot.hasError) ...[
-                      Text(s.flowLoadError),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () => setState(() {
-                            today = widget.profile.repository.today();
-                          }),
-                          child: Text(s.profileRetry),
-                        ),
-                      ),
-                    ] else if (training == null)
-                      Semantics(liveRegion: true, child: Text(s.loadingToday))
-                    else ...[
-                      TextButton.icon(
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (training != null)
+                    Card(
+                      child: TextButton.icon(
                         onPressed: () => Navigator.of(context).push<void>(
                           MaterialPageRoute(
                             builder: (_) => ConstancyScreen(
@@ -261,63 +161,151 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? theme.colorScheme.primary
                               : theme.colorScheme.onSurfaceVariant,
                         ),
-                        label: Text('${s.streakCurrent} · ${training.streak}'),
-                      ),
-                      if (training.state != 'RUTINA')
-                        Text(switch (training.state) {
-                          'COMPLETADO' => s.trainRoutineComplete,
-                          'DESCANSO' => s.today_DESCANSO,
-                          _ => s.today_SIN_PLAN,
-                        }, style: theme.textTheme.titleMedium),
-                      if (training.name case final name?) ...[
-                        Text(name, style: theme.textTheme.titleLarge),
-                        if (training.muscles case final muscles?) Text(muscles),
-                        if (training.muscleGroups.isNotEmpty)
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              for (final group in training.muscleGroups)
-                                Chip(
-                                  avatar: MuscleIcon(group['codigo']),
-                                  label: Text(group['nombre'] as String),
-                                ),
-                            ],
-                          ),
-                        Text(
-                          [
-                            s.flowExerciseCount(exercises.length.toString()),
-                            if (training.minutes case final minutes?)
-                              s.flowEstimatedMinutes(minutes.toString()),
-                          ].join(' · '),
+                        label: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${s.streakCurrent} · ${training.streak}'),
+                            Text(
+                              training.streak == 0
+                                  ? s.mobileStreakStart
+                                  : s.mobileStreakKeep,
+                            ),
+                          ],
                         ),
-                        for (final exercise in exercises) Text('• $exercise'),
-                      ],
-                      const SizedBox(height: 12),
-                      if (training.state != 'COMPLETADO')
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FilledButton(
-                            onPressed: continuing || training.name != null
-                                ? widget.onTrain
-                                : widget.onPlan,
-                            child: Text(
-                              continuing
-                                  ? s.trainingContinue
-                                  : training.name != null
-                                  ? s.flowStart
-                                  : s.flowPlanTraining,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  FittrackPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(28),
+                            gradient: LinearGradient(
+                              colors: [
+                                theme.colorScheme.surfaceContainerHighest,
+                                theme.colorScheme.surface,
+                              ],
                             ),
                           ),
+                          child: SvgPicture.asset(
+                            'assets/training/$region.svg',
+                            height: 190,
+                            semanticsLabel: switch (region) {
+                              'upper' => s.region_upper,
+                              'lower' => s.region_lower,
+                              _ => s.region_full,
+                            },
+                          ),
                         ),
-                    ],
-                  ],
-                ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            if (profile != null &&
+                                !profile.complete &&
+                                model.deferred) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: TextButton(
+                                  onPressed: widget.onProfile,
+                                  child: Text(s.profileComplete),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          s.mobileTodayWorkout,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 8),
+                        if (snapshot.hasError) ...[
+                          Text(s.flowLoadError),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: () => setState(() {
+                                today = widget.profile.repository.today();
+                              }),
+                              child: Text(s.profileRetry),
+                            ),
+                          ),
+                        ] else if (training == null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(s.loadingToday),
+                          )
+                        else ...[
+                          if (continuing && training.state != 'COMPLETADO')
+                            Text(s.trainingContinue),
+                          if (training.state != 'RUTINA')
+                            Text(switch (training.state) {
+                              'COMPLETADO' => s.trainRoutineComplete,
+                              'DESCANSO' => s.today_DESCANSO,
+                              _ => s.today_SIN_PLAN,
+                            }, style: theme.textTheme.titleMedium),
+                          if (training.name case final name?) ...[
+                            Text(name, style: theme.textTheme.titleLarge),
+                            if (training.muscles case final muscles?)
+                              Text(muscles),
+                            if (training.muscleGroups.isNotEmpty)
+                              Wrap(
+                                spacing: 8,
+                                children: [
+                                  for (final group in training.muscleGroups)
+                                    Chip(
+                                      avatar: MuscleIcon(group['codigo']),
+                                      label: Text(group['nombre'] as String),
+                                    ),
+                                ],
+                              ),
+                            Text(
+                              [
+                                s.flowExerciseCount(
+                                  ((training.routine?['resumen']
+                                              as Json?)?['ejercicios'] ??
+                                          exercises.length)
+                                      .toString(),
+                                ),
+                                if ((training.routine?['resumen']
+                                        as Json?)?['series']
+                                    case final num count)
+                                  '${s.trainflow_sets}: $count',
+                                if (training.minutes case final minutes?)
+                                  s.flowEstimatedMinutes(minutes.toString()),
+                              ].join(' · '),
+                            ),
+                            for (final exercise in exercises)
+                              Text('• $exercise'),
+                          ],
+                          const SizedBox(height: 12),
+                          if (training.state != 'COMPLETADO')
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: FilledButton(
+                                onPressed: continuing || training.name != null
+                                    ? widget.onTrain
+                                    : widget.onPlan,
+                                child: Text(
+                                  continuing
+                                      ? s.trainingContinue
+                                      : training.name != null
+                                      ? s.flowStart
+                                      : s.flowPlanTraining,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               );
             },
           ),
           const SizedBox(height: 24),
-          Text('FitTrack', style: theme.textTheme.titleMedium),
-          Text(s.dashboardFooter),
         ],
       );
     },
