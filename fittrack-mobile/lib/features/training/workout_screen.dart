@@ -304,6 +304,17 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 if (daily.name case final name?) Text(name),
                 for (final name in daily.exercises(s.localeName))
                   Text('• $name'),
+                if (daily.state == 'COMPLETADO' && daily.muscleGroups.isNotEmpty)
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final group in daily.muscleGroups)
+                        Chip(
+                          avatar: MuscleIcon(group['codigo']),
+                          label: Text(group['nombre'] as String),
+                        ),
+                    ],
+                  ),
                 if (daily.state != 'COMPLETADO')
                   FilledButton(
                     onPressed: busy

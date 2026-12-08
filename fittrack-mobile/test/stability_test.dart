@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:fittrack_mobile/core/muscle_icon.dart';
 import 'package:fittrack_mobile/features/auth/auth_repository.dart';
 import 'package:fittrack_mobile/features/auth/session_view_model.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart';
 import 'package:fittrack_mobile/features/training/workout_screen.dart';
 import 'package:fittrack_mobile/l10n/generated/app_localizations.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -23,6 +25,80 @@ const storage = FlutterSecureStorage();
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  testWidgets('Entrenar muestra los músculos de la jornada completada', (
+    tester,
+  ) async {
+    const channel = MethodChannel('fittrack/device');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => 'America/La_Paz');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await storage.write(key: 'fittrack.refresh', value: 'original');
+    final api = FittrackApi(
+      MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/token/refresh')) {
+          return reply({
+            'accessToken': 'a',
+            'refreshToken': 'r',
+            'tipoToken': 'Bearer',
+          });
+        }
+        expect(request.method, 'GET');
+        if (path.endsWith('/usuarios/me')) return reply(user);
+        if (path.endsWith('/sesiones/actual')) return reply({});
+        expect(path, '/api/v1/entrenamiento-hoy');
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'estado': 'COMPLETADO',
+              'completado': {
+                'nombre': 'Rutina de prueba',
+                'resumen': {
+                  'grupos': [
+                    {'codigo': 'PECHO', 'nombre': 'Pecho'},
+                    {'codigo': 'TRICEPS', 'nombre': 'Tríceps'},
+                  ],
+                },
+              },
+            }),
+          ),
+          200,
+        );
+      }),
+      'https://fittrack.example.invalid',
+    );
+    final model = SessionViewModel(AuthRepository(api), storage);
+    addTearDown(model.dispose);
+    await model.restore();
+    expect(model.user?.id, 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: [
+          ...GlobalMaterialLocalizations.delegates,
+          ...AppLocalizations.localizationsDelegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: WorkoutScreen(
+            TrainingRepository(model),
+            onPlan: () {},
+            onHome: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 50),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+    expect(find.text('Rutina de prueba'), findsOneWidget);
+    expect(find.text('Pecho'), findsOneWidget);
+    expect(find.text('Tríceps'), findsOneWidget);
+    expect(find.byType(MuscleIcon), findsNWidgets(2));
+    expect(find.byType(FilledButton), findsNothing);
+  });
 
   test(
     'Google reutiliza la sesión y distingue vinculación requerida',

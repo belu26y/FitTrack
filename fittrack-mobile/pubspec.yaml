@@ -1,7 +1,7 @@
 name: fittrack_mobile
 description: "Aplicación móvil de FITTRACK."
 publish_to: 'none'
-version: 1.0.5+6
+version: 1.0.6+7
 
 environment:
   sdk: ^3.14.0
@@ -35,7 +35,7 @@ dev_dependencies:
 flutter:
   generate: true
   assets:
-    - assets/fittrack-logo.png
+    - assets/fittrack-monogram.png
     - assets/gym-background.jpg
     - assets/training/
   uses-material-design: true

@@ -241,7 +241,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Image.asset(
-                          'assets/fittrack-logo.png',
+                          'assets/fittrack-monogram.png',
                           width: 180,
                           semanticLabel: 'FITTRACK',
                         ),
