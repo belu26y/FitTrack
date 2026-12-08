@@ -436,3 +436,29 @@ for (const mode of ['register', 'reset'] as const) {
     }
   })
 }
+
+it('shows and updates only the authenticated admin profile', async () => {
+  i18n.global.locale.value = 'es'
+  const ctx = await context('/admin?seccion=perfil')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.test', rol: 'ADMINISTRADOR' }
+  auth.accessToken = 'test'
+  network.mockImplementation(async (url, init) => {
+    expect(new URL(url).pathname).toBe('/api/v1/admin/perfil')
+    if (init?.method === 'PUT') {
+      expect(JSON.parse(String(init.body))).toEqual({ nombre: 'Nuevo nombre', apellidos: '', correo: 'admin@example.test' })
+      return response({ nombre: 'Nuevo nombre', correo: 'admin@example.test', correoPendiente: false })
+    }
+    return response({ nombre: 'Nombre de prueba', correo: 'admin@example.test', correoPendiente: false })
+  })
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  expect(wrapper.findAll('.admin-nav a').map(item => new URL(item.attributes('href')!, 'https://example.test').searchParams.get('seccion')))
+    .toEqual([null, 'usuarios', 'perfil', 'catalogo', 'ayuda', 'sistema'])
+  expect(wrapper.text()).not.toContain('Gestionar administradores')
+  expect((wrapper.get('#admin-profile-name').element as HTMLInputElement).value).toBe('Nombre de prueba')
+  await wrapper.get('#admin-profile-name').setValue('Nuevo nombre')
+  await wrapper.get('form').trigger('submit'); await flushPromises()
+  expect(wrapper.text()).toContain('Cambios guardados.')
+  await wrapper.get('#admin-profile-email').setValue('new@example.test')
+  expect(wrapper.find('#admin-profile-password').exists()).toBe(true)
+})

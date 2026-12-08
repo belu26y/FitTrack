@@ -47,6 +47,7 @@ class AdminPostgresTests {
     @Autowired WebApplicationContext context;
     @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder encoder;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean CorreoService correoService;
     MockMvc mvc;
     @BeforeEach void setup() {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(context.getBean("springSecurityFilterChain", Filter.class)).build();
@@ -73,37 +74,67 @@ class AdminPostgresTests {
         return mvc.perform(patch(ADMIN+"/"+id+"/rol").header("Authorization", actor).contentType("application/json")
                 .content("{\"administrador\":"+grant+",\"contrasena\":\""+password+"\"}"));
     }
-    @Test void soloPrincipalGestionaRolesYRevocaSesiones() throws Exception {
-        db.update("""
-            INSERT INTO usuarios(id_usuario,id_rol,correo,contrasena_hash,correo_verificado)
-            SELECT ?,id_rol,'owner@example.test',?,true FROM roles WHERE nombre='ADMINISTRADOR'
-            """, PRINCIPAL, encoder.encode(PASS));
+    @Test void rolesYaNoSeGestionanYSeProtegenLasCuentasAdministrativas() throws Exception {
         long id = user("role-target@example.test", "USUARIO");
-        user("delegate@example.test", "ADMINISTRADOR");
-        String owner = bearer("owner@example.test"), delegate = bearer("delegate@example.test");
-        String member = bearer("role-target@example.test");
+        long admin = user("role-owner@example.test", "ADMINISTRADOR");
+        String owner = bearer("role-owner@example.test"), member = bearer("role-target@example.test");
         role(member,id,true,PASS).andExpect(status().isForbidden());
-        role(delegate,id,true,PASS).andExpect(status().isForbidden());
-        change(delegate,PRINCIPAL,true).andExpect(status().isConflict());
-        role(owner,PRINCIPAL,false,PASS).andExpect(status().isConflict());
-        role(owner,id,true,"incorrecta").andExpect(status().isForbidden());
-        db.update("UPDATE usuarios SET correo_verificado=false WHERE id_usuario=?", id);
-        role(owner,id,true,PASS).andExpect(status().isConflict());
-        db.update("UPDATE usuarios SET correo_verificado=true WHERE id_usuario=?", id);
-        mvc.perform(get(ADMIN).param("gestionar","true").param("buscar","role-target").header("Authorization",owner))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1));
-        role(owner,id,true,PASS).andExpect(status().isNoContent());
-        role(owner,id,true,PASS).andExpect(status().isConflict());
-        mvc.perform(get(ADMIN).header("Authorization",member)).andExpect(status().isUnauthorized());
-        String promoted = bearer("role-target@example.test");
-        mvc.perform(get(ADMIN).header("Authorization",promoted)).andExpect(status().isOk());
-        role(owner,id,false,PASS).andExpect(status().isNoContent());
-        mvc.perform(get(ADMIN).header("Authorization",promoted)).andExpect(status().isUnauthorized());
-        mvc.perform(get(ADMIN).header("Authorization",bearer("role-target@example.test"))).andExpect(status().isForbidden());
-        mvc.perform(get(ADMIN+"/historial-roles").header("Authorization",delegate)).andExpect(status().isForbidden());
-        mvc.perform(get(ADMIN+"/historial-roles").header("Authorization",owner))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].actor").value("owner@example.test"));
+        role(owner,id,true,PASS).andExpect(status().isNotFound());
+        role(owner,admin,false,PASS).andExpect(status().isNotFound());
+        change(owner,admin,true).andExpect(status().isConflict());
+        mvc.perform(get(ADMIN+"/historial-roles").header("Authorization",owner)).andExpect(status().isNotFound());
+        mvc.perform(get(ADMIN).header("Authorization",owner)).andExpect(status().isOk());
+        mvc.perform(get(ADMIN).header("Authorization",member)).andExpect(status().isForbidden());
+    }
+    @Test void perfilPropioVerificaCorreoSinPerderRolNiRefresh() throws Exception {
+        long id = user("self-admin@example.test", "ADMINISTRADOR");
+        db.update("INSERT INTO perfiles(id_usuario,nombre,fecha_nacimiento) VALUES (?,'Anterior',DATE '1990-01-01')", id);
+        user("other-profile@example.test", "USUARIO");
+        String session = login("self-admin@example.test", PASS, "192.0.2.31").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String actor = "Bearer " + com.jayway.jsonpath.JsonPath.read(session,"$.accessToken");
+        String refresh = com.jayway.jsonpath.JsonPath.read(session,"$.refreshToken");
+        String path = "/api/v1/admin/perfil";
+        mvc.perform(get(path).header("Authorization",bearer("other-profile@example.test")))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).header("Authorization",actor).contentType("application/json")
+                .content("{\"nombre\":\"Administradora de ensayo\",\"correo\":\"self-admin@example.test\",\"rol\":\"USUARIO\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Administradora de ensayo"));
+        mvc.perform(put(path).header("Authorization",actor).contentType("application/json")
+                .content("{\"nombre\":\"Nombre de prueba\",\"correo\":\"bad\"}")).andExpect(status().isBadRequest());
+        mvc.perform(put(path).header("Authorization",actor).contentType("application/json")
+                .content("{\"nombre\":\"Nombre de prueba\",\"correo\":\"OTHER-PROFILE@example.test\",\"contrasena\":\""+PASS+"\"}"))
+                .andExpect(status().isConflict());
+        mvc.perform(post(path+"/confirmar-correo").header("Authorization",actor).contentType("application/json")
+                .content("{\"codigo\":\"invalid\"}")).andExpect(status().isBadRequest());
+        var usuario = context.getBean(UsuarioRepository.class).findById(id).orElseThrow();
+        var tokens = context.getBean(TokenService.class);
+        String nuevo = "confirmed-admin@example.test";
+        String vencido = tokens.tokenCambioCorreo(usuario,nuevo,java.time.Instant.now().minusSeconds(901));
+        mvc.perform(put(path).header("Authorization",actor).contentType("application/json")
+                .content("{\"nombre\":\"Administradora de ensayo\",\"apellidos\":\"Titular\",\"correo\":\""+nuevo+"\",\"contrasena\":\""+PASS+"\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.correoPendiente").value(true))
+                .andExpect(jsonPath("$.correo").value("self-admin@example.test"));
+        var captor = org.mockito.ArgumentCaptor.forClass(String.class);
+        org.mockito.Mockito.verify(correoService).enviarCambioCorreo(org.mockito.ArgumentMatchers.eq(nuevo), captor.capture());
+        String codigo = captor.getValue();
+        mvc.perform(post(path+"/confirmar-correo").header("Authorization",actor).contentType("application/json")
+                .content("{\"codigo\":\""+vencido+"\"}")).andExpect(status().isBadRequest());
+        var recuperacion = context.getBean(TokenRecuperacionContrasenaRepository.class);
+        var ahora = java.time.OffsetDateTime.now();
+        String hashAnterior = tokens.hashRefresh(tokens.refreshToken());
+        recuperacion.save(new TokenRecuperacionContrasena(usuario, hashAnterior, ahora, ahora.plusMinutes(15)));
+        mvc.perform(post(path+"/confirmar-correo").header("Authorization",actor).contentType("application/json")
+                .content("{\"codigo\":\""+codigo+"\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.correo").value(nuevo));
+        assertFalse(recuperacion.findByTokenHash(hashAnterior).orElseThrow().activo(java.time.OffsetDateTime.now()));
+        mvc.perform(get(path).header("Authorization",actor)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/usuarios/token/refresh").contentType("application/json")
+                .content("{\"refreshToken\":\""+refresh+"\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.usuario.idUsuario").value(id))
+                .andExpect(jsonPath("$.usuario.rol").value("ADMINISTRADOR"))
+                .andExpect(jsonPath("$.usuario.correo").value(nuevo));
+        mvc.perform(post(path+"/confirmar-correo").header("Authorization",bearer(nuevo)).contentType("application/json")
+                .content("{\"codigo\":\""+codigo+"\"}")).andExpect(status().isBadRequest());
     }
     @Test void accesoBusquedaSuspensionAuditoriaYReactivacion() throws Exception {
         long adminId = user("admin@example.test","ADMINISTRADOR");

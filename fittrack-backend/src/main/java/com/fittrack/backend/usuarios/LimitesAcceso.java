@@ -72,6 +72,15 @@ public class LimitesAcceso {
     private String clave(String ambito, String valor) {
         return tokens.hashRefresh(secreto + "|" + ambito + "|" + valor.strip().toLowerCase(Locale.ROOT));
     }
+
+    @Transactional
+    public void limitarCambioCorreo(long usuario) {
+        String clave = clave("cambio-correo-admin", Long.toString(usuario));
+        var ahora = OffsetDateTime.now();
+        bloquear(clave);
+        exigirDisponible(clave, 3, ahora);
+        incrementar(clave, 3, ahora);
+    }
     @Scheduled(fixedDelay = 300_000, initialDelay = 300_000)
     public void purgarVencidos() {
         db.update("DELETE FROM limites_acceso WHERE vence <= now()");

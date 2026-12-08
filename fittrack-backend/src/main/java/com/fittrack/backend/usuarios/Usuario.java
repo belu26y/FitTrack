@@ -57,6 +57,11 @@ public class Usuario {
     private long versionAcceso;
 
     public long getVersionAcceso() { return versionAcceso; }
+
+    void cambiarCorreoVerificado(String nuevo) {
+        correo = nuevo;
+        versionAcceso++;
+    }
     public int getIntentosLoginFallidos() { return intentosLoginFallidos; }
     public OffsetDateTime getUltimoIntentoLoginFallido() { return ultimoIntentoLoginFallido; }
     public OffsetDateTime getBloqueadoHasta() { return bloqueadoHasta; }

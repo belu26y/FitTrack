@@ -41,6 +41,12 @@ public class SmtpCorreoService implements CorreoService {
                 + enlace("/verificar-correo.html", token) + "\nExpira: " + expiracion
                 + " (UTC).\nSi no realizaste el registro, ignora este correo.");
     }
+    @Override
+    public void enviarCambioCorreo(String correo, String codigo) {
+        enviar(correo, "Confirma tu nuevo correo de FitTrack",
+                "Pega este código en Mi perfil del panel administrativo. Caduca en 15 minutos.\n\n" + codigo
+                + "\n\nSi no lo solicitaste, ignora este mensaje.");
+    }
     private String enlace(String ruta, String token) {
         return baseUrl.replaceAll("/+$", "") + ruta + "#token=" + token;
     }

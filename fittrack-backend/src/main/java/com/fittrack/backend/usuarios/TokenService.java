@@ -61,6 +61,29 @@ public class TokenService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    String tokenCambioCorreo(Usuario usuario, String nuevoCorreo, Instant ahora) {
+        var claims = JwtClaimsSet.builder().subject(usuario.getIdUsuario().toString())
+                .claim("uso", "cambio-correo-admin").claim("anterior", usuario.getCorreo())
+                .claim("nuevo", nuevoCorreo).claim("version", usuario.getVersionAcceso())
+                .claim("credencial", hashRefresh(usuario.getContrasenaHash()))
+                .issuedAt(ahora).expiresAt(ahora.plusSeconds(900))
+                .id(UUID.randomUUID().toString()).build();
+        return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
+
+    String correoConfirmado(String token, Usuario usuario) {
+        Jwt jwt = decoder.decode(token);
+        if (!"cambio-correo-admin".equals(jwt.getClaimAsString("uso"))
+                || !usuario.getIdUsuario().toString().equals(jwt.getSubject())
+                || !usuario.getCorreo().equals(jwt.getClaimAsString("anterior"))
+                || !(jwt.getClaims().get("version") instanceof Number version)
+                || version.longValue() != usuario.getVersionAcceso()
+                || usuario.getContrasenaHash() == null
+                || !hashRefresh(usuario.getContrasenaHash()).equals(jwt.getClaimAsString("credencial")))
+            throw new BadJwtException("Verificación inválida.");
+        return jwt.getClaimAsString("nuevo");
+    }
+
     public String hashRefresh(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

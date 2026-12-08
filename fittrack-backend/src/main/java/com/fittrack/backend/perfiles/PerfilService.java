@@ -29,6 +29,15 @@ public class PerfilService {
         return respuesta(usuario, perfiles.findByIdUsuario(usuario.idUsuario()).orElse(null));
     }
 
+    @Transactional
+    public void actualizarNombre(UsuarioResumen usuario, String nombre, String apellidos) {
+        var perfil = perfiles.findByIdUsuario(usuario.idUsuario())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "La cuenta aún no tiene un perfil registrado."));
+        perfil.nombre = nombre;
+        perfil.apellidos = apellidos;
+        perfil.fechaActualizacion = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
     @Transactional(readOnly = true)
     public List<ObjetivoResponse> objetivosActivos() {
         return objetivos.findByActivoTrueOrderByIdAsc().stream().map(Objetivo::respuesta).toList();
