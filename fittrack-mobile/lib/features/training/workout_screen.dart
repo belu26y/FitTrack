@@ -37,6 +37,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
   TrainingToday? today;
   bool busy = false, failed = false;
   int exerciseIndex = 0;
+  final exerciseContent = GlobalKey();
   Timer? timer;
   final restChanges = ValueNotifier(0);
   bool reloadOnResume = false;
@@ -179,19 +180,37 @@ class _WorkoutScreenState extends State<WorkoutScreen>
 
   bool allSetsRecorded(Json current) {
     final exercises = (current['ejercicios'] as List).cast<Json>();
-    return exercises.isNotEmpty &&
-        exercises.every((exercise) {
-          final records = (exercise['registros'] as List).cast<Json>();
-          return records.length == exercise['series'] &&
-              records.every((record) {
-                final segments = (record['segmentos'] as List? ?? [])
-                    .cast<Json>();
-                return [record, ...segments].every(
-                  (item) =>
-                      item['carga'] != null && item['repeticiones'] != null,
-                );
-              });
-        });
+    return exercises.isNotEmpty && exercises.every(exerciseComplete);
+  }
+
+  bool exerciseComplete(Json exercise) {
+    final records = (exercise['registros'] as List).cast<Json>();
+    return records.length == exercise['series'] && records.every(setComplete);
+  }
+
+  bool setComplete(Json record) {
+    final segments = (record['segmentos'] as List? ?? []).cast<Json>();
+    return [
+      record,
+      ...segments,
+    ].every((item) => item['carga'] != null && item['repeticiones'] != null);
+  }
+
+  int nextExercise(List<Json> exercises, int current) {
+    for (var offset = 1; offset < exercises.length; offset++) {
+      final index = (current + offset) % exercises.length;
+      if (!exerciseComplete(exercises[index])) return index;
+    }
+    return current;
+  }
+
+  void revealExercise() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = exerciseContent.currentContext;
+      if (target != null && mounted) {
+        unawaited(Scrollable.ensureVisible(target));
+      }
+    });
   }
 
   void accept(Json result) {
@@ -304,7 +323,8 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 if (daily.name case final name?) Text(name),
                 for (final name in daily.exercises(s.localeName))
                   Text('• $name'),
-                if (daily.state == 'COMPLETADO' && daily.muscleGroups.isNotEmpty)
+                if (daily.state == 'COMPLETADO' &&
+                    daily.muscleGroups.isNotEmpty)
                   Wrap(
                     spacing: 8,
                     children: [
@@ -357,6 +377,24 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               children: [
                 for (var i = 0; i < exercises.length; i++)
                   ChoiceChip(
+                    avatar: exerciseComplete(exercises[i])
+                        ? const Icon(Icons.check, color: Colors.white)
+                        : null,
+                    showCheckmark: false,
+                    backgroundColor: exerciseComplete(exercises[i])
+                        ? Colors.green.shade800
+                        : null,
+                    selectedColor: exerciseComplete(exercises[i])
+                        ? Colors.green.shade800
+                        : Theme.of(context).colorScheme.primary,
+                    labelStyle:
+                        i == exerciseIndex || exerciseComplete(exercises[i])
+                        ? TextStyle(
+                            color: exerciseComplete(exercises[i])
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onPrimary,
+                          )
+                        : null,
                     label: Text(exercises[i]['nombre'] as String),
                     selected: i == exerciseIndex,
                     onSelected: busy
@@ -372,6 +410,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 children: [
                   Text(
                     exercise['nombre'] as String,
+                    key: exerciseContent,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   if (exercise['repsMin'] != null ||
@@ -583,6 +622,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               if (!mounted || result == null) return;
               final wasComplete = allSetsRecorded(current);
               var celebrate = false;
+              var advanced = false;
               await run(() async {
                 final updated = await widget.repository.object(
                   path,
@@ -592,6 +632,15 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                 if (!mounted) return;
                 accept(updated);
                 celebrate = !wasComplete && allSetsRecorded(updated);
+                final exercises = (updated['ejercicios'] as List).cast<Json>();
+                if (record == null &&
+                    !exerciseComplete(exercise) &&
+                    exerciseIndex < exercises.length &&
+                    exerciseComplete(exercises[exerciseIndex])) {
+                  final next = nextExercise(exercises, exerciseIndex);
+                  advanced = next != exerciseIndex;
+                  exerciseIndex = next;
+                }
                 if (celebrate ||
                     (record == null && updated['estado'] == 'EN_PROGRESO')) {
                   startRest(
@@ -606,6 +655,7 @@ class _WorkoutScreenState extends State<WorkoutScreen>
               } else if (record == null && rest != null) {
                 await showRestDialog(s, exercise['nombre'] as String);
               }
+              if (advanced && mounted) revealExercise();
             },
     );
   }
@@ -622,12 +672,15 @@ class _WorkoutScreenState extends State<WorkoutScreen>
     if (rest == null) return;
     final exercises = (session?['ejercicios'] as List? ?? []).cast<Json>();
     final next = [
-      for (final exercise in exercises)
-        for (var number = 1; number <= (exercise['series'] as int); number++)
-          if (!(exercise['registros'] as List).cast<Json>().any(
-            (record) => record['numero'] == number,
-          ))
-            (exercise['nombre'] as String, number),
+      for (var offset = 0; offset < exercises.length; offset++)
+        for (final exercise in [
+          exercises[(exerciseIndex + offset) % exercises.length],
+        ])
+          for (var number = 1; number <= (exercise['series'] as int); number++)
+            if (!(exercise['registros'] as List).cast<Json>().any(
+              (record) => record['numero'] == number && setComplete(record),
+            ))
+              (exercise['nombre'] as String, number),
     ].firstOrNull;
     await showDialog<void>(
       context: context,

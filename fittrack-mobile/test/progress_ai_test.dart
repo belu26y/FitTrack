@@ -52,7 +52,10 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       const channel = MethodChannel('fittrack/device');
       final messenger = tester.binding.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(channel, (_) async => 'America/La_Paz');
+      messenger.setMockMethodCallHandler(
+        channel,
+        (_) async => 'America/La_Paz',
+      );
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
       final repo = await repository(
         MockClient((request) async {
@@ -364,7 +367,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(s.progressLatest), findsOneWidget);
     expect(find.text('2026-01-02'), findsOneWidget);
-    expect(find.textContaining(s.progressRecordedLoad), findsNWidgets(2));
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text(s.periodInsufficient), findsNothing);
+    expect(find.textContaining('10 KG'), findsOneWidget);
     await tester.tap(find.text(s.history));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(ListTile, 'Rutina A'));

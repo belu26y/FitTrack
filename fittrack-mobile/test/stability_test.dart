@@ -170,7 +170,7 @@ void main() {
                   {
                     'id': 5,
                     'nombre': 'Sentadilla',
-                    'series': 3,
+                    'series': 2,
                     'descanso': 60,
                     'unidad': 'KG',
                     'registrosAnteriores': [
@@ -192,6 +192,14 @@ void main() {
                       },
                     ],
                   },
+                  {
+                    'id': 6,
+                    'nombre': 'Prensa',
+                    'series': 1,
+                    'descanso': 180,
+                    'unidad': 'KG',
+                    'registros': [],
+                  },
                 ],
               });
             case '/api/v1/sesiones/3/ejercicios/5/series/2':
@@ -207,13 +215,34 @@ void main() {
                   {
                     'id': 5,
                     'nombre': 'Sentadilla',
-                    'series': 3,
+                    'series': 2,
                     'descanso': 60,
                     'unidad': 'KG',
                     'registros': [
-                      {'numero': 1, 'repeticiones': reps},
-                      {'numero': 2, 'repeticiones': 6},
+                      {
+                        'numero': 1,
+                        'repeticiones': reps,
+                        'carga': 0,
+                        'unidad': 'KG',
+                        'segmentos': [
+                          {'repeticiones': 4, 'carga': 0, 'unidad': 'KG'},
+                        ],
+                      },
+                      {
+                        'numero': 2,
+                        'repeticiones': 6,
+                        'carga': 0,
+                        'unidad': 'KG',
+                      },
                     ],
+                  },
+                  {
+                    'id': 6,
+                    'nombre': 'Prensa',
+                    'series': 1,
+                    'descanso': 180,
+                    'unidad': 'KG',
+                    'registros': [],
                   },
                 ],
               });
@@ -313,7 +342,6 @@ void main() {
       await tester.enterText(fields.at(2), '0');
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(find.textContaining('40 kg'), findsOneWidget);
       final pause = find.text(strings.pauseRest);
       await tester.ensureVisible(pause);
       expect(find.text('${strings.trainRestTimer} · 3:00'), findsOneWidget);
@@ -334,8 +362,24 @@ void main() {
         isNull,
       );
       await tester.tap(find.text(strings.skipRest));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text(strings.resumeRest), findsNothing);
+      final prensa = find.widgetWithText(ChoiceChip, 'Prensa');
+      final squat = find.widgetWithText(ChoiceChip, 'Sentadilla');
+      expect(tester.widget<ChoiceChip>(prensa).selected, isTrue);
+      expect(tester.widget<ChoiceChip>(squat).avatar, isA<Icon>());
+      await tester.ensureVisible(squat);
+      await tester.tap(squat);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(squat).selected, isTrue);
+      final recorded = find.widgetWithText(ListTile, strings.trainSetNumber(2));
+      await tester.ensureVisible(recorded);
+      await tester.tap(recorded);
+      await tester.pumpAndSettle();
+      expect(find.byType(SetEditor), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SetEditor))).pop();
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(squat).selected, isTrue);
       await tester.pumpWidget(const SizedBox());
     },
   );

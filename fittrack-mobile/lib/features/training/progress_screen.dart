@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/fittrack_theme.dart';
+import '../../core/muscle_icon.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../profile/profile_repository.dart';
 import 'training_repository.dart';
@@ -17,7 +18,20 @@ class ProgressScreen extends StatefulWidget {
 
 class _ProgressScreenState extends State<ProgressScreen>
     with WidgetsBindingObserver {
-  late Future<Json> data = widget.repository.dailyProgress();
+  late Future<Json> data = loadDaily();
+
+  Future<Json> loadDaily() async {
+    final result = await widget.repository.dailyProgress();
+    final sessions = (result['sesiones'] as List? ?? []).whereType<Json>();
+    return {
+      ...result,
+      'sesiones': await Future.wait(
+        sessions.map(
+          (session) => widget.repository.summary(session['id'] as int),
+        ),
+      ),
+    };
+  }
 
   @override
   void initState() {
@@ -34,7 +48,7 @@ class _ProgressScreenState extends State<ProgressScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      setState(() => data = widget.repository.dailyProgress());
+      setState(() => data = loadDaily());
     }
   }
 
@@ -65,7 +79,7 @@ class _ProgressScreenState extends State<ProgressScreen>
               return loadError(
                 s,
                 () => setState(() {
-                  data = widget.repository.dailyProgress();
+                  data = loadDaily();
                 }),
               );
             }
@@ -98,64 +112,21 @@ class _ProgressScreenState extends State<ProgressScreen>
                         Text(last['fecha'] as String),
                         if (last['duracion'] case final num seconds)
                           metric(s.trainflow_elapsed, seconds / 60, s, 'min'),
+                        if ((last['resumen'] as Json?)?['grupos']
+                            case final List groups)
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              for (final group in groups.cast<Json>())
+                                Chip(
+                                  avatar: MuscleIcon(group['codigo']),
+                                  label: Text(group['nombre'] as String),
+                                ),
+                            ],
+                          ),
                         for (final exercise
-                            in (result['ejerciciosDia'] as List? ?? [])
-                                .whereType<Json>()
-                                .where((item) => item['sesion'] == last['id']))
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (s.localeName.startsWith('en')
-                                          ? exercise['nombreEn'] ??
-                                                exercise['nombre']
-                                          : exercise['nombre'])
-                                      as String,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                                metric(s.trainflow_sets, exercise['series'], s),
-                                metric(
-                                  s.trainflow_reps,
-                                  exercise['repeticiones'],
-                                  s,
-                                ),
-                                metric(
-                                  s.progressRecordedLoad,
-                                  exercise['carga'],
-                                  s,
-                                  'kg',
-                                ),
-                                metric(
-                                  s.progressRecordedAssistance,
-                                  exercise['asistencia'],
-                                  s,
-                                  'kg',
-                                ),
-                              ],
-                            ),
-                          ),
-                        PeriodSignals(
-                          (result['cambiosDia'] as List? ?? [])
-                              .whereType<Json>()
-                              .where((item) => item['sesion'] == last['id'])
-                              .toList(),
-                        ),
-                        for (final metric in {
-                          'series': s.trainflow_sets,
-                          'repeticiones': s.trainflow_reps,
-                          'carga': s.progressRecordedLoad,
-                        }.entries)
-                          DailyBars(
-                            label: metric.value,
-                            keyName: metric.key,
-                            exercises: (result['ejerciciosDia'] as List? ?? [])
-                                .whereType<Json>()
-                                .where((row) => row['sesion'] == last['id']),
-                          ),
+                            in (last['ejercicios'] as List).cast<Json>())
+                          ExerciseResults(exercise, s),
                       ],
                     ),
                   ),
@@ -164,45 +135,6 @@ class _ProgressScreenState extends State<ProgressScreen>
           },
         ),
       ],
-    );
-  }
-}
-
-class DailyBars extends StatelessWidget {
-  const DailyBars({
-    required this.label,
-    required this.keyName,
-    required this.exercises,
-    super.key,
-  });
-  final String label, keyName;
-  final Iterable<Json> exercises;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppLocalizations.of(context)!;
-    final entries = exercises.where((row) => row[keyName] is num).toList();
-    if (entries.isEmpty) return const SizedBox.shrink();
-    final max = entries
-        .map((row) => row[keyName] as num)
-        .reduce((a, b) => a > b ? a : b);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.titleMedium),
-          for (final row in entries) ...[
-            Text(
-              '${s.localeName.startsWith('en') ? row['nombreEn'] ?? row['nombre'] : row['nombre']} · ${number(row[keyName] as num, s)}',
-            ),
-            LinearProgressIndicator(
-              value: max > 0 ? (row[keyName] as num) / max : 0,
-            ),
-            const SizedBox(height: 6),
-          ],
-        ],
-      ),
     );
   }
 }
@@ -428,34 +360,7 @@ class _SessionDetailState extends State<SessionDetail> {
                   ),
                 ),
                 for (final exercise in exercises)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: FittrackPanel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            exercise['nombre'] as String,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          for (final entry
-                              in (exercise['registros'] as List)
-                                  .cast<Json>()) ...[
-                            Text(
-                              '${s.trainSetNumber(entry['numero'])} · ${setDetails(entry, s)}',
-                            ),
-                            if (entry['notas'] case final String notes
-                                when notes.isNotEmpty)
-                              Text(notes),
-                            for (final drop
-                                in (entry['segmentos'] as List? ?? [])
-                                    .cast<Json>())
-                              Text('• ${setDetails(drop, s)}'),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+                  ExerciseResults(exercise, s, showNotes: true),
               ],
             );
           },
@@ -463,4 +368,43 @@ class _SessionDetailState extends State<SessionDetail> {
       ),
     );
   }
+}
+
+class ExerciseResults extends StatelessWidget {
+  const ExerciseResults(
+    this.exercise,
+    this.s, {
+    this.showNotes = false,
+    super.key,
+  });
+
+  final Json exercise;
+  final AppLocalizations s;
+  final bool showNotes;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: FittrackPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            exercise['nombre'] as String,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          for (final entry in (exercise['registros'] as List).cast<Json>()) ...[
+            Text(
+              '${s.trainSetNumber(entry['numero'])} · ${setDetails(entry, s)}',
+            ),
+            if (entry['notas'] case final String notes
+                when showNotes && notes.isNotEmpty)
+              Text(notes),
+            for (final drop in (entry['segmentos'] as List? ?? []).cast<Json>())
+              Text('• ${setDetails(drop, s)}'),
+          ],
+        ],
+      ),
+    ),
+  );
 }
