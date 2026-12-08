@@ -43,7 +43,7 @@ function network(state: Today['estado'] = 'RUTINA', running = false, progress = 
     const path = new URL(url).pathname
     if (path.endsWith('/ml/salud')) return response({ estado: 'OK' })
     if (path.endsWith('/no-leidas')) return response({ noLeidas: 0 })
-    if (path.endsWith('/resumen')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600 })
+    if (path.endsWith('/resumen')) return response(current ?? { ...session, estado: 'COMPLETADO', duracion: 600, ejercicios: [{ ...session.ejercicios[0], realizado: 2, codigoMusculo: 'PECHO', registros: [{ numero: 1, carga: 0, unidad: 'KG', repeticiones: 12, segmentos: [{ carga: 15, unidad: 'LB', repeticiones: 5 }] }] }] })
     if (path.endsWith('/perfil')) return response({ identidad: { idUsuario: 1, correo: 'test@example.test', rol: 'USUARIO' }, nombre: 'Yara', nombreUsuario: 'yara', perfilCompleto: true, fechaNacimiento: '1995-06-15', pesoKg: 70, estaturaCm: 165, genero: 'MUJER', nivelExperiencia: goals ? 'PRINCIPIANTE' : 'INTERMEDIO', objetivos: goals ? [{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }] : [] })
     if (path.endsWith('/objetivos')) return response([{ idObjetivo: 1, nombre: 'AUMENTAR_FUERZA' }, { idObjetivo: 2, nombre: 'MANTENER_ACTIVIDAD' }])
     if (path.endsWith('/propuestas-ia/jornada-automatica')) return response({ id: 42, dias: [structuredClone(routine)], motivos: ['TRABAJO_RECIENTE'], cargasOrientativas: { 2: { kg: 20, diasComparables: 3 } }, modeloAplicado: true, minutosEstimados: 25, gruposSinCobertura: [], version: 'test', cantidadGenerada: 1, cantidadSolicitada: 4 })
@@ -78,14 +78,14 @@ function network(state: Today['estado'] = 'RUTINA', running = false, progress = 
       const muscle = { codigo: 'PECHO', nombre: 'Pecho', realizados: 2 }
       const entry = { id: 2, nombre: 'Press banca', nombreEn: 'Bench press', estado: 'PROGRESO',
         metrica: 'REPETICIONES', referencia: 20, antes: 10, despues: 12 }
-      const activity = [{ fecha: '2026-09-01', sesiones: 1 }, { fecha: day, sesiones: 2 }]
+      const activity = progress ? [{ fecha: '2026-09-01', sesiones: 1 }, { fecha: '2026-11-01', sesiones: 2 }] : []
       if (params.has('ejercicio')) return response({ evolucion: [{ fecha: '2026-09-01', carga: 20, repeticiones: 10 }, { fecha: day, carga: 25, repeticiones: 12 }] })
       return response({ hoy: day, inicio: start, fin: day,
-        totales: { sesiones: progress ? 2 : 0, dias: progress ? 2 : 0, primera: progress ? '2026-09-01' : null, segundos: 600, ejercicios: 1, series: 2, repeticiones: 12, volumen: 200 },
+        totales: { sesiones: progress ? 2 : 0, dias: progress ? 2 : 0, primera: progress ? '2026-09-01' : null, segundos: 600, ejercicios: 1, ejerciciosRealizados: 3, series: 2, repeticiones: 12, volumen: 200 },
         musculos: progress ? [muscle] : [], sesiones: progress ? [history] : [],
         ejerciciosDia: [{ ...entry, id: 5, idEjercicio: 2, sesion: 4, series: 2, repeticiones: 12, carga: 20, asistencia: null }],
         cambiosDia: [{ ...entry, sesion: 4, fecha: '2026-11-09' }], historial: progress ? [history] : [],
-        actividad: activity, frecuencia: activity, ejercicios: [entry],
+        actividad: activity, frecuencia: activity, ejercicios: progress ? [{ ...entry, codigosGrupos: 'PECHO', mejorCarga: 25 }] : [],
         comparacion: scope === 'DIA' ? undefined : { anterior: { inicio:'2026-10-01', fin:'2026-10-31', sesiones: 2 },
           reciente: { inicio:'2026-11-01', fin:day, sesiones:3 },
           ejercicios:[entry, { ...entry, id:3, nombre:'Remo', nombreEn:'Row', estado:'DESCENSO', antes:12, despues:10 },
@@ -130,20 +130,17 @@ it('ships read-only training routes and loads the current day with GET only', as
   expect(wrapper.text()).toContain('desde la app de Android')
   expect(wrapper.text()).toContain('Rutina A')
   expect(wrapper.find('form').exists()).toBe(false)
+  expect(wrapper.text()).not.toContain('Ver progreso')
   expect(fetch.mock.calls.filter(([url]) => /\/sesiones|entrenamiento-hoy/.test(url))
     .map(([, init]) => init?.method)).toEqual(['GET', 'GET'])
 })
 
-it('filters the dashboard by a real muscle and opens historical constancy and records', async () => {
+it('filters historical results by muscle, formats trend dates and shows only maximum load records', async () => {
   const fallback = network('RUTINA', false, true)
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const request = new URL(url)
     if (request.pathname.endsWith('/constancia')) return response({ hoy: today.fecha, desde: '2026-01-01', actual: 2, mejor: 4,
       dias: [{ fecha: today.fecha, estado: 'COMPLETADO', rutina: 'Rutina A', sesion: 4 }] })
-    if (request.pathname.endsWith('/records-personales')) return response([
-      { sesion: 4, fecha: today.fecha, ejercicio: 2, nombre: 'Press banca', tipo: 'CARGA', valor: 20, codigosGrupos: 'PECHO' },
-      { sesion: 4, fecha: today.fecha, ejercicio: 5, nombre: 'Remo', tipo: 'CARGA', valor: 30, codigosGrupos: 'ESPALDA' },
-    ])
     if (request.pathname.endsWith('/progreso/tendencias')) return response([
       { id: 1, ejercicio: 2, nombre: 'Press banca', metrica: 'CARGA', estado: 'PROGRESO',
         inicio: '2026-10-01T00:00:00.000Z', fin: Date.UTC(2026, 10, 10) },
@@ -151,30 +148,33 @@ it('filters the dashboard by a real muscle and opens historical constancy and re
     const result = await fallback(url, init)
     if (!request.pathname.endsWith('/dashboard') || request.searchParams.has('ejercicio')) return result
     return response({ ...await result.json(),
-      ejercicios: [{ id: 2, nombre: 'Press banca', codigosGrupos: 'PECHO' }, { id: 5, nombre: 'Remo', codigosGrupos: 'ESPALDA' }],
+      ejercicios: [
+        { id: 2, nombre: 'Press banca', codigosGrupos: 'PECHO', mejorCarga: 25 },
+        { id: 5, nombre: 'Remo', codigosGrupos: 'ESPALDA', mejorCarga: 30 },
+        { id: 6, nombre: 'Flexiones', codigosGrupos: 'PECHO', mejorCarga: 0 },
+      ],
       evolucionMuscular: [{ codigo: 'PECHO', fecha: today.fecha, carga: 20, volumen: 240, realizados: 1 }],
     })
   })
   const { view } = await page('/app/progreso', fetch)
-  await view.get('svg g[aria-label="Pecho"]').trigger('click')
-  expect(view.get('#load-exercise').text()).toContain('Press banca')
-  expect(view.get('#load-exercise').text()).not.toContain('Remo')
-  const [calendar, records] = view.findAll('details.flow-panel')
-  for (const panel of [calendar!, records!]) {
-    ;(panel.element as HTMLDetailsElement).open = true
-    await panel.trigger('toggle')
-  }
-  await flushPromises()
-  expect(calendar!.text()).toContain('Mejor racha: 4')
-  await calendar!.get('button[data-state="COMPLETADO"]').trigger('click')
-  expect(calendar!.text()).toContain('Rutina A')
-  expect(records!.text()).toContain('Press banca')
-  expect(records!.text()).not.toContain('Remo')
   await button(view, 'Todo el tiempo').trigger('click')
   await flushPromises()
-  expect(view.text()).toContain('Se observa una tendencia positiva en tu rendimiento.')
+  expect(view.findAll('.progress-metrics article')).toHaveLength(5)
+  await view.get('svg g[aria-label="Pecho"]').trigger('click')
+  expect(view.findAll('.result-button').map(item => item.text())).toEqual(['Press banca', 'Flexiones'])
+  await view.get('#load-exercise').setValue('2')
+  const calendar = view.findAll('details.flow-panel')[0]!
+  ;(calendar.element as HTMLDetailsElement).open = true
+  await calendar.trigger('toggle')
+  await flushPromises()
+  expect(calendar.text()).toContain('Mejor racha: 4')
+  await calendar.get('button[data-state="COMPLETADO"]').trigger('click')
+  expect(calendar.text()).toContain('Rutina A')
+  expect(view.findAll('.records li').map(row => row.text())).toEqual(['PR en Press banca — 25 kg', 'PR en Remo — 30 kg'])
+  expect(view.text()).toContain('Carga · Progreso')
+  expect(view.text()).not.toContain('Comparación fotográfica')
+  expect(view.find('input[type="file"]').exists()).toBe(false)
 })
-
 it('requires the physical profile and restores selections after visiting it', async () => {
   const fallback = network('RUTINA', false, false, true)
   let complete = false
@@ -653,9 +653,11 @@ it('shows empty progress without fictitious chart', async () => {
 })
 it('renders real progress, chart values and session history', async () => {
   const { view } = await page('/app/progreso', network('RUTINA', false, true))
-  expect(view.findAll('.metric-chart')).toHaveLength(5)
-  expect(view.text()).toContain('De 10 a 12 repeticiones con 20 kg')
-  expect(view.get('.progress-page a[href="/app/entrenamientos/4/resumen"]').text()).toBe('Rutina A')
+  expect(view.findAll('.metric-chart')).toHaveLength(1)
+  expect(view.text()).toContain('Músculos entrenados')
+  expect(view.get('.summary-sets').text()).toContain('0 KG')
+  expect(view.get('.summary-sets').text()).toContain('15 LB')
+  expect(view.text()).not.toContain('Mapa muscular')
   await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
   expect(view.get('.history-list a').attributes('href')).toBe('/app/entrenamientos/4/resumen')
   expect(view.text()).toContain('Peso corporal')
@@ -694,21 +696,20 @@ it('translates a persisted weekly summary after changing language', async () => 
   expect(view.find('.notification-item a').exists()).toBe(false)
 })
 
-it.each(['es', 'en'] as const)('shows weekly and monthly comparisons in %s', async locale => {
+it.each(['es', 'en'] as const)('shows only completed training details in week and month in %s', async locale => {
   const { view, fetch } = await page('/app/progreso', network('RUTINA', false, true))
   i18n.global.locale.value = locale
   await flushPromises()
   await button(view, locale === 'es' ? 'Semana' : 'Week').trigger('click'); await flushPromises()
-  expect(view.text()).toContain(locale === 'es' ? 'Frecuencia semanal' : 'Weekly workout frequency')
-  expect(view.text()).toContain(locale === 'es' ? 'De 10 a 12 repeticiones con 20 kg' : 'From 10 to 12 reps at 20 kg')
-  expect(view.text()).toContain('+1')
-  await button(view, locale === 'es' ? 'Mes' : 'Month').trigger('click'); await flushPromises()
+  expect(view.findAll('.metric-chart')).toHaveLength(1)
+  expect(view.get('.session-detail summary').text()).toContain('Rutina A')
+  expect(view.find('#load-exercise').exists()).toBe(false)
+  await button(view, locale === 'es' ? 'Mensual' : 'Month').trigger('click'); await flushPromises()
   await view.get('input[type="month"]').setValue('2026-09'); await flushPromises()
   expect(fetch.mock.calls.some(([url]) => url.includes('periodo=MES&fecha=2026-09-01'))).toBe(true)
-  expect(view.text()).toContain(locale === 'es' ? 'Descenso observado' : 'Decrease recorded')
-  expect(view.text()).toContain(locale === 'es' ? 'Datos insuficientes' : 'Not enough data')
+  expect(view.findAll('.metric-chart')).toHaveLength(1)
+  expect(view.find('details.flow-panel').exists()).toBe(false)
 })
-
 it.each(['/app/rutinas', '/app/rutinas/nueva', '/app/entrenar', '/app/progreso', '/app/progreso/sesiones/4'])('guards private route %s', async path => {
   const { router } = await page(path, network(), false); expect(router.currentRoute.value.path).toBe('/login')
 })

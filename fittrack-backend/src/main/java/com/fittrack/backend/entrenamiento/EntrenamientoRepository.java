@@ -709,10 +709,12 @@ public class EntrenamientoRepository {
         var datos = new LinkedHashMap<String,Object>();
         var args = new Object[]{usuario, rango.inicio(), rango.fin()};
         boolean diario = alcance == EntrenamientoService.AlcanceProgreso.DIA || alcance == EntrenamientoService.AlcanceProgreso.ULTIMO;
-        if (ejercicio != null) return Map.of("evolucion", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
+        if (ejercicio != null) return Map.of("sesionesDetalle", sesionesDashboard(args, ejercicio),
+            "evolucion", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             )
             SELECT fecha_entrenamiento::text AS fecha, max(t.repeticiones) AS repeticiones,
                 count(DISTINCT sesiones.id_sesion) AS sesiones,
+                count(DISTINCT t.id_serie) AS series,
                 max(t.carga_kg_normalizada) FILTER (WHERE t.carga_kg_normalizada>0) AS carga,
                 sum(t.carga_kg_normalizada*t.repeticiones) FILTER (WHERE t.carga_kg_normalizada>0) AS volumen
             FROM sesiones JOIN sesion_ejercicios e USING(id_sesion) JOIN serie_tramos t USING(id_sesion_ejercicio)
@@ -724,21 +726,22 @@ public class EntrenamientoRepository {
         datos.put("totales", one("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             ), actividad AS (
                 SELECT count(DISTINCT e.id_ejercicio_realizado) AS ejercicios,
+                    count(DISTINCT e.id_sesion_ejercicio) AS "ejerciciosRealizados",
                     count(DISTINCT t.id_serie) AS series, sum(t.repeticiones) AS repeticiones,
                     sum(t.carga_kg_normalizada*t.repeticiones) FILTER (WHERE t.carga_kg_normalizada>0) AS volumen
                 FROM sesiones JOIN sesion_ejercicios e USING(id_sesion) JOIN serie_tramos t USING(id_sesion_ejercicio)
             )
             SELECT count(id_sesion) AS sesiones, count(DISTINCT fecha_entrenamiento) AS dias, min(fecha_entrenamiento)::text AS primera,
                 sum(duracion_segundos) AS segundos, actividad.*
-            FROM actividad LEFT JOIN sesiones ON true GROUP BY actividad.ejercicios,actividad.series,actividad.repeticiones,actividad.volumen
+            FROM actividad LEFT JOIN sesiones ON true GROUP BY actividad.ejercicios,actividad."ejerciciosRealizados",actividad.series,actividad.repeticiones,actividad.volumen
             """, args));
         datos.put("musculos", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             )
-            SELECT g.codigo,g.nombre,count(DISTINCT e.id_sesion_ejercicio) AS realizados
+            SELECT g.codigo,g.nombre,count(DISTINCT e.id_sesion_ejercicio) AS realizados,count(DISTINCT t.id_serie) AS series
             FROM sesiones JOIN sesion_ejercicios e USING(id_sesion)
             JOIN ejercicios_musculos m ON m.id_ejercicio=e.id_ejercicio_realizado AND m.tipo_participacion='PRINCIPAL'
             JOIN grupos_musculares g USING(id_grupo_muscular)
-            WHERE EXISTS (SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio)
+            JOIN series_entrenamiento t USING(id_sesion_ejercicio)
             GROUP BY g.id_grupo_muscular ORDER BY realizados DESC,g.nombre
             """, args));
         datos.put("evolucionMuscular", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
@@ -755,20 +758,18 @@ public class EntrenamientoRepository {
             """,args));
         datos.put("ejercicios", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             )
-            SELECT DISTINCT ex.id_ejercicio AS id, ex.nombre, ex.nombre_en AS "nombreEn",
+            SELECT ex.id_ejercicio AS id, ex.nombre, ex.nombre_en AS "nombreEn",
+                max(t.carga_kg_normalizada) FILTER (WHERE t.carga_kg_normalizada>0) AS "mejorCarga",
                 (SELECT string_agg(g.codigo, ',' ORDER BY g.codigo) FROM ejercicios_musculos m JOIN grupos_musculares g USING(id_grupo_muscular)
                       WHERE m.id_ejercicio=ex.id_ejercicio AND m.tipo_participacion='PRINCIPAL') AS "codigosGrupos"
             FROM sesiones JOIN sesion_ejercicios e USING(id_sesion)
             JOIN ejercicios ex ON ex.id_ejercicio=e.id_ejercicio_realizado
-            WHERE EXISTS (SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio)
+            JOIN serie_tramos t USING(id_sesion_ejercicio)
+            GROUP BY ex.id_ejercicio
             ORDER BY ex.nombre,ex.id_ejercicio
             """, args));
+        if (alcance != EntrenamientoService.AlcanceProgreso.HISTORICO) datos.put("sesiones", sesionesDashboard(args, null));
         if (diario) {
-            datos.put("sesiones", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
-                ) SELECT id_sesion AS id, fecha_entrenamiento::text AS fecha, nombre_rutina_snapshot AS nombre,
-                    duracion_segundos AS duracion, 'COMPLETADO' AS estado
-                  FROM sesiones ORDER BY hora_inicio DESC,id_sesion DESC
-                """, args));
             datos.put("ejerciciosDia", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
                 )
                 SELECT s.id_sesion AS sesion, e.id_sesion_ejercicio AS id, ex.id_ejercicio AS "idEjercicio", ex.nombre, ex.nombre_en AS "nombreEn",
@@ -809,6 +810,19 @@ public class EntrenamientoRepository {
             ORDER BY fecha,fecha_medicion DESC,id_medicion DESC
             """, zona, usuario));
         return datos;
+    }
+
+    private List<Map<String,Object>> sesionesDashboard(Object[] args, Long ejercicio) {
+        return db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
+            ) SELECT id_sesion AS id, fecha_entrenamiento::text AS fecha, nombre_rutina_snapshot AS nombre,
+                duracion_segundos AS duracion, 'COMPLETADO' AS estado
+              FROM sesiones s
+              WHERE CAST(? AS bigint) IS NULL OR EXISTS (
+                  SELECT 1 FROM sesion_ejercicios e JOIN series_entrenamiento t USING(id_sesion_ejercicio)
+                  WHERE e.id_sesion=s.id_sesion AND e.id_ejercicio_realizado=?
+              )
+              ORDER BY hora_inicio DESC,id_sesion DESC
+            """, args[0], args[1], args[2], ejercicio, ejercicio);
     }
 
     private static final String METRICAS_COMPARABLES = """

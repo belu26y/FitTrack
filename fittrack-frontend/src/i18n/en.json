@@ -1,5 +1,13 @@
 {
   "analysisHub": {
+    "trainedMuscles": "Muscles trained",
+    "distribution": "Muscle group distribution",
+    "duration": "{hours} h {minutes} min",
+    "seconds": "{value} s",
+    "groupLabel": "Muscle group",
+    "latestWeight": "Last recorded weight: {weight} kg",
+    "noWeightHistory": "There are not enough entries to chart your weight yet.",
+    "record": "PR in {name}",
     "dailyStatus": "Training status",
     "mobileOnly": "Log sets and complete workouts in the Android app.",
     "viewSession": "View session",
@@ -12,16 +20,6 @@
     "month": "Month",
     "streak": "Current streak: {current} · Best streak: {best}",
     "records": "Personal records",
-    "recordType": "Record type",
-    "allTypes": "All types",
-    "recordFilters": "Uses the period, muscle and exercise selected above.",
-    "previousRecord": "Previous record: {value}",
-    "photos": "Photo comparison",
-    "localPhotos": "Choose two photos to see them side by side. Images are processed only in this tab.",
-    "firstPhoto": "First photo",
-    "secondPhoto": "Second photo",
-    "invalidPhoto": "Choose a valid JPEG, PNG or WebP up to 15 MB.",
-    "removePhoto": "Remove photo",
     "states": {
       "COMPLETADO": "Completed",
       "DESCANSO": "Planned rest",
@@ -29,11 +27,6 @@
       "PENDIENTE": "Pending",
       "SIN_REGISTRO": "No record",
       "FUTURO": "Future date"
-    },
-    "types": {
-      "CARGA": "Load",
-      "REPETICIONES": "Reps",
-      "VOLUMEN": "Volume"
     }
   },
   "adminStatus": {

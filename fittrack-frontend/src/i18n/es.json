@@ -1,5 +1,13 @@
 {
   "analysisHub": {
+    "trainedMuscles": "Músculos entrenados",
+    "distribution": "Distribución por grupos musculares",
+    "duration": "{hours} h {minutes} min",
+    "seconds": "{value} s",
+    "groupLabel": "Grupo muscular",
+    "latestWeight": "Último peso registrado: {weight} kg",
+    "noWeightHistory": "Aún no hay suficientes registros para una gráfica de peso.",
+    "record": "PR en {name}",
     "dailyStatus": "Estado del entrenamiento",
     "mobileOnly": "Registra series y completa el entrenamiento desde la app de Android.",
     "viewSession": "Consultar sesión",
@@ -12,16 +20,6 @@
     "month": "Mes",
     "streak": "Racha actual: {current} · Mejor racha: {best}",
     "records": "Récords personales",
-    "recordType": "Tipo de récord",
-    "allTypes": "Todos los tipos",
-    "recordFilters": "Se aplican el período, músculo y ejercicio seleccionados arriba.",
-    "previousRecord": "Marca anterior: {value}",
-    "photos": "Comparación fotográfica",
-    "localPhotos": "Selecciona dos fotos para verlas juntas. Las imágenes se procesan solo en esta pestaña.",
-    "firstPhoto": "Primera foto",
-    "secondPhoto": "Segunda foto",
-    "invalidPhoto": "Elige un JPEG, PNG o WebP válido de hasta 15 MB.",
-    "removePhoto": "Quitar foto",
     "states": {
       "COMPLETADO": "Completado",
       "DESCANSO": "Descanso planificado",
@@ -29,11 +27,6 @@
       "PENDIENTE": "Pendiente",
       "SIN_REGISTRO": "Sin registro",
       "FUTURO": "Fecha futura"
-    },
-    "types": {
-      "CARGA": "Carga",
-      "REPETICIONES": "Repeticiones",
-      "VOLUMEN": "Volumen"
     }
   },
   "adminStatus": {
@@ -199,7 +192,7 @@
     "periods": {
       "DIA": "Día",
       "SEMANA": "Semana",
-      "MES": "Mes",
+      "MES": "Mensual",
       "HISTORICO": "Todo el tiempo"
     },
     "date": {
@@ -218,7 +211,7 @@
     "sessions": "Sesiones completadas",
     "time": "Tiempo de entrenamiento",
     "minutes": "{value} min",
-    "exercises": "Ejercicios trabajados",
+    "exercises": "Ejercicios realizados",
     "sets": "Series registradas",
     "reps": "Repeticiones registradas",
     "loadVolume": "Total de carga × repeticiones",

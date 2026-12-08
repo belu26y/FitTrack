@@ -21,7 +21,7 @@ export interface LoadContext {
 }
 export interface SetInput extends SegmentInput { rir?: number | null; segmentos?: SegmentInput[]; contextoCarga?: LoadContext | null }
 export interface SetRecord extends SetInput { numero: number }
-export interface SessionExercise { codigoEquipo?: string | null; icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; realizado?: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[]; registrosAnteriores?: SetRecord[] }
+export interface SessionExercise { codigoMusculo?: string | null; codigoEquipo?: string | null; icono?: string; multimedia?: Media[]; seriesProgramadas?: number; seriesAdicionales?: number; id: number; realizado?: number; nombre: string; nombrePlanificado: string; sustitucion: boolean; series: number; repsMin: number | null; repsMax: number | null; descanso: number; unidad: 'KG' | 'LB'; registros: SetRecord[]; registrosAnteriores?: SetRecord[] }
 export interface SessionSummary { ejercicios: number; series: number; seriesObjetivo: number; seriesFaltantes: number; seriesAdicionales: number; volumen: number; grupos: { codigo: string | null; nombre: string }[] }
 export interface Session { fecha?: string; resumen?: SessionSummary; id?: number; nombre: string; estado: 'EN_PROGRESO' | 'PENDIENTE_COMPLETAR' | 'COMPLETADO' | 'CANCELADO'; inicio: string; fin: string | null; duracion: number | null; ejercicios: SessionExercise[] }
 export interface History { id: number; fecha: string; nombre: string; estado: Session['estado']; duracion: number; volumen: number; ejercicios: number }
@@ -34,31 +34,33 @@ export interface ProgressComparison {
 }
 export interface Progress { comparaciones?: ProgressComparison[]; completados: number; segundos: number; volumen: number; semana: number; mes: number; historial: History[]; evolucion: { fecha: string; volumen: number }[]; frecuencia?: { fecha: string; sesiones: number }[]; distribucion?: { codigo: string; nombre: string; realizados: number }[]; ejercicios?: { id: number; nombre: string; nombreEn?: string }[] }
 export type DashboardPeriod = 'DIA' | 'SEMANA' | 'MES' | 'HISTORICO'
+export type DashboardSession = Pick<History, 'id' | 'fecha' | 'nombre' | 'duracion' | 'estado'>
+export interface DashboardExercise { id: number; nombre: string; nombreEn?: string; codigosGrupos?: string | null; mejorCarga?: number | null }
 export type DashboardSignal = ProgressComparison['ejercicios'][number] & { sesion?: number; fecha?: string }
 export interface ProgressDashboard {
   hoy: string
   inicio: string
   fin: string
-  totales: { sesiones: number; dias: number; primera: string | null; segundos: number | null; ejercicios: number; series: number; repeticiones: number | null; volumen: number | null }
-  musculos: { codigo: string; nombre: string; realizados: number }[]
-  sesiones?: Pick<History, 'id' | 'fecha' | 'nombre' | 'duracion' | 'estado'>[]
+  totales: { sesiones: number; dias: number; primera: string | null; segundos: number | null; ejercicios: number; ejerciciosRealizados?: number; series: number; repeticiones: number | null; volumen: number | null }
+  musculos: { codigo: string; nombre: string; realizados: number; series?: number }[]
+  sesiones?: DashboardSession[]
   ejerciciosDia?: { id: number; idEjercicio: number; sesion: number; nombre: string; nombreEn?: string; series: number; repeticiones: number | null; carga: number | null; asistencia: number | null }[]
   cambiosDia?: DashboardSignal[]
   actividad?: { fecha: string; sesiones: number; dias: number }[]
   frecuencia?: { fecha: string; sesiones: number }[]
-  ejercicios?: { id: number; nombre: string; nombreEn?: string; codigosGrupos?: string | null }[]
+  ejercicios?: DashboardExercise[]
   evolucionMuscular?: { codigo: string; fecha: string; realizados: number; carga?: number | null; volumen: number | null }[]
   comparacion?: Omit<ProgressComparison, 'tipo'>
   historial?: History[]
   pesoCorporal?: { fecha: string; peso: number }[]
 }
-export interface ProgressObservation { fecha: string; repeticiones: number | null; carga: number | null; volumen?: number | null; sesiones?: number }
+export interface ProgressObservation { fecha: string; repeticiones: number | null; carga: number | null; volumen?: number | null; sesiones?: number; series?: number }
 const api = <T>(path: string, method = 'GET', body?: unknown) => useAuthStore().authorized<T>(`/api/v1/${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const zone = () => `zona=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/La_Paz')}`
 const dashboardPath = (period: DashboardPeriod, date: string) => `progreso/dashboard?${zone()}&periodo=${period}${date ? '&fecha=' + encodeURIComponent(date) : ''}`
 export const getProgressDashboard = (period: DashboardPeriod, date: string) => api<ProgressDashboard>(dashboardPath(period, date))
 export const getProgressObservations = (period: DashboardPeriod, date: string, exercise: number) =>
-  api<{ evolucion: ProgressObservation[] }>(`${dashboardPath(period, date)}&ejercicio=${exercise}`)
+  api<{ evolucion: ProgressObservation[]; sesionesDetalle?: DashboardSession[] }>(`${dashboardPath(period, date)}&ejercicio=${exercise}`)
 export interface ConstancyDay { fecha: string; estado: string; rutina?: string | null; sesion?: number | null; gruposProgramados?: string | null }
 export interface Constancy { hoy: string; desde: string; actual: number; mejor: number; dias: ConstancyDay[] }
 export interface PersonalRecord {

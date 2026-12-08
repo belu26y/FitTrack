@@ -170,7 +170,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       appBar: AppBar(
         centerTitle: true,
         title: Image.asset(
-          'assets/fittrack-monogram.png',
+          'assets/fittrack-logo.png',
           height: 34,
           semanticLabel: 'FITTRACK',
         ),
@@ -194,7 +194,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           child: ListView(
             children: [
               ListTile(
-                title: Image.asset('assets/fittrack-monogram.png', height: 48),
+                title: Image.asset('assets/fittrack-logo.png', height: 48),
                 trailing: CloseButton(
                   onPressed: () => Navigator.of(context).pop(),
                 ),

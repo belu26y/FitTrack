@@ -888,6 +888,8 @@ class FinalPostgresTests {
         mvc.perform(get(path).param("fecha",fechas.get(2).toString()).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.totales.series").value(1))
             .andExpect(jsonPath("$.totales.repeticiones").value(12))
+            .andExpect(jsonPath("$.totales.ejerciciosRealizados").value(1))
+            .andExpect(jsonPath("$.musculos[0].series").value(1))
             .andExpect(jsonPath("$.ejercicios[0].codigosGrupos").isNotEmpty())
             .andExpect(jsonPath("$.evolucionMuscular[0].realizados").value(1))
             .andExpect(jsonPath("$.evolucionMuscular[0].carga").value(20))
@@ -912,6 +914,10 @@ class FinalPostgresTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.actividad").isNotEmpty());
         mvc.perform(get(path).param("periodo","MES").param("fecha",mes.toString()).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.totales.sesiones").value(4))
+            .andExpect(jsonPath("$.sesiones.length()").value(4))
+            .andExpect(jsonPath("$.totales.ejerciciosRealizados").value(4))
+            .andExpect(jsonPath("$.totales.ejercicios").value(1))
+            .andExpect(jsonPath("$.ejercicios[0].mejorCarga").value(25.0))
             .andExpect(jsonPath("$.comparacion.ejercicios[0].estado").value("PROGRESO"));
         long exerciseId=jdbc.queryForObject("""
             SELECT e.id_ejercicio_realizado FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion)
@@ -920,6 +926,8 @@ class FinalPostgresTests {
         mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(exerciseId)).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.evolucion.length()").value(6))
             .andExpect(jsonPath("$.evolucion[0].sesiones").value(1))
+            .andExpect(jsonPath("$.evolucion[0].series").value(1))
+            .andExpect(jsonPath("$.sesionesDetalle.length()").value(6))
             .andExpect(jsonPath("$.evolucion[0].volumen").value(200))
             .andExpect(jsonPath("$.evolucion[0].fecha").value(fechas.getFirst().toString()));
         mvc.perform(get(path).param("periodo","HISTORICO").param("zona","Pacific/Kiritimati").header("Authorization",bearer))

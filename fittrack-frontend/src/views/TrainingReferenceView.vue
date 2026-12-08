@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '../layouts/AppLayout.vue'
+import MuscleGroups from '../components/MuscleGroups.vue'
 import { currentSession, getToday, summaryPath, type Session, type Today } from '../api/training'
 
 const { t } = useI18n()
@@ -22,15 +23,14 @@ onMounted(async () => {
       <p v-if="failed" role="alert">{{ t('flow.loadError') }}</p>
       <p v-else-if="!today" role="status">{{ t('ex.loading') }}</p>
       <template v-else>
-        <h2>{{ today.completado?.nombre || today.rutina?.nombre }}</h2>
+        <h2 v-if="today.completado || today.rutina">{{ today.completado?.nombre || today.rutina?.nombre }}</h2>
         <p>{{ t('flow.todayStates.' + today.estado) }}</p>
-        <p v-if="today.completado">{{ today.completado.resumen.grupos.map(group => group.nombre).join(' · ') }}</p>
+        <MuscleGroups v-if="today.completado" :groups="today.completado.resumen.grupos" />
         <p v-else-if="today.rutina?.musculos">{{ today.rutina.musculos }}</p>
       </template>
       <p v-if="session">
         <RouterLink :to="summaryPath(session)">{{ session.nombre }} · {{ t('flow.states.' + session.estado) }}</RouterLink>
       </p>
-      <RouterLink to="/app/progreso">{{ t('final.viewProgress') }}</RouterLink>
     </section>
   </AppLayout>
 </template>
