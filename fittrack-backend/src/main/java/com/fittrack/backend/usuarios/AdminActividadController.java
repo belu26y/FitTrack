@@ -16,7 +16,7 @@ class AdminActividadController {
 
     @GetMapping("/api/v1/admin/actividad")
     RegistroActividad.Pagina consultar(
-            @RequestParam(defaultValue = "") @Size(max = 100) String usuario,
+            @RequestParam(defaultValue = "") @Size(max = 150) String usuario,
             @RequestParam(defaultValue = "") @Size(max = 20) String categoria,
             @RequestParam(defaultValue = "") @Size(max = 12) String resultado,
             @RequestParam(required = false) LocalDate desde,

@@ -1207,7 +1207,7 @@
     "title": "Activity log",
     "date": "Date and time",
     "user": "User",
-    "userSearch": "User name or ID",
+    "userSearch": "Name, username or email",
     "category": "Category",
     "action": "Action",
     "result": "Result",

@@ -474,16 +474,20 @@ it('filters and pages the activity log', async () => {
     expect(request.pathname).toBe('/api/v1/admin/actividad')
     if (request.searchParams.get('pagina') === '1') return response({ eventos: [], hayMas: false })
     return response({
-      eventos: [{ id: 'ACT-1', fecha: '2026-12-08T21:00:00Z', usuario: 8, categoria: 'IA', accion: 'GENERAR_RUTINA', resultado: 'CORRECTO' }],
+      eventos: [{ id: 'ACT-1', fecha: '2026-12-08T21:00:00Z', usuarioNombre: 'Ángela Núñez', categoria: 'IA', accion: 'GENERAR_RUTINA', resultado: 'CORRECTO' }],
       hayMas: true,
     })
   })
   const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
   expect(wrapper.text()).toContain('Generar rutina')
-  expect(wrapper.text()).toContain('#8')
+  expect(wrapper.text()).toContain('Ángela Núñez')
+  expect(wrapper.text()).not.toContain('#8')
+  expect(wrapper.text()).toContain('Nombre, usuario o correo')
+  await wrapper.get('input').setValue('nunez')
   await wrapper.get('select').setValue('IA')
   await wrapper.get('form').trigger('submit'); await flushPromises()
   expect(new URL(network.mock.lastCall![0]).searchParams.get('categoria')).toBe('IA')
+  expect(new URL(network.mock.lastCall![0]).searchParams.get('usuario')).toBe('nunez')
   await wrapper.get('.pagination button:last-child').trigger('click'); await flushPromises()
   expect(new URL(network.mock.lastCall![0]).searchParams.get('pagina')).toBe('1')
   expect(wrapper.text()).toContain('No hay eventos para estos filtros.')

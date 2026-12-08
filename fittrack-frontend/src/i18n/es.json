@@ -1207,7 +1207,7 @@
     "title": "Registro de actividad",
     "date": "Fecha y hora",
     "user": "Usuario",
-    "userSearch": "Nombre o ID de usuario",
+    "userSearch": "Nombre, usuario o correo",
     "category": "Categoría",
     "action": "Acción",
     "result": "Resultado",

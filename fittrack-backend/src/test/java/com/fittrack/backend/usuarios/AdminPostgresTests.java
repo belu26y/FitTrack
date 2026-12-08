@@ -77,23 +77,40 @@ class AdminPostgresTests {
     @Test void actividadRegistraResultadosYEsDeSoloLecturaParaAdministracion() throws Exception {
         String path = "/api/v1/admin/actividad";
         long id = user("activity-admin@example.test", "ADMINISTRADOR");
-        user("activity-member@example.test", "USUARIO");
+        long miembro = user("activity-member@example.test", "USUARIO");
+        db.update("""
+            INSERT INTO perfiles(id_usuario,nombre,apellidos,nombre_usuario,fecha_nacimiento)
+            VALUES (?,'Ángela','Núñez','act_admin',DATE '1990-01-01')
+            """, id);
         String admin = bearer("activity-admin@example.test");
         String member = bearer("activity-member@example.test");
         login("activity-admin@example.test", "Fallo-sintetico1!", "192.0.2.215")
                 .andExpect(status().isUnauthorized());
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(get(path).header("Authorization", member)).andExpect(status().isForbidden());
-        mvc.perform(get(path).header("Authorization", admin).param("usuario", Long.toString(id))
-                .param("categoria", "AUTENTICACION").param("resultado", "CORRECTO"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].usuario").value(id))
-                .andExpect(jsonPath("$.eventos[0].accion").value("INICIAR_SESION"))
-                .andExpect(jsonPath("$.eventos[0].correo").doesNotExist())
-                .andExpect(jsonPath("$.eventos[0].accessToken").doesNotExist());
+        for (String filtro : new String[]{"angela", "NUNEZ", "act_admin", "activity-admin@example.test"}) {
+            mvc.perform(get(path).header("Authorization", admin).param("usuario", filtro)
+                    .param("categoria", "AUTENTICACION").param("resultado", "CORRECTO"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].usuarioNombre").value("Ángela Núñez"))
+                    .andExpect(jsonPath("$.eventos[0].accion").value("INICIAR_SESION"))
+                    .andExpect(jsonPath("$.eventos[0].usuario").doesNotExist())
+                    .andExpect(jsonPath("$.eventos[0].correo").doesNotExist())
+                    .andExpect(jsonPath("$.eventos[0].accessToken").doesNotExist());
+        }
+        mvc.perform(get(path).header("Authorization", admin).param("usuario", Long.toString(id)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos").isEmpty());
+        mvc.perform(get(path).header("Authorization", admin).param("usuario", "activity-member@example.test"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].usuarioNombre").value("activity-member@example.test"));
+        db.update("""
+            INSERT INTO perfiles(id_usuario,nombre,nombre_usuario,fecha_nacimiento)
+            VALUES (?,'   ','act_member',DATE '1990-01-01')
+            """, miembro);
+        mvc.perform(get(path).header("Authorization", admin).param("usuario", "act_member"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].usuarioNombre").value("act_member"));
         mvc.perform(get(path).header("Authorization", admin).param("resultado", "FALLIDO")
                 .param("categoria", "AUTENTICACION"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].resultado").value("FALLIDO"))
-                .andExpect(jsonPath("$.eventos[0].usuario").isEmpty());
+                .andExpect(jsonPath("$.eventos[0].usuarioNombre").isEmpty());
         mvc.perform(get(path).header("Authorization", admin).param("desde", "2001-01-01")
                 .param("hasta", "2001-01-02"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.eventos").isEmpty());
@@ -102,10 +119,10 @@ class AdminPostgresTests {
             SELECT ?, 'IA', 'GENERAR_RUTINA', 'SOLICITADO' FROM generate_series(1, 26)
             """, id);
         mvc.perform(get(path).header("Authorization", admin).param("categoria", "IA")
-                .param("usuario", Long.toString(id))).andExpect(status().isOk())
+                .param("usuario", "act_admin")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.eventos.length()").value(25)).andExpect(jsonPath("$.hayMas").value(true));
         mvc.perform(get(path).header("Authorization", admin).param("categoria", "IA")
-                .param("usuario", Long.toString(id)).param("pagina", "1")).andExpect(status().isOk())
+                .param("usuario", "act_admin").param("pagina", "1")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.eventos.length()").value(1)).andExpect(jsonPath("$.hayMas").value(false));
         mvc.perform(delete(path).header("Authorization", admin)).andExpect(status().isMethodNotAllowed());
     }

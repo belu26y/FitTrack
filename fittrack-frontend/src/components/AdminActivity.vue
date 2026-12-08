@@ -6,7 +6,7 @@ import { useAuthStore } from '../stores/auth'
 interface Event {
   id: string
   fecha: string
-  usuario: number | null
+  usuarioNombre: string | null
   categoria: string
   accion: string
   resultado: string
@@ -55,7 +55,7 @@ onMounted(apply)
     <h2 id="activity-title">{{ t('activity.title') }}</h2>
     <form @submit.prevent="apply">
       <fieldset class="filters" :disabled="loading">
-        <label>{{ t('activity.userSearch') }}<input v-model="filters.usuario" maxlength="100" /></label>
+        <label>{{ t('activity.userSearch') }}<input v-model="filters.usuario" maxlength="150" /></label>
         <label>{{ t('activity.category') }}<select v-model="filters.categoria">
           <option value="">{{ t('activity.all') }}</option>
           <option v-for="category in categories" :key="category" :value="category">{{ t('activity.' + category) }}</option>
@@ -84,7 +84,7 @@ onMounted(apply)
         <tbody>
           <tr v-for="event in events" :key="event.id">
             <td><time :datetime="event.fecha">{{ date(event.fecha) }}</time></td>
-            <td>{{ event.usuario == null ? t('activity.unknown') : '#' + event.usuario }}</td>
+            <td>{{ event.usuarioNombre || t('activity.unknown') }}</td>
             <td>{{ t('activity.' + event.categoria) }}</td>
             <td>{{ t('activity.' + event.accion) }}</td>
             <td><span class="result" :class="event.resultado">{{ t('activity.' + event.resultado) }}</span></td>

@@ -28,7 +28,7 @@ class RegistroActividad {
         }
     }
 
-    record Evento(String id, String fecha, Long usuario, String categoria, String accion, String resultado) {}
+    record Evento(String id, String fecha, String usuarioNombre, String categoria, String accion, String resultado) {}
     record Pagina(List<Evento> eventos, boolean hayMas) {}
 
     Pagina consultar(String usuario, String categoria, String resultado, LocalDate desde, LocalDate hasta, int pagina) {
@@ -48,10 +48,19 @@ class RegistroActividad {
                 SELECT 'AYU-' || id, fecha, id_administrador, 'SOPORTE', 'ACTUALIZAR_SOLICITUD', 'CORRECTO'
                 FROM atencion_solicitudes_ayuda
             )
-            SELECT e.* FROM eventos e
-            LEFT JOIN perfiles p ON p.id_usuario = e.id_usuario
-            WHERE (:usuario = '' OR CAST(e.id_usuario AS text) = :usuario
-                OR STRPOS(LOWER(CONCAT_WS(' ', p.nombre, p.apellidos)), LOWER(:usuario)) > 0)
+            SELECT e.id, e.fecha, e.categoria, e.accion, e.resultado,
+                COALESCE(NULLIF(n.nombre, ''), NULLIF(BTRIM(p.nombre_usuario), ''), NULLIF(BTRIM(u.correo), '')) AS usuario_nombre
+            FROM eventos e
+            LEFT JOIN usuarios u ON u.id_usuario = e.id_usuario
+            LEFT JOIN perfiles p ON p.id_usuario = u.id_usuario
+            CROSS JOIN LATERAL (SELECT BTRIM(CONCAT_WS(' ', NULLIF(BTRIM(p.nombre), ''), NULLIF(BTRIM(p.apellidos), ''))) AS nombre) n
+            WHERE (:usuario = '' OR EXISTS (
+                SELECT 1 FROM (VALUES (n.nombre), (p.nombre_usuario), (u.correo)) AS campo(valor)
+                WHERE STRPOS(
+                    regexp_replace(lower(normalize(campo.valor, NFD)), U&'[\\0300-\\036F]', '', 'g'),
+                    regexp_replace(lower(normalize(:usuario, NFD)), U&'[\\0300-\\036F]', '', 'g')
+                ) > 0
+            ))
                 AND (:categoria = '' OR e.categoria = :categoria)
                 AND (:resultado = '' OR e.resultado = :resultado)
                 AND e.fecha >= COALESCE(:desde, '-infinity'::timestamptz)
@@ -62,7 +71,7 @@ class RegistroActividad {
             .param("hasta", hasta == null ? null : hasta.plusDays(1).atStartOfDay(LA_PAZ).toOffsetDateTime(), java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
             .param("offset", 25L * pagina)
             .query((r, i) -> new Evento(r.getString("id"), r.getTimestamp("fecha").toInstant().toString(),
-                r.getObject("id_usuario", Long.class), r.getString("categoria"), r.getString("accion"),
+                r.getString("usuario_nombre"), r.getString("categoria"), r.getString("accion"),
                 r.getString("resultado"))).list();
         return new Pagina(eventos.subList(0, Math.min(25, eventos.size())), eventos.size() > 25);
     }
