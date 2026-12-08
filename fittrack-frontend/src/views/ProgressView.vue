@@ -91,8 +91,10 @@ function pickDate(event: Event) {
   const value = (event.target as HTMLInputElement).value
   selectedDate.value = value.length === 7 ? value + '-01' : value
 }
-function dateLabel(date: string, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }) {
-  return new Intl.DateTimeFormat(locale.value, { ...options, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'))
+function dateLabel(date: string | number | null, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }) {
+  const day = typeof date === 'string' ? date.match(/^\d{4}-\d{2}-\d{2}/)?.[0] : undefined
+  const value = new Date(day ? day + 'T00:00:00Z' : typeof date === 'number' ? date : '')
+  return Number.isNaN(value.getTime()) ? '—' : new Intl.DateTimeFormat(locale.value, { ...options, timeZone: 'UTC' }).format(value)
 }
 const number = (value: number) => Number(value).toLocaleString(locale.value, { maximumFractionDigits: 2 })
 const name = (item: { nombre: string; nombreEn?: string }) => locale.value === 'en' ? item.nombreEn || item.nombre : item.nombre

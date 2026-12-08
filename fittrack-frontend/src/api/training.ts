@@ -86,7 +86,7 @@ export const saveSet = (id: number, exercise: number, number: number, input: Set
 export const substitute = (id: number, exercise: number, idEjercicio: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/sustitucion`, 'PUT', { idEjercicio })
 export const closeSession = (id: number, estado: 'COMPLETADO' | 'CANCELADO' | 'PENDIENTE_COMPLETAR') => api<Session>(`sesiones/${id}/cierre`, 'PUT', { estado })
 export const getProgress = () => api<Progress>(`progreso?${zone()}`)
-export interface Trend { id: number; nombre: string | null; ejercicio?: number | null; codigoGrupo?: string | null; metrica: string; estado: string; inicio: string; fin: string; actualizacion: string; mensaje: string }
+export interface Trend { id: number; nombre: string | null; ejercicio?: number | null; codigoGrupo?: string | null; metrica: string; estado: string; inicio: string | number; fin: string | number; actualizacion: string; mensaje: string }
 export const getTrends = (refresh = false) => api<Trend[]>(refresh ? `progreso/tendencias?${zone()}` : 'progreso/tendencias', refresh ? 'POST' : 'GET')
 export function routineValid(r: Routine) {
   return !!r.nombre.trim() && r.nombre.trim().length <= 150 && (r.descripcion?.length ?? 0) <= 300 && r.grupos.length > 0 && r.ejercicios.length > 0 && r.ejercicios.length <= 40

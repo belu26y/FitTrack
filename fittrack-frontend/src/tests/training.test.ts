@@ -144,6 +144,10 @@ it('filters the dashboard by a real muscle and opens historical constancy and re
       { sesion: 4, fecha: today.fecha, ejercicio: 2, nombre: 'Press banca', tipo: 'CARGA', valor: 20, codigosGrupos: 'PECHO' },
       { sesion: 4, fecha: today.fecha, ejercicio: 5, nombre: 'Remo', tipo: 'CARGA', valor: 30, codigosGrupos: 'ESPALDA' },
     ])
+    if (request.pathname.endsWith('/progreso/tendencias')) return response([
+      { id: 1, ejercicio: 2, nombre: 'Press banca', metrica: 'CARGA', estado: 'PROGRESO',
+        inicio: '2026-10-01T00:00:00.000Z', fin: Date.UTC(2026, 10, 10) },
+    ])
     const result = await fallback(url, init)
     if (!request.pathname.endsWith('/dashboard') || request.searchParams.has('ejercicio')) return result
     return response({ ...await result.json(),
@@ -166,6 +170,9 @@ it('filters the dashboard by a real muscle and opens historical constancy and re
   expect(calendar!.text()).toContain('Rutina A')
   expect(records!.text()).toContain('Press banca')
   expect(records!.text()).not.toContain('Remo')
+  await button(view, 'Todo el tiempo').trigger('click')
+  await flushPromises()
+  expect(view.text()).toContain('Se observa una tendencia positiva en tu rendimiento.')
 })
 
 it('requires the physical profile and restores selections after visiting it', async () => {
