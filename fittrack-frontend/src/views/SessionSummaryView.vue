@@ -51,7 +51,7 @@ onMounted(() => { void load() }); onUnmounted(() => { alive = false })
           {{ session.resumen.grupos.map(g => g.codigo && te(`ex.options.${g.codigo}`) ? t(`ex.options.${g.codigo}`) : g.nombre).join(', ') }}
         </p>
         <div class="profile-actions">
-          <RouterLink v-if="session.estado === 'PENDIENTE_COMPLETAR'" class="primary exercise-action" :to="`/app/entrenamientos/${session.id}/completar`">{{ t('final.completeData') }}</RouterLink><RouterLink v-else-if="session.estado === 'EN_PROGRESO'" class="primary exercise-action" to="/app/entrenar">{{ t('flow.train') }}</RouterLink><RouterLink v-else class="primary exercise-action" to="/app/progreso">{{ t('final.viewProgress') }}</RouterLink><RouterLink class="secondary exercise-action" to="/app">{{ t('final.goHome') }}</RouterLink>
+          <RouterLink class="primary exercise-action" to="/app/progreso">{{ t('final.viewProgress') }}</RouterLink><RouterLink class="secondary exercise-action" to="/app">{{ t('final.goHome') }}</RouterLink>
         </div>
       </section><section v-for="e in session.ejercicios" :key="e.id" class="flow-panel summary-exercise">
         <ExerciseVisual class="summary-visual" :exercise="e" /><h2>{{ e.nombre }}</h2><p v-if="e.sustitucion">

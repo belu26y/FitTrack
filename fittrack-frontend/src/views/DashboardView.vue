@@ -29,6 +29,7 @@ onMounted(() => { void profile.load(); void loadToday() })
         <p class="eyebrow">
           {{ t('dashboard.eyebrow') }}
         </p><h1>{{ t('flow.hello', { name }) }}</h1><p>{{ t('dashboard.intro') }}</p>
+        <RouterLink class="primary exercise-action" to="/app/progreso">{{ t('final.viewProgress') }}</RouterLink>
       </div>
       <ProfilePhoto class="greeting-photo" :initials="name.slice(0, 1).toUpperCase()" />
     </section>
@@ -79,7 +80,7 @@ onMounted(() => { void profile.load(); void loadToday() })
               <li v-for="(e, i) in today.rutina.ejercicios" :key="i">
                 {{ exerciseName(e) }}
               </li>
-            </ul><RouterLink class="primary exercise-action" to="/app/entrenar">{{ t('flow.start') }}</RouterLink>
+            </ul><RouterLink class="primary exercise-action" to="/app/entrenar">{{ t('analysisHub.dailyStatus') }}</RouterLink>
           </template>
           <RouterLink v-else class="primary exercise-action" to="/app/rutinas">{{ t('flow.planTraining') }}</RouterLink>
         </template>

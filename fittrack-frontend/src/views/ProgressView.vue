@@ -2,6 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MetricChart from '../components/MetricChart.vue'
+import ProgressMuscleMap from '../components/ProgressMuscleMap.vue'
+import ProgressExtras from '../components/ProgressExtras.vue'
+import { getTrends, type Trend } from '../api/training'
 import AppLayout from '../layouts/AppLayout.vue'
 import { getOlderWorkouts, getProgressDashboard, getProgressObservations, summaryPath, type DashboardPeriod, type DashboardSignal, type ProgressDashboard, type ProgressObservation } from '../api/training'
 
@@ -10,6 +13,13 @@ const periods: DashboardPeriod[] = ['DIA', 'SEMANA', 'MES', 'HISTORICO']
 const period = ref<DashboardPeriod>('DIA'), selectedDate = ref(''), today = ref('')
 const data = ref<ProgressDashboard>(), loading = ref(false), error = ref(false)
 const exercise = ref(0), observations = ref<ProgressObservation[]>([]), observing = ref(false), observationError = ref(false)
+const group = ref('')
+const filteredExercises = computed(() => (data.value?.ejercicios ?? [])
+  .filter(item => !group.value || item.codigosGrupos?.split(',').includes(group.value)))
+const groupPoints = computed(() => data.value?.evolucionMuscular?.filter(item => item.codigo === group.value) ?? [])
+const groupVolume = computed(() => groupPoints.value.filter(item => item.volumen !== null))
+const groupLoad = computed(() => groupPoints.value.filter(item => item.carga != null))
+watch(group, () => { exercise.value = 0 })
 const reload = ref(0)
 const comparisonMonth = ref('')
 const historyBusy = ref(false), historyError = ref(false), hasOlderWorkouts = ref(false)
@@ -112,6 +122,26 @@ const cumulative = computed(() => {
 })
 const loadPoints = computed(() => observations.value.filter(p => p.carga !== null))
 const repPoints = computed(() => observations.value.filter(p => p.repeticiones !== null))
+const volumePoints = computed(() => observations.value.filter(p => p.volumen != null))
+const exerciseSignals = computed(() => [...signals.value, ...(data.value?.cambiosDia ?? [])]
+  .filter(signal => signal.id === exercise.value && signal.metrica))
+const exerciseSessions = computed(() => observations.value.reduce((total, point) => total + (point.sesiones ?? 1), 0))
+const trends = ref<Trend[]>()
+const trendError = ref(false)
+const trendRequested = computed(() => period.value === 'HISTORICO' && Boolean(group.value || exercise.value))
+watch(trendRequested, async requested => {
+  if (!requested || trends.value) return
+  trendError.value = false
+  try { trends.value = await getTrends() }
+  catch { trendError.value = true }
+})
+const relevantTrends = computed(() => {
+  if (!trendRequested.value) return []
+  const related = new Set(filteredExercises.value.map(item => item.id))
+  return trends.value?.filter(item => exercise.value
+    ? item.ejercicio === exercise.value
+    : item.codigoGrupo === group.value || (item.ejercicio != null && related.has(item.ejercicio))) ?? []
+})
 const metrics = computed(() => {
   const stats = data.value?.totales
   if (!stats) return []
@@ -123,10 +153,10 @@ const metrics = computed(() => {
   const days = count('days', stats.dias)
   const sets = count('sets', stats.series)
   const load = { label: t('dashboardProgress.loadVolume'), value: stats.volumen === null ? '—' : number(stats.volumen) + ' kg·rep' }
-  if (period.value === 'DIA') return [time, exercises, sets, reps]
+  if (period.value === 'DIA') return [time, exercises, sets, reps, load]
   if (period.value === 'SEMANA') return [days, sessions, time, exercises, reps, load]
   if (period.value === 'MES') return [days, sessions, time, sets, reps, load]
-  return [{ label: t('dashboardProgress.first'), value: stats.primera ? dateLabel(stats.primera) : '—' }, sessions, days, time, exercises, reps]
+  return [{ label: t('dashboardProgress.first'), value: stats.primera ? dateLabel(stats.primera) : '—' }, sessions, days, time, exercises, reps, load]
 })
 function evidence(signal: DashboardSignal) {
   const before = number(signal.antes!), after = number(signal.despues!), reference = number(signal.referencia!)
@@ -180,7 +210,7 @@ function evidence(signal: DashboardSignal) {
         </p>
         <section v-if="!data.totales.sesiones" class="flow-panel">
           <p>{{ t(period === 'DIA' ? 'dashboardProgress.emptyDay' : period === 'HISTORICO' ? 'flow.noHistory' : 'dashboardProgress.emptyPeriod') }}</p>
-          <RouterLink v-if="period === 'DIA' && data.inicio === data.hoy" class="text-button" to="/app/entrenar">{{ t('flow.train') }}</RouterLink>
+          <RouterLink v-if="period === 'DIA' && data.inicio === data.hoy" class="text-button" to="/app/entrenar">{{ t('analysisHub.dailyStatus') }}</RouterLink>
         </section>
         <template v-else>
           <div class="progress-metrics">
@@ -277,21 +307,41 @@ function evidence(signal: DashboardSignal) {
               />
             </section>
           </div>
+        </template>
+        <section class="flow-panel">
+          <h2>{{ t('analysisHub.map') }}</h2>
+          <ProgressMuscleMap v-model="group" :activity="data.musculos" />
+          <template v-if="group">
+            <p v-if="!groupPoints.length">{{ t('analysisHub.empty') }}</p>
+            <div v-else class="progress-charts">
+              <MetricChart caption type="bar" :title="t('dashboardProgress.exercises')" :unit="t('dashboardProgress.exercises')" :labels="groupPoints.map(p => dateLabel(p.fecha))" :values="groupPoints.map(p => p.realizados)" />
+              <MetricChart v-if="groupVolume.length" caption type="line" :title="t('dashboardProgress.loadVolume')" unit="kg·rep" :labels="groupVolume.map(p => dateLabel(p.fecha))" :values="groupVolume.map(p => p.volumen!)" />
+              <MetricChart v-if="groupLoad.length" caption type="line" :title="t('dashboardProgress.maxLoad')" unit="kg" :labels="groupLoad.map(p => dateLabel(p.fecha))" :values="groupLoad.map(p => p.carga!)" />
+            </div>
+          </template>
+        </section>
           <section v-if="data.ejercicios?.length" class="flow-panel">
             <h2>{{ t('dashboardProgress.exerciseHistory') }}</h2>
             <label class="date-picker" for="load-exercise">{{ t('flow.exercises') }}
               <select id="load-exercise" v-model.number="exercise">
                 <option :value="0">{{ t('round.chooseHistoryExercise') }}</option>
-                <option v-for="item in data.ejercicios" :key="item.id" :value="item.id">{{ name(item) }}</option>
+                <option v-for="item in filteredExercises" :key="item.id" :value="item.id">{{ name(item) }}</option>
               </select>
             </label>
-            <p v-if="observing" role="status">
+            <p v-if="!filteredExercises.length">{{ t('analysisHub.empty') }}</p>
+            <p v-else-if="observing" role="status">
               {{ t('ex.loading') }}
             </p>
             <p v-else-if="observationError" role="alert">
               {{ t('flow.loadError') }}
             </p>
             <template v-else-if="exercise">
+              <ul v-if="observations.length" class="recorded-exercises">
+                <li>{{ t('dashboardProgress.sessions') }} · {{ number(exerciseSessions) }}</li>
+                <li v-if="loadPoints.length">{{ t('dashboardProgress.maxLoad') }} · {{ number(Math.max(...loadPoints.map(p => p.carga!))) }} kg</li>
+                <li v-if="repPoints.length">{{ t('dashboardProgress.maxReps') }} · {{ number(Math.max(...repPoints.map(p => p.repeticiones!))) }}</li>
+                <li v-for="(signal, index) in exerciseSignals" :key="index">{{ t('dashboardProgress.states.' + signal.estado) }} · {{ evidence(signal) }}</li>
+              </ul>
               <p v-if="Math.max(loadPoints.length, repPoints.length) < 2">
                 {{ t('dashboardProgress.insufficient') }}
               </p>
@@ -301,13 +351,26 @@ function evidence(signal: DashboardSignal) {
               <div class="progress-charts">
                 <MetricChart v-if="loadPoints.length" caption type="line" :title="t('dashboardProgress.maxLoad')" unit="kg" :labels="loadPoints.map(p => dateLabel(p.fecha))" :values="loadPoints.map(p => p.carga!)" />
                 <MetricChart v-if="repPoints.length" caption type="line" :title="t('dashboardProgress.maxReps')" :unit="t('dashboardProgress.reps')" :labels="repPoints.map(p => dateLabel(p.fecha))" :values="repPoints.map(p => p.repeticiones!)" />
+                <MetricChart v-if="volumePoints.length" caption type="line" :title="t('dashboardProgress.loadVolume')" unit="kg·rep" :labels="volumePoints.map(p => dateLabel(p.fecha))" :values="volumePoints.map(p => p.volumen!)" />
               </div>
             </template>
           </section>
-        </template>
         <section v-if="(data.pesoCorporal?.length ?? 0) >= 2" class="flow-panel">
           <h2>{{ t('dashboardProgress.bodyWeight') }}</h2>
           <MetricChart type="line" :title="t('dashboardProgress.bodyWeight')" unit="kg" :labels="data.pesoCorporal!.map(p => dateLabel(p.fecha))" :values="data.pesoCorporal!.map(p => p.peso)" />
+        </section>
+        <section v-if="trendRequested" class="flow-panel">
+          <h2>{{ t('trends.title') }}</h2>
+          <p v-if="trendError" role="alert">{{ t('flow.loadError') }}</p>
+          <p v-else-if="!trends" role="status">{{ t('ex.loading') }}</p>
+          <p v-else-if="!relevantTrends.length">{{ t('trends.empty') }}</p>
+          <ul v-else class="recorded-exercises">
+            <li v-for="trend in relevantTrends" :key="trend.id">
+              <strong>{{ trend.nombre }} · {{ t('trends.metrics.' + trend.metrica) }} · {{ t('trends.states.' + trend.estado) }}</strong>
+              <span>{{ dateLabel(trend.inicio) }} – {{ dateLabel(trend.fin) }}</span>
+              <p>{{ t('trends.messages.' + trend.estado) }}</p>
+            </li>
+          </ul>
         </section>
         <section v-if="period === 'HISTORICO' && data.historial?.length" class="flow-panel">
           <h2>{{ t('flow.history') }}</h2>
@@ -338,6 +401,7 @@ function evidence(signal: DashboardSignal) {
           </div>
         </section>
       </template>
+      <ProgressExtras :group="group" :exercise="exercise" :start="data?.inicio" :end="data?.fin" />
     </div>
   </AppLayout>
 </template>

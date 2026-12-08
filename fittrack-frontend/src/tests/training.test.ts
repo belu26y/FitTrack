@@ -6,7 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { i18n } from '../i18n'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
-import { sessionGuard } from '../router'
+import { router as productionRouter, sessionGuard } from '../router'
+import TrainingReferenceView from '../views/TrainingReferenceView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import RoutinesView from '../views/RoutinesView.vue'
 import RoutineEditorView from '../views/RoutineEditorView.vue'
@@ -117,6 +118,56 @@ async function page(path: string, fetch = network(), authenticated = true) {
 }
 const button = (view: VueWrapper, text: string) => view.findAll('button').find(b => b.text() === text)!
 
+it('ships read-only training routes and loads the current day with GET only', async () => {
+  const route = productionRouter.resolve('/app/entrenar').matched[0]!
+  const legacy = productionRouter.resolve('/app/entrenamientos/4/completar').matched[0]!
+  expect((await (route.components!.default as () => Promise<{ default: unknown }>)()).default).toBe(TrainingReferenceView)
+  expect((await (legacy.components!.default as () => Promise<{ default: unknown }>)()).default).toBe(SessionSummaryView)
+  const { router, fetch } = await page('/app/progreso', network('RUTINA', true))
+  wrapper?.unmount()
+  wrapper = mount(TrainingReferenceView, { global: { plugins: [router, i18n] } })
+  await flushPromises()
+  expect(wrapper.text()).toContain('desde la app de Android')
+  expect(wrapper.text()).toContain('Rutina A')
+  expect(wrapper.find('form').exists()).toBe(false)
+  expect(fetch.mock.calls.filter(([url]) => /\/sesiones|entrenamiento-hoy/.test(url))
+    .map(([, init]) => init?.method)).toEqual(['GET', 'GET'])
+})
+
+it('filters the dashboard by a real muscle and opens historical constancy and records', async () => {
+  const fallback = network('RUTINA', false, true)
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    const request = new URL(url)
+    if (request.pathname.endsWith('/constancia')) return response({ hoy: today.fecha, desde: '2026-01-01', actual: 2, mejor: 4,
+      dias: [{ fecha: today.fecha, estado: 'COMPLETADO', rutina: 'Rutina A', sesion: 4 }] })
+    if (request.pathname.endsWith('/records-personales')) return response([
+      { sesion: 4, fecha: today.fecha, ejercicio: 2, nombre: 'Press banca', tipo: 'CARGA', valor: 20, codigosGrupos: 'PECHO' },
+      { sesion: 4, fecha: today.fecha, ejercicio: 5, nombre: 'Remo', tipo: 'CARGA', valor: 30, codigosGrupos: 'ESPALDA' },
+    ])
+    const result = await fallback(url, init)
+    if (!request.pathname.endsWith('/dashboard') || request.searchParams.has('ejercicio')) return result
+    return response({ ...await result.json(),
+      ejercicios: [{ id: 2, nombre: 'Press banca', codigosGrupos: 'PECHO' }, { id: 5, nombre: 'Remo', codigosGrupos: 'ESPALDA' }],
+      evolucionMuscular: [{ codigo: 'PECHO', fecha: today.fecha, carga: 20, volumen: 240, realizados: 1 }],
+    })
+  })
+  const { view } = await page('/app/progreso', fetch)
+  await view.get('svg g[aria-label="Pecho"]').trigger('click')
+  expect(view.get('#load-exercise').text()).toContain('Press banca')
+  expect(view.get('#load-exercise').text()).not.toContain('Remo')
+  const [calendar, records] = view.findAll('details.flow-panel')
+  for (const panel of [calendar!, records!]) {
+    ;(panel.element as HTMLDetailsElement).open = true
+    await panel.trigger('toggle')
+  }
+  await flushPromises()
+  expect(calendar!.text()).toContain('Mejor racha: 4')
+  await calendar!.get('button[data-state="COMPLETADO"]').trigger('click')
+  expect(calendar!.text()).toContain('Rutina A')
+  expect(records!.text()).toContain('Press banca')
+  expect(records!.text()).not.toContain('Remo')
+})
+
 it('requires the physical profile and restores selections after visiting it', async () => {
   const fallback = network('RUTINA', false, false, true)
   let complete = false
@@ -154,7 +205,7 @@ it.each(['COMPLETADO', 'PROGRAMADO', 'INCOMPLETO'])('shows the actual status of 
   expect(view.get('aside.ia-notice').text()).toContain('Pecho')
   if (estado === 'PROGRAMADO') await view.get('[aria-label="Cerrar aviso"]').trigger('click')
   if (estado === 'INCOMPLETO') {
-    expect(view.get('a[href="/app/entrenamientos/19/completar"]').text()).toContain('Completar')
+    expect(view.get('a[href="/app/entrenamientos/19/pendiente"]').text()).toContain('Consultar sesión')
     await button(view, 'No entrené · Generar rutina').trigger('click')
   } else await view.get('form').trigger('submit')
   await flushPromises()

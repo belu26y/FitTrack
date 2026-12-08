@@ -45,6 +45,7 @@ public class TendenciaController {
     public List<Map<String,Object>> listar(@AuthenticationPrincipal UsuarioResumen u) {
         var resultados = db.queryForList("""
                 select distinct on (a.id_ejercicio,a.id_grupo_muscular,a.metrica) a.id_analisis as id,coalesce(e.nombre,g.nombre) as nombre,a.metrica,
+                a.id_ejercicio as ejercicio,g.codigo as "codigoGrupo",
                 a.clasificacion as estado,a.fecha_inicio_periodo as inicio,a.fecha_fin_periodo as fin,
                 a.fecha_analisis as actualizacion
                 from analisis_progreso a left join ejercicios e using(id_ejercicio) left join grupos_musculares g using(id_grupo_muscular)

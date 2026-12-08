@@ -46,18 +46,28 @@ export interface ProgressDashboard {
   cambiosDia?: DashboardSignal[]
   actividad?: { fecha: string; sesiones: number; dias: number }[]
   frecuencia?: { fecha: string; sesiones: number }[]
-  ejercicios?: { id: number; nombre: string; nombreEn?: string }[]
+  ejercicios?: { id: number; nombre: string; nombreEn?: string; codigosGrupos?: string | null }[]
+  evolucionMuscular?: { codigo: string; fecha: string; realizados: number; carga?: number | null; volumen: number | null }[]
   comparacion?: Omit<ProgressComparison, 'tipo'>
   historial?: History[]
   pesoCorporal?: { fecha: string; peso: number }[]
 }
-export interface ProgressObservation { fecha: string; repeticiones: number | null; carga: number | null }
+export interface ProgressObservation { fecha: string; repeticiones: number | null; carga: number | null; volumen?: number | null; sesiones?: number }
 const api = <T>(path: string, method = 'GET', body?: unknown) => useAuthStore().authorized<T>(`/api/v1/${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const zone = () => `zona=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/La_Paz')}`
 const dashboardPath = (period: DashboardPeriod, date: string) => `progreso/dashboard?${zone()}&periodo=${period}${date ? '&fecha=' + encodeURIComponent(date) : ''}`
 export const getProgressDashboard = (period: DashboardPeriod, date: string) => api<ProgressDashboard>(dashboardPath(period, date))
 export const getProgressObservations = (period: DashboardPeriod, date: string, exercise: number) =>
   api<{ evolucion: ProgressObservation[] }>(`${dashboardPath(period, date)}&ejercicio=${exercise}`)
+export interface ConstancyDay { fecha: string; estado: string; rutina?: string | null; sesion?: number | null; gruposProgramados?: string | null }
+export interface Constancy { hoy: string; desde: string; actual: number; mejor: number; dias: ConstancyDay[] }
+export interface PersonalRecord {
+  sesion: number; fecha: string; ejercicio: number; nombre: string; tipo: string;
+  mismaCarga: number | null; valor: number; anterior: number | null; mejora: number | null;
+  musculos: string | null; codigoMusculo: string | null; codigosGrupos?: string | null
+}
+export const getConstancy = (month: string) => api<Constancy>(`constancia?${zone()}${month ? '&mes=' + encodeURIComponent(month + '-01') : ''}`)
+export const getPersonalRecords = () => api<PersonalRecord[]>('records-personales')
 export const getOlderWorkouts = (before: number) =>
   api<{ historial: History[] }>(`${dashboardPath('HISTORICO', '')}&antes=${before}`)
 export const getRoutines = () => api<RoutineSummary[]>('rutinas')
@@ -76,7 +86,7 @@ export const saveSet = (id: number, exercise: number, number: number, input: Set
 export const substitute = (id: number, exercise: number, idEjercicio: number) => api<Session>(`sesiones/${id}/ejercicios/${exercise}/sustitucion`, 'PUT', { idEjercicio })
 export const closeSession = (id: number, estado: 'COMPLETADO' | 'CANCELADO' | 'PENDIENTE_COMPLETAR') => api<Session>(`sesiones/${id}/cierre`, 'PUT', { estado })
 export const getProgress = () => api<Progress>(`progreso?${zone()}`)
-export interface Trend { id: number; nombre: string | null; metrica: string; estado: string; inicio: string; fin: string; actualizacion: string; mensaje: string }
+export interface Trend { id: number; nombre: string | null; ejercicio?: number | null; codigoGrupo?: string | null; metrica: string; estado: string; inicio: string; fin: string; actualizacion: string; mensaje: string }
 export const getTrends = (refresh = false) => api<Trend[]>(refresh ? `progreso/tendencias?${zone()}` : 'progreso/tendencias', refresh ? 'POST' : 'GET')
 export function routineValid(r: Routine) {
   return !!r.nombre.trim() && r.nombre.trim().length <= 150 && (r.descripcion?.length ?? 0) <= 300 && r.grupos.length > 0 && r.ejercicios.length > 0 && r.ejercicios.length <= 40

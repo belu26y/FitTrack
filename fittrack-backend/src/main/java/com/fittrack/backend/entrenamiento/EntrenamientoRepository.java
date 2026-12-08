@@ -217,6 +217,11 @@ public class EntrenamientoRepository {
                      ELSE 'SIN_REGISTRO' END AS estado,
                 CASE WHEN d.fecha::date<=? THEN COALESCE(s.nombre_rutina_snapshot,
                     CASE WHEN (r.fecha_actualizacion AT TIME ZONE ?)::date<=d.fecha THEN r.nombre END) END AS rutina,
+                CASE WHEN s.estado IS DISTINCT FROM 'COMPLETADO'
+                      AND d.fecha::date<=? AND (r.fecha_actualizacion AT TIME ZONE ?)::date<=d.fecha THEN
+                    (SELECT string_agg(g.codigo, ',' ORDER BY g.codigo)
+                     FROM rutinas_grupos_musculares rg JOIN grupos_musculares g USING(id_grupo_muscular)
+                     WHERE rg.id_rutina=r.id_rutina) END AS "gruposProgramados",
                 CASE WHEN s.estado='COMPLETADO' THEN s.id_sesion END AS sesion
             FROM generate_series(CAST(? AS date), CAST(? AS date), interval '1 day') d(fecha)
             LEFT JOIN LATERAL (
@@ -237,7 +242,7 @@ public class EntrenamientoRepository {
                 ORDER BY (se.estado='COMPLETADO') DESC,se.id_sesion DESC LIMIT 1
             ) s ON true
             ORDER BY fecha
-            """, today,today,today,zone,month,month.plusMonths(1).minusDays(1),user,first,user,user);
+            """, today,today,today,zone,today,zone,month,month.plusMonths(1).minusDays(1),user,first,user,user);
         int best = db.queryForObject("""
             WITH finalizados AS (
                 SELECT DISTINCT fecha_entrenamiento AS fecha
@@ -310,7 +315,9 @@ public class EntrenamientoRepository {
                   FROM ejercicios_musculos x JOIN grupos_musculares g USING(id_grupo_muscular)
                   WHERE x.id_ejercicio=m.ejercicio AND x.tipo_participacion='PRINCIPAL') AS musculos,
                 (SELECT min(g.codigo) FROM ejercicios_musculos x JOIN grupos_musculares g USING(id_grupo_muscular)
-                  WHERE x.id_ejercicio=m.ejercicio AND x.tipo_participacion='PRINCIPAL') AS "codigoMusculo"
+                  WHERE x.id_ejercicio=m.ejercicio AND x.tipo_participacion='PRINCIPAL') AS "codigoMusculo",
+                (SELECT string_agg(g.codigo, ',') FROM ejercicios_musculos x JOIN grupos_musculares g USING(id_grupo_muscular)
+                  WHERE x.id_ejercicio=m.ejercicio AND x.tipo_participacion='PRINCIPAL') AS "codigosGrupos"
             FROM maximos m JOIN ejercicios e ON e.id_ejercicio=m.ejercicio
             WHERE m.anterior IS NULL OR m.valor>m.anterior
             ORDER BY m.fin DESC,m.sesion DESC,(m.anterior IS NULL),m.ejercicio,m.tipo,m.misma_carga
@@ -705,7 +712,9 @@ public class EntrenamientoRepository {
         if (ejercicio != null) return Map.of("evolucion", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             )
             SELECT fecha_entrenamiento::text AS fecha, max(t.repeticiones) AS repeticiones,
-                max(t.carga_kg_normalizada) FILTER (WHERE t.carga_kg_normalizada>0) AS carga
+                count(DISTINCT sesiones.id_sesion) AS sesiones,
+                max(t.carga_kg_normalizada) FILTER (WHERE t.carga_kg_normalizada>0) AS carga,
+                sum(t.carga_kg_normalizada*t.repeticiones) FILTER (WHERE t.carga_kg_normalizada>0) AS volumen
             FROM sesiones JOIN sesion_ejercicios e USING(id_sesion) JOIN serie_tramos t USING(id_sesion_ejercicio)
             WHERE e.id_ejercicio_realizado=? GROUP BY fecha_entrenamiento ORDER BY fecha_entrenamiento
             """, usuario, rango.inicio(), rango.fin(), ejercicio));
@@ -731,6 +740,28 @@ public class EntrenamientoRepository {
             JOIN grupos_musculares g USING(id_grupo_muscular)
             WHERE EXISTS (SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio)
             GROUP BY g.id_grupo_muscular ORDER BY realizados DESC,g.nombre
+            """, args));
+        datos.put("evolucionMuscular", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
+            )
+            SELECT g.codigo,fecha_entrenamiento::text AS fecha,
+                count(DISTINCT e.id_sesion_ejercicio) AS realizados,
+                max(t.carga_kg_normalizada) FILTER (WHERE t.carga_kg_normalizada>0) AS carga,
+                sum(t.carga_kg_normalizada*t.repeticiones) FILTER (WHERE t.carga_kg_normalizada>0) AS volumen
+            FROM sesiones JOIN sesion_ejercicios e USING(id_sesion)
+            JOIN ejercicios_musculos m ON m.id_ejercicio=e.id_ejercicio_realizado AND m.tipo_participacion='PRINCIPAL'
+            JOIN grupos_musculares g USING(id_grupo_muscular)
+            JOIN serie_tramos t USING(id_sesion_ejercicio)
+            GROUP BY g.codigo,fecha_entrenamiento ORDER BY fecha_entrenamiento,g.codigo
+            """,args));
+        datos.put("ejercicios", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
+            )
+            SELECT DISTINCT ex.id_ejercicio AS id, ex.nombre, ex.nombre_en AS "nombreEn",
+                (SELECT string_agg(g.codigo, ',' ORDER BY g.codigo) FROM ejercicios_musculos m JOIN grupos_musculares g USING(id_grupo_muscular)
+                      WHERE m.id_ejercicio=ex.id_ejercicio AND m.tipo_participacion='PRINCIPAL') AS "codigosGrupos"
+            FROM sesiones JOIN sesion_ejercicios e USING(id_sesion)
+            JOIN ejercicios ex ON ex.id_ejercicio=e.id_ejercicio_realizado
+            WHERE EXISTS (SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio)
+            ORDER BY ex.nombre,ex.id_ejercicio
             """, args));
         if (diario) {
             datos.put("sesiones", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
@@ -764,14 +795,6 @@ public class EntrenamientoRepository {
                 count(DISTINCT fecha_entrenamiento) AS dias
             FROM sesiones GROUP BY 1 ORDER BY 1
             """, usuario, rango.inicio(), rango.fin(), unidad));
-        datos.put("ejercicios", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
-            )
-            SELECT DISTINCT ex.id_ejercicio AS id, ex.nombre, ex.nombre_en AS "nombreEn"
-            FROM sesiones JOIN sesion_ejercicios e USING(id_sesion)
-            JOIN ejercicios ex ON ex.id_ejercicio=e.id_ejercicio_realizado
-            WHERE EXISTS (SELECT 1 FROM series_entrenamiento st WHERE st.id_sesion_ejercicio=e.id_sesion_ejercicio)
-            ORDER BY ex.nombre,ex.id_ejercicio
-            """, args));
         if (comparacion != null) datos.put("comparacion", compararPeriodo(usuario, comparacion));
         if (alcance == EntrenamientoService.AlcanceProgreso.SEMANA) {
             datos.put("frecuencia", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""

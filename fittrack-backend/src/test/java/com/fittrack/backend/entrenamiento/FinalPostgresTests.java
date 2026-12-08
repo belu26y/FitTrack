@@ -888,6 +888,10 @@ class FinalPostgresTests {
         mvc.perform(get(path).param("fecha",fechas.get(2).toString()).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.totales.series").value(1))
             .andExpect(jsonPath("$.totales.repeticiones").value(12))
+            .andExpect(jsonPath("$.ejercicios[0].codigosGrupos").isNotEmpty())
+            .andExpect(jsonPath("$.evolucionMuscular[0].realizados").value(1))
+            .andExpect(jsonPath("$.evolucionMuscular[0].carga").value(20))
+            .andExpect(jsonPath("$.evolucionMuscular[0].volumen").value(240))
             .andExpect(jsonPath("$.ejerciciosDia[0].carga").value(20))
             .andExpect(jsonPath("$.cambiosDia[0].metrica").value("REPETICIONES"))
             .andExpect(jsonPath("$.cambiosDia[0].estado").value("PROGRESO"));
@@ -915,6 +919,8 @@ class FinalPostgresTests {
             """,Long.class,user);
         mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(exerciseId)).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.evolucion.length()").value(6))
+            .andExpect(jsonPath("$.evolucion[0].sesiones").value(1))
+            .andExpect(jsonPath("$.evolucion[0].volumen").value(200))
             .andExpect(jsonPath("$.evolucion[0].fecha").value(fechas.getFirst().toString()));
         mvc.perform(get(path).param("periodo","HISTORICO").param("zona","Pacific/Kiritimati").header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.hoy").value(LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati")).toString()))
@@ -922,6 +928,7 @@ class FinalPostgresTests {
             .andExpect(jsonPath("$.actividad.length()").value(2));
         mvc.perform(get(path).param("periodo","HISTORICO").header("Authorization",bearer(createUser())))
             .andExpect(status().isOk()).andExpect(jsonPath("$.totales.sesiones").value(0))
+            .andExpect(jsonPath("$.evolucionMuscular").isEmpty())
             .andExpect(jsonPath("$.actividad").isEmpty());
         long cursor=jdbc.queryForObject("SELECT max(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=?",Long.class,user);
         mvc.perform(get(path).param("periodo","HISTORICO").param("antes",Long.toString(cursor)).header("Authorization",bearer))

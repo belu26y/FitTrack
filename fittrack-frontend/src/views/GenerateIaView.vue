@@ -291,8 +291,8 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               <button v-if="notice.estado === 'PROGRAMADO'" type="button" class="text-button" :aria-label="t('routineIa.dismissNotice')" @click="notices = notices.filter(item => item !== notice)">
                 ×
               </button>
-              <RouterLink v-if="notice.sesion !== null" :to="{ name: 'session-complete', params: { id: notice.sesion } }" @click="rememberDraft">
-                {{ t('routineIa.completeYesterday') }}
+              <RouterLink v-if="notice.sesion !== null" :to="{ path: `/app/entrenamientos/${notice.sesion}/pendiente` }" @click="rememberDraft">
+                {{ t('analysisHub.viewSession') }}
               </RouterLink>
               <button
                 v-if="notice.sesion !== null && !acknowledgedSessions.includes(notice.sesion)" type="button"
