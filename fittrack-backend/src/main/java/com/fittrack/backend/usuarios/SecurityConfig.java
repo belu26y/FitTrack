@@ -22,7 +22,7 @@ import org.springframework.web.cors.*;
 public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccessService access,
-                                            UrlBasedCorsConfigurationSource cors) throws Exception {
+                                            UrlBasedCorsConfigurationSource cors, RegistroActividad actividad) throws Exception {
         return http.cors(c -> c.configurationSource(cors))
                 // No hay credenciales automáticas del navegador: Bearer y refresh JSON exclusivamente.
                 .csrf(c -> c.disable())
@@ -30,7 +30,12 @@ public class SecurityConfig {
                 .requestCache(c -> c.disable())
                 .formLogin(c -> c.disable()).httpBasic(c -> c.disable()).logout(c -> c.disable())
                 .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> error(res, 401))
-                        .accessDeniedHandler((req, res, ex) -> error(res, 403)))
+                        .accessDeniedHandler((req, res, ex) -> {
+                            if (req.getRequestURI().startsWith("/api/v1/admin/")
+                                    && !req.getRequestURI().equals("/api/v1/admin/actividad"))
+                                actividad.guardar(ActividadWeb.actor(), "SEGURIDAD", "ACCESO_DENEGADO", "FALLIDO");
+                            error(res, 403);
+                        }))
                 .authorizeHttpRequests(a -> a
                         // Conservar el estado original del error; una segunda autorización lo puede convertir en 401.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()

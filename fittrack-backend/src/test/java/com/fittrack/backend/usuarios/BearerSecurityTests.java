@@ -29,6 +29,7 @@ class BearerSecurityTests {
     @Import({SecurityConfig.class, MeController.class, Probe.class, LoginController.class, OrigenSolicitud.class,
             UsuarioController.class, SesionController.class, GoogleLoginController.class, PerfilController.class})
     static class Config {
+        @Bean RegistroActividad actividad() { return mock(RegistroActividad.class); }
         @Bean TokenService tokens() { return new TokenService(KEY); }
         @Bean UsuarioRepository usuarios() { return mock(UsuarioRepository.class); }
         @Bean SesionUsuarioRepository sessionRows() { return mock(SesionUsuarioRepository.class); }

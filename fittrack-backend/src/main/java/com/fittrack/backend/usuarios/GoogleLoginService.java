@@ -21,14 +21,17 @@ public class GoogleLoginService {
         this.roles = roles; this.login = login;
     }
 
+    record ResultadoLogin(LoginResponse sesion, boolean cuentaNueva) {}
+
     @Transactional
-    public LoginResponse login(GoogleLoginRequest solicitud) {
+    public ResultadoLogin login(GoogleLoginRequest solicitud) {
         var claims = validar(solicitud.idToken());
         String email = claims.email();
         var ahora = OffsetDateTime.now(ZoneOffset.UTC);
         var identidad = identidades.findByProveedorAndSubjectProveedor(ProveedorIdentidad.GOOGLE, claims.subject()).orElse(null);
+        boolean cuentaNueva = identidad == null;
         Usuario usuario;
-        if (identidad == null) {
+        if (cuentaNueva) {
             if (usuarios.existsByCorreoIgnoreCase(email)) throw vinculacionRequerida();
             var rol = roles.findByNombre("USUARIO").filter(Rol::isActivo).orElseThrow(() ->
                     new ResponseStatusException(HttpStatus.FORBIDDEN, "Cuenta no disponible."));
@@ -49,7 +52,7 @@ public class GoogleLoginService {
             identidad.registrarLogin(claims, ahora);
             identidades.saveAndFlush(identidad);
         }
-        return login.crearSesion(usuario, solicitud.dispositivo(), ahora);
+        return new ResultadoLogin(login.crearSesion(usuario, solicitud.dispositivo(), ahora), cuentaNueva);
     }
 
     static ResponseStatusException vinculacionRequerida() {

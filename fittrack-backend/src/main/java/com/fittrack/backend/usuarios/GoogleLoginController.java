@@ -15,7 +15,11 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 @RestController
 public class GoogleLoginController {
     private final GoogleLoginService servicio;
-    public GoogleLoginController(GoogleLoginService servicio) { this.servicio = servicio; }
+    private final RegistroActividad actividad;
+    public GoogleLoginController(GoogleLoginService servicio, RegistroActividad actividad) {
+        this.servicio = servicio;
+        this.actividad = actividad;
+    }
 
     @PostMapping("/api/v1/usuarios/google/vincular")
     public ResponseEntity<Void> vincular(@AuthenticationPrincipal LoginResponse.UsuarioResumen usuario,
@@ -31,8 +35,11 @@ public class GoogleLoginController {
 
     @PostMapping("/api/v1/usuarios/login/google")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody GoogleLoginRequest solicitud) {
+        var resultado = servicio.login(solicitud);
+        if (resultado.cuentaNueva())
+            actividad.guardar(resultado.sesion().usuario().idUsuario(), "AUTENTICACION", "REGISTRAR_CUENTA", "CORRECTO");
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).header(HttpHeaders.PRAGMA, "no-cache")
-                .body(servicio.login(solicitud));
+                .body(resultado.sesion());
     }
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail errorControlado(ResponseStatusException error) {

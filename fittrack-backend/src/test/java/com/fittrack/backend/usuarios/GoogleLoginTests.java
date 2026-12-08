@@ -37,7 +37,7 @@ class GoogleLoginTests {
         local = new LoginService(usuarios, sesiones, new PasswordConfig().passwordEncoder(), tokens,
                 Duration.ofDays(30), 10, Duration.ofMinutes(15));
         servicio = new GoogleLoginService(google, identidades, usuarios, roles, local);
-        mvc = MockMvcBuilders.standaloneSetup(new GoogleLoginController(servicio)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new GoogleLoginController(servicio, mock(RegistroActividad.class))).build();
         rol = new Rol(); rol.setNombre("USUARIO");
         when(roles.findByNombre("USUARIO")).thenReturn(Optional.of(rol));
         when(usuarios.saveAndFlush(any())).thenAnswer(i -> {
@@ -48,7 +48,7 @@ class GoogleLoginTests {
     private void claims(String email, boolean verified, String hd) {
         when(google.verificar(ORIGINAL)).thenReturn(new GoogleIdentityClaims("google-sub-123", email, verified, hd));
     }
-    private LoginResponse entrar() { return servicio.login(new GoogleLoginRequest(ORIGINAL, " navegador ")); }
+    private LoginResponse entrar() { return servicio.login(new GoogleLoginRequest(ORIGINAL, " navegador ")).sesion(); }
     private org.springframework.test.web.servlet.ResultActions enviar(String json) throws Exception {
         return mvc.perform(post("/api/v1/usuarios/login/google").contentType(MediaType.APPLICATION_JSON).content(json));
     }

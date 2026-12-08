@@ -74,6 +74,42 @@ class AdminPostgresTests {
         return mvc.perform(patch(ADMIN+"/"+id+"/rol").header("Authorization", actor).contentType("application/json")
                 .content("{\"administrador\":"+grant+",\"contrasena\":\""+password+"\"}"));
     }
+    @Test void actividadRegistraResultadosYEsDeSoloLecturaParaAdministracion() throws Exception {
+        String path = "/api/v1/admin/actividad";
+        long id = user("activity-admin@example.test", "ADMINISTRADOR");
+        user("activity-member@example.test", "USUARIO");
+        String admin = bearer("activity-admin@example.test");
+        String member = bearer("activity-member@example.test");
+        login("activity-admin@example.test", "Fallo-sintetico1!", "192.0.2.215")
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", member)).andExpect(status().isForbidden());
+        mvc.perform(get(path).header("Authorization", admin).param("usuario", Long.toString(id))
+                .param("categoria", "AUTENTICACION").param("resultado", "CORRECTO"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].usuario").value(id))
+                .andExpect(jsonPath("$.eventos[0].accion").value("INICIAR_SESION"))
+                .andExpect(jsonPath("$.eventos[0].correo").doesNotExist())
+                .andExpect(jsonPath("$.eventos[0].accessToken").doesNotExist());
+        mvc.perform(get(path).header("Authorization", admin).param("resultado", "FALLIDO")
+                .param("categoria", "AUTENTICACION"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos[0].resultado").value("FALLIDO"))
+                .andExpect(jsonPath("$.eventos[0].usuario").isEmpty());
+        mvc.perform(get(path).header("Authorization", admin).param("desde", "2001-01-01")
+                .param("hasta", "2001-01-02"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos").isEmpty());
+        db.update("""
+            INSERT INTO registro_actividad (id_usuario,categoria,accion,resultado)
+            SELECT ?, 'IA', 'GENERAR_RUTINA', 'SOLICITADO' FROM generate_series(1, 26)
+            """, id);
+        mvc.perform(get(path).header("Authorization", admin).param("categoria", "IA")
+                .param("usuario", Long.toString(id))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventos.length()").value(25)).andExpect(jsonPath("$.hayMas").value(true));
+        mvc.perform(get(path).header("Authorization", admin).param("categoria", "IA")
+                .param("usuario", Long.toString(id)).param("pagina", "1")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.eventos.length()").value(1)).andExpect(jsonPath("$.hayMas").value(false));
+        mvc.perform(delete(path).header("Authorization", admin)).andExpect(status().isMethodNotAllowed());
+    }
+
     @Test void rolesYaNoSeGestionanYSeProtegenLasCuentasAdministrativas() throws Exception {
         long id = user("role-target@example.test", "USUARIO");
         long admin = user("role-owner@example.test", "ADMINISTRADOR");

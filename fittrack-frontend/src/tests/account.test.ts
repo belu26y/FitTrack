@@ -453,7 +453,7 @@ it('shows and updates only the authenticated admin profile', async () => {
   })
   const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
   expect(wrapper.findAll('.admin-nav a').map(item => new URL(item.attributes('href')!, 'https://example.test').searchParams.get('seccion')))
-    .toEqual([null, 'usuarios', 'perfil', 'catalogo', 'ayuda', 'sistema'])
+    .toEqual([null, 'usuarios', 'perfil', 'catalogo', 'ayuda', 'sistema', 'actividad'])
   expect(wrapper.text()).not.toContain('Gestionar administradores')
   expect((wrapper.get('#admin-profile-name').element as HTMLInputElement).value).toBe('Nombre de prueba')
   await wrapper.get('#admin-profile-name').setValue('Nuevo nombre')
@@ -461,4 +461,30 @@ it('shows and updates only the authenticated admin profile', async () => {
   expect(wrapper.text()).toContain('Cambios guardados.')
   await wrapper.get('#admin-profile-email').setValue('new@example.test')
   expect(wrapper.find('#admin-profile-password').exists()).toBe(true)
+})
+
+it('filters and pages the activity log', async () => {
+  i18n.global.locale.value = 'es'
+  const ctx = await context('/admin?seccion=actividad')
+  const auth = useAuthStore(ctx.pinia)
+  auth.user = { idUsuario: 1, correo: 'admin@example.test', rol: 'ADMINISTRADOR' }
+  auth.accessToken = 'test'
+  network.mockImplementation(async (url) => {
+    const request = new URL(url)
+    expect(request.pathname).toBe('/api/v1/admin/actividad')
+    if (request.searchParams.get('pagina') === '1') return response({ eventos: [], hayMas: false })
+    return response({
+      eventos: [{ id: 'ACT-1', fecha: '2026-12-08T21:00:00Z', usuario: 8, categoria: 'IA', accion: 'GENERAR_RUTINA', resultado: 'CORRECTO' }],
+      hayMas: true,
+    })
+  })
+  const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
+  expect(wrapper.text()).toContain('Generar rutina')
+  expect(wrapper.text()).toContain('#8')
+  await wrapper.get('select').setValue('IA')
+  await wrapper.get('form').trigger('submit'); await flushPromises()
+  expect(new URL(network.mock.lastCall![0]).searchParams.get('categoria')).toBe('IA')
+  await wrapper.get('.pagination button:last-child').trigger('click'); await flushPromises()
+  expect(new URL(network.mock.lastCall![0]).searchParams.get('pagina')).toBe('1')
+  expect(wrapper.text()).toContain('No hay eventos para estos filtros.')
 })
