@@ -1,0 +1,6 @@
+Because l10n.yaml exists, the options defined there will be used instead.
+To use the command line arguments, delete the l10n.yaml file in the Flutter project.
+
+
+The 'arb-dir' directory, 'LocalDirectory: 'C:\Users\Yara\OneDrive\Desktop\FITTRACK\fittrack-mobile\lib\l10n'', doesn't allow reading and writing.
+Please ensure that the user has read and write permissions.

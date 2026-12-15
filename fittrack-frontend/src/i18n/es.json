@@ -1,4 +1,16 @@
 {
+  "exerciseWhy": {
+    "title": "Por qué se propuso",
+    "NIVEL_GRUPOS_COMPATIBLES": "Coincide con el nivel aplicado y trabaja uno de los grupos de la sesión.",
+    "EQUIPO_DISPONIBLE": "Pasó el filtro del equipo que confirmaste.",
+    "DECLARACION_O_VARIANTE": "Se tuvo en cuenta tu evaluación o una variante registrada.",
+    "PRIORIDAD_MODELO": "La prioridad calculada para tu objetivo y nivel se tuvo en cuenta al ordenar el ejercicio.",
+    "DESEMPENO_COMPARABLE_SIN_SUBIR_KG": "Se ajustaron las series o repeticiones con sesiones comparables, sin aumentar la carga.",
+    "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE": "Se propuso un punto de partida porque aún faltan registros comparables.",
+    "EJERCICIO_NO_PROBADO": "Marcaste este ejercicio como no probado y se ajustó la dosis.",
+    "EXPOSICION_RECIENTE": "El trabajo reciente del grupo se tuvo en cuenta en las series y el descanso.",
+    "INICIO_GRADUAL": "Se aplicó tu preferencia de inicio gradual."
+  },
   "historicExercise": {
     "title": "Estado inicial y actual",
     "metric": "Métrica",

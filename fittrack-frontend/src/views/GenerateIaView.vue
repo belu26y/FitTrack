@@ -65,6 +65,15 @@ const originalDose = ref<Record<number, string>>({})
 const doseSignature = (e: RoutineExercise) => JSON.stringify([e.series, e.repsMin, e.repsMax, e.descanso])
 const dosage = (e: RoutineExercise) => originalDose.value[e.idEjercicio] === doseSignature(e)
   ? proposal.value?.dosificacion?.[e.idEjercicio] : undefined
+const exerciseReasons = (e: RoutineExercise) => originalDose.value[e.idEjercicio] === doseSignature(e)
+  ? (proposal.value?.explicacionesEjercicios?.[e.idEjercicio] ?? []).filter(reason => te('exerciseWhy.' + reason)) : []
+const dosageReasons = (e: RoutineExercise) => {
+  const details = dosage(e)
+  if (!details) return []
+  const explained = exerciseReasons(e)
+  return [...(explained.length ? [] : details.seleccion), ...details.motivos]
+    .filter(reason => !explained.includes(reason) && te('dosage.reasons.' + reason))
+}
 const loadReasons = (e: RoutineExercise) => loadReview(e)?.motivos ?? []
 const contextExerciseName = (id: number) => routine.value?.ejercicios.find(e => e.idEjercicio === Number(id))?.nombre || t('physicalContext.exerciseId', { id })
 const usedDeclarations = computed(() => proposal.value?.evaluacionFisica?.declaraciones.filter(d => routine.value?.ejercicios.some(e => e.idEjercicio === d.ejercicio)) ?? [])
@@ -356,13 +365,16 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   <p v-else>
                     {{ t('dosage.effort') }}
                   </p>
-                  <details v-if="dosage(e)?.seleccion.length || dosage(e)?.motivos.length">
+                  <details v-if="exerciseReasons(e).length">
+                    <summary>{{ t('exerciseWhy.title') }}</summary>
+                    <ul>
+                      <li v-for="reason in exerciseReasons(e)" :key="reason">{{ t('exerciseWhy.' + reason) }}</li>
+                    </ul>
+                  </details>
+                  <details v-if="dosageReasons(e).length">
                     <summary>{{ t('dosage.title') }}</summary>
                     <ul>
-                      <li v-for="reason in dosage(e)?.seleccion.filter(reason => te('dosage.reasons.' + reason))" :key="reason">
-                        {{ t('dosage.reasons.' + reason) }}
-                      </li>
-                      <li v-for="reason in dosage(e)?.motivos.filter(reason => te('dosage.reasons.' + reason))" :key="reason">
+                      <li v-for="reason in dosageReasons(e)" :key="reason">
                         {{ t('dosage.reasons.' + reason) }}
                       </li>
                     </ul>

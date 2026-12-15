@@ -550,6 +550,13 @@ void main() {
               'minutosEstimados': 30,
               'cantidadGenerada': 1,
               'cantidadSolicitada': 1,
+              'explicacionesEjercicios': {
+                '2': [
+                  'NIVEL_GRUPOS_COMPATIBLES',
+                  'PRIORIDAD_MODELO',
+                  'DESCONOCIDO',
+                ],
+              },
               'motivos': [
                 'ESTATURA_FUERA_RANGO_DOCUMENTADO',
                 'PESO_SUPERA_LIMITE_EQUIPO',
@@ -658,6 +665,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Propuesta QA'), findsOneWidget);
+      final why = find.text(s.iaExerciseWhyTitle);
+      await tester.ensureVisible(why);
+      await tester.tap(why);
+      await tester.pumpAndSettle();
+      expect(find.text(s.iaExerciseWhyCompatible), findsOneWidget);
+      expect(find.text(s.iaExerciseWhyPriority), findsOneWidget);
+      expect(find.text('DESCONOCIDO'), findsNothing);
+      await tester.tap(why);
+      await tester.pumpAndSettle();
       final exercise = find.text(s.iaExerciseDose(2, 8, 12, 60));
       final explanation = find.text(s.iaContextTitle);
       final save = find.text(s.iaReviewAndSave);

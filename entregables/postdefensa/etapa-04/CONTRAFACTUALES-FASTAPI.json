@@ -1,0 +1,489 @@
+[
+  {
+    "caso": "principiante",
+    "objetivo": "HIPERTROFIA",
+    "nivel": "PRINCIPIANTE",
+    "grupos": [
+      "PECHO"
+    ],
+    "candidatos": [
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "ranking": [
+      {
+        "idEjercicio": 49,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          true,
+          true,
+          true,
+          2,
+          -0.0,
+          true,
+          true,
+          0,
+          1.9766666666666668,
+          -49
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.9766666666666668,
+            "prioridad": 2
+          }
+        ]
+      }
+    ],
+    "seleccion": [
+      {
+        "idEjercicio": 49,
+        "series": 2,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      }
+    ],
+    "duracion": 10
+  },
+  {
+    "caso": "intermedio",
+    "objetivo": "HIPERTROFIA",
+    "nivel": "INTERMEDIO",
+    "grupos": [
+      "PECHO"
+    ],
+    "candidatos": [
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "ranking": [
+      {
+        "idEjercicio": 49,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          true,
+          true,
+          true,
+          1,
+          -0.0,
+          true,
+          true,
+          0,
+          1.0633333333333332,
+          -49
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      }
+    ],
+    "seleccion": [
+      {
+        "idEjercicio": 49,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      }
+    ],
+    "duracion": 11
+  },
+  {
+    "caso": "candidatos_equivalentes",
+    "objetivo": "HIPERTROFIA",
+    "nivel": "INTERMEDIO",
+    "grupos": [
+      "PECHO"
+    ],
+    "candidatos": [
+      {
+        "id": 501,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 502,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "ranking": [
+      {
+        "idEjercicio": 501,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          true,
+          true,
+          true,
+          1,
+          -0.0,
+          true,
+          true,
+          0,
+          1.0633333333333332,
+          -501
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      },
+      {
+        "idEjercicio": 502,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          false,
+          true,
+          true,
+          1,
+          -1.0,
+          false,
+          true,
+          0,
+          1.0633333333333332,
+          -502
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      }
+    ],
+    "seleccion": [
+      {
+        "idEjercicio": 501,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      },
+      {
+        "idEjercicio": 502,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      }
+    ],
+    "duracion": 17
+  },
+  {
+    "caso": "preferencia_declarada",
+    "objetivo": "HIPERTROFIA",
+    "nivel": "INTERMEDIO",
+    "grupos": [
+      "PECHO"
+    ],
+    "candidatos": [
+      {
+        "id": 501,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 502,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ],
+        "preferencia": 1
+      }
+    ],
+    "ranking": [
+      {
+        "idEjercicio": 502,
+        "preferenciaEvaluada": 1,
+        "claveOrden": [
+          true,
+          true,
+          true,
+          1,
+          -0.0,
+          true,
+          true,
+          1,
+          1.0633333333333332,
+          -502
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      },
+      {
+        "idEjercicio": 501,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          false,
+          true,
+          true,
+          1,
+          -1.0,
+          false,
+          true,
+          0,
+          1.0633333333333332,
+          -501
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      }
+    ],
+    "seleccion": [
+      {
+        "idEjercicio": 502,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      },
+      {
+        "idEjercicio": 501,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      }
+    ],
+    "duracion": 17
+  },
+  {
+    "caso": "candidato_filtrado_en_origen",
+    "objetivo": "HIPERTROFIA",
+    "nivel": "INTERMEDIO",
+    "grupos": [
+      "PECHO"
+    ],
+    "candidatos": [
+      {
+        "id": 502,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "ranking": [
+      {
+        "idEjercicio": 502,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          true,
+          true,
+          true,
+          1,
+          -0.0,
+          true,
+          true,
+          0,
+          1.0633333333333332,
+          -502
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      }
+    ],
+    "seleccion": [
+      {
+        "idEjercicio": 502,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      }
+    ],
+    "duracion": 11
+  },
+  {
+    "caso": "mismas_condiciones",
+    "objetivo": "HIPERTROFIA",
+    "nivel": "INTERMEDIO",
+    "grupos": [
+      "PECHO"
+    ],
+    "candidatos": [
+      {
+        "id": 501,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 502,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "ranking": [
+      {
+        "idEjercicio": 501,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          true,
+          true,
+          true,
+          1,
+          -0.0,
+          true,
+          true,
+          0,
+          1.0633333333333332,
+          -501
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      },
+      {
+        "idEjercicio": 502,
+        "preferenciaEvaluada": 0,
+        "claveOrden": [
+          false,
+          true,
+          true,
+          1,
+          -1.0,
+          false,
+          true,
+          0,
+          1.0633333333333332,
+          -502
+        ],
+        "votosModelo": [
+          {
+            "grupo": "PECHO",
+            "puntuacion": 1.0633333333333332,
+            "prioridad": 1
+          }
+        ]
+      }
+    ],
+    "seleccion": [
+      {
+        "idEjercicio": 501,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      },
+      {
+        "idEjercicio": 502,
+        "series": 3,
+        "repsMin": 8,
+        "repsMax": 12,
+        "descanso": 60,
+        "unidad": "KG",
+        "notas": ""
+      }
+    ],
+    "duracion": 17
+  }
+]

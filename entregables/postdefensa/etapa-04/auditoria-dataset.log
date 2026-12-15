@@ -1,0 +1,40 @@
+{
+  "version": "v4-procedencia-1",
+  "generado": "2026-12-15T16:53:00-04:00",
+  "filas": 900,
+  "filas_nuevas": 0,
+  "combinaciones": 747,
+  "estructuras": 83,
+  "columnas_para_ajuste": [
+    "OBJETIVO",
+    "NIVEL_EXPERIENCIA",
+    "GRUPO_MUSCULAR",
+    "TIPO_EJERCICIO",
+    "DIFICULTAD_EJERCICIO",
+    "PATRON_MOVIMIENTO",
+    "MODALIDAD",
+    "LATERALIDAD",
+    "DEMANDA_ESTABILIDAD"
+  ],
+  "etiqueta": "PRIORIDAD_FINAL",
+  "clases": {
+    "MEDIA": 609,
+    "ALTA": 228,
+    "BAJA": 63
+  },
+  "origen_etiqueta": {
+    "RUBRICA_BASE": 611,
+    "RUBRICA_CON_REVISION_DOCUMENTADA": 289
+  },
+  "revisiones_que_cambiaron_clase": 21,
+  "evaluaciones_externas_acreditadas": 0,
+  "python": "3.13.17",
+  "pandas": "3.1.1",
+  "sklearn": "1.9.1",
+  "sha256": {
+    "dataset_fittrack_v1_final.xlsx": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+    "modelo_prioridad_fittrack.joblib": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+    "DATASET-DEPURADO-EXPERIMENTAL.csv": "081b2da67dc9012d9be5b60fd46e83983759c5f05adc529cdb8a7801e89da14e",
+    "DATASET-EXPERIMENTAL-V4.csv": "6ad11bf4f3969201f9f83c75b22c6de4a3c8d393320d62810109e28340697c26"
+  }
+}

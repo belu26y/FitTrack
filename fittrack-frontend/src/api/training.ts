@@ -141,6 +141,7 @@ export interface PhysicalEvaluation {
   reglasDosificacion: string[]
 }
 export interface AutomaticIaProposal extends IaProposal {
+  explicacionesEjercicios?: Record<number, string[]>
   evaluacionFisica?: PhysicalEvaluation
   ajustesEstatura?: Record<number, { es: string; en: string }>
   presupuestoTiempo?: { criterio: string; disponibles: number; estimados: number; candidatosCompatibles: number; candidatosNoSeleccionados: number; limiteMotor: number; motivo: string }

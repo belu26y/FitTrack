@@ -815,6 +815,13 @@ class FinalPostgresTests {
                 .andExpect(jsonPath("$.reglasPersonalizacion").value("personalizacion-v6"))
                 .andReturn().getResponse().getContentAsString());
         assertTrue(corta.get("modeloAplicado").asBoolean());
+        for (var ejercicio : corta.path("dias").get(0).path("ejercicios")) {
+            var razones = corta.path("explicacionesEjercicios").path(ejercicio.path("idEjercicio").asText());
+            assertTrue(razones.toString().contains("NIVEL_GRUPOS_COMPATIBLES"));
+            assertTrue(razones.toString().contains("PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE"));
+            assertFalse(ejercicio.hasNonNull("carga"));
+        }
+        assertTrue(corta.path("explicacionesEjercicios").toString().contains("PRIORIDAD_MODELO"));
         assertTrue(corta.get("version").asString().matches("[a-f0-9]{64}"));
         String ownerBearer = bearer;
         bearer = bearer(createUser());

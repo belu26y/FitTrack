@@ -1,0 +1,6 @@
+principiante [(49, 2, 8, 12, 60)]
+intermedio [(49, 3, 8, 12, 60)]
+candidatos_equivalentes [(501, 3, 8, 12, 60), (502, 3, 8, 12, 60)]
+preferencia_declarada [(502, 3, 8, 12, 60), (501, 3, 8, 12, 60)]
+candidato_filtrado_en_origen [(502, 3, 8, 12, 60)]
+mismas_condiciones [(501, 3, 8, 12, 60), (502, 3, 8, 12, 60)]

@@ -259,6 +259,28 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
         ? null
         : (result['dias'] as List).first as Json;
     final dosage = result?['dosificacion'] as Map? ?? const {};
+    final exerciseReasons =
+        result?['explicacionesEjercicios'] as Map? ?? const {};
+    final reasonLabels = {
+      'NIVEL_GRUPOS_COMPATIBLES': s.iaExerciseWhyCompatible,
+      'EQUIPO_DISPONIBLE': s.iaExerciseWhyEquipment,
+      'DECLARACION_O_VARIANTE': s.iaExerciseWhyDeclaration,
+      'PRIORIDAD_MODELO': s.iaExerciseWhyPriority,
+      'DESEMPENO_COMPARABLE_SIN_SUBIR_KG': s.iaExerciseWhyComparable,
+      'PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE': s.iaExerciseWhyStartingPoint,
+      'EJERCICIO_NO_PROBADO': s.iaExerciseWhyUntried,
+      'EXPOSICION_RECIENTE': s.iaExerciseWhyRecent,
+      'INICIO_GRADUAL': s.iaExerciseWhyGradual,
+    };
+    List<String> reasonsFor(Object? id) {
+      final codes = exerciseReasons[id.toString()];
+      if (codes is! List) return const [];
+      return codes
+          .map((code) => reasonLabels[code])
+          .whereType<String>()
+          .toList();
+    }
+
     final evaluation = result?['evaluacionFisica'] as Map?;
     final hasHistory =
         (evaluation?['seriesHistoricasConsultadas'] as int? ?? 0) > 0 ||
@@ -448,6 +470,23 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                                   exercise['descanso'],
                                 ),
                               ),
+                              if (reasonsFor(exercise['idEjercicio'])
+                                  case final labels when labels.isNotEmpty)
+                                ExpansionTile(
+                                  tilePadding: EdgeInsets.zero,
+                                  title: Text(s.iaExerciseWhyTitle),
+                                  expandedCrossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    for (final label in labels)
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
+                                        child: Text(label),
+                                      ),
+                                  ],
+                                ),
                               if ((result['ajustesEstatura']
                                       as Map?)?[exercise['idEjercicio']
                                       .toString()]

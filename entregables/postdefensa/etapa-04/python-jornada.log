@@ -1,0 +1,14 @@
+test_2c_vs_2d1_same_context_preserves_ranking_restrictions_and_time (test_jornada.JornadaTests.test_2c_vs_2d1_same_context_preserves_ranking_restrictions_and_time) ... ok
+test_all_groups_with_dataset_candidates (test_jornada.JornadaTests.test_all_groups_with_dataset_candidates) ... ok
+test_contextual_preference_is_optional_and_never_a_predictor (test_jornada.JornadaTests.test_contextual_preference_is_optional_and_never_a_predictor) ... ok
+test_coverage_and_durations (test_jornada.JornadaTests.test_coverage_and_durations) ... ok
+test_forest_contribution_with_identical_candidates (test_jornada.JornadaTests.test_forest_contribution_with_identical_candidates) ... ok
+test_goals_include_domain_only_strategies (test_jornada.JornadaTests.test_goals_include_domain_only_strategies) ... ok
+test_legacy_is_partial_and_level_safe (test_jornada.JornadaTests.test_legacy_is_partial_and_level_safe) ... ok
+test_ranking_trace_matches_executed_choices_without_new_predictors (test_jornada.JornadaTests.test_ranking_trace_matches_executed_choices_without_new_predictors) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 3.469s
+
+OK
+PECHO/HIPERTROFIA: RF [44, 56, 52, 46]; reglas con prioridad neutral [44, 56, 51, 45]

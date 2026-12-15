@@ -1,4 +1,16 @@
 {
+  "exerciseWhy": {
+    "title": "Why it was suggested",
+    "NIVEL_GRUPOS_COMPATIBLES": "It matches your applied level and targets one of the session’s muscle groups.",
+    "EQUIPO_DISPONIBLE": "It passed the filter for the equipment you confirmed.",
+    "DECLARACION_O_VARIANTE": "Your assessment or a recorded alternative was considered.",
+    "PRIORIDAD_MODELO": "Its priority for your goal and level was considered when ranking this exercise.",
+    "DESEMPENO_COMPARABLE_SIN_SUBIR_KG": "Comparable sessions informed the sets or reps, with no load increase.",
+    "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE": "The proposal uses a starting point because there are too few comparable records.",
+    "EJERCICIO_NO_PROBADO": "You marked this exercise as untried, so its sets and reps were adjusted.",
+    "EXPOSICION_RECIENTE": "Recent work for this muscle group informed the sets and rest.",
+    "INICIO_GRADUAL": "Your gradual start preference was applied."
+  },
   "historicExercise": {
     "title": "First and latest recorded results",
     "metric": "Metric",

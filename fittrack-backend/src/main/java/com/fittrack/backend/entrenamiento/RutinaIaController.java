@@ -241,8 +241,24 @@ public class RutinaIaController {
             }
             var cargas = new LinkedHashMap<Long,TrazabilidadJornada.Referencia>();
             var revisionCargas = new LinkedHashMap<Long,TrazabilidadJornada.RevisionCarga>();
+            var explicaciones = new LinkedHashMap<Long,List<String>>();
             if (seleccion != null) for (var ejercicio : ejercicios) {
                 long ejercicioId = (Long) ejercicio.get("idEjercicio");
+                var razonesSeleccion = new ArrayList<>(dosis.detalle().get(ejercicioId).seleccion());
+                razonesSeleccion.remove("ORDEN_RANKING_HIBRIDO");
+                for (var ranking : salida.path("trazaRanking")) {
+                    if (ranking.path("idEjercicio").asLong() == ejercicioId && !ranking.path("votosModelo").isEmpty()) {
+                        razonesSeleccion.add("PRIORIDAD_MODELO");
+                        break;
+                    }
+                }
+                var motivosDosis = dosis.detalle().get(ejercicioId).motivos();
+                for (String motivo : List.of("DESEMPENO_COMPARABLE_SIN_SUBIR_KG",
+                        "PUNTO_INICIAL_SIN_EVIDENCIA_SUFICIENTE", "EJERCICIO_NO_PROBADO", "EXPOSICION_RECIENTE",
+                        "INICIO_GRADUAL")) {
+                    if (motivosDosis.contains(motivo)) razonesSeleccion.add(motivo);
+                }
+                explicaciones.put(ejercicioId, List.copyOf(razonesSeleccion));
                 boolean corporal=Boolean.TRUE.equals(db.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
                         WHERE q.id_ejercicio=? AND eq.codigo='CORPORAL')
@@ -274,6 +290,7 @@ public class RutinaIaController {
                     "candidatosNoSeleccionados",Math.max(0,catalogo.size()-ejercicios.size()),
                     "limiteMotor",solicitados,"motivo","SELECCION_ACOTADA_Y_DOSIFICACION_INDIVIDUAL"));
                 traza.put("revisionCargas",revisionCargas);
+                traza.put("explicacionesEjercicios",explicaciones);
                 traza.put("decisionMotor",Map.of("modeloAplicado",salida.path("modeloAplicado").asBoolean(),
                     "versionModelo",salida.path("version").asString(),"reglasFastApi",salida.path("reglas").asString(),
                     "responsabilidadRF","PRIORIDAD_EJERCICIOS_NUEVE_PREDICTORES",
@@ -303,6 +320,7 @@ public class RutinaIaController {
                 respuesta.put("ajustesEstatura", ajustesEstatura);
                 respuesta.put("presupuestoTiempo",traza.get("presupuestoTiempo"));
                 respuesta.put("dosificacion",dosis.detalle());
+                respuesta.put("explicacionesEjercicios",explicaciones);
                 respuesta.put("versionDosificacion",DosificacionJornada.VERSION);
                 respuesta.put("omitidosPorTiempo",dosis.omitidos());
                 var cubiertos=new HashSet<String>();

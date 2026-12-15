@@ -1,0 +1,10 @@
+$ vitest run
+
+ RUN  v5.1.0 C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-frontend
+
+
+ Test Files  10 passed (10)
+      Tests  333 passed (333)
+   Start at  16:52:02
+   Duration  8.92s (environment 48%, tests 33%, transform 9%, setup 5%, import 5%)
+
