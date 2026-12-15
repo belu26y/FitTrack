@@ -42,6 +42,15 @@ class PersonalizacionJornadaTests {
         assertEquals("ABSTENCION",TrazabilidadJornada.carga(ctx,2,12,"PRINCIPIANTE",false).estado());
     }
 
+    @Test void disponibilidadSemanalConcentraLaMismaJornada() {
+        var tres = contexto(perfil(30,"MUJER","70","160",3),List.of(),List.of(),List.of());
+        var cinco = contexto(perfil(30,"MUJER","70","160",5),List.of(),List.of(),List.of());
+        assertEquals(3, PersonalizacionJornada.seleccionar(tres,CATALOGO,"INTERMEDIO",60).grupos().size());
+        var concentrada = PersonalizacionJornada.seleccionar(cinco,CATALOGO,"INTERMEDIO",60);
+        assertEquals(2, concentrada.grupos().size());
+        assertTrue(concentrada.motivos().contains("FOCO_SEMANAL"));
+    }
+
     @Test void datosDemograficosNoSustituyenCapacidadObservada() {
         var base = contexto(perfil(20,"MUJER","50","155",3),List.of(),List.of(),List.of());
         var esperado = PersonalizacionJornada.seleccionar(base,CATALOGO,"INTERMEDIO",60);

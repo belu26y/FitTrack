@@ -923,13 +923,26 @@ class FinalPostgresTests {
             SELECT e.id_ejercicio_realizado FROM sesion_ejercicios e JOIN sesiones_entrenamiento s USING(id_sesion)
             WHERE s.id_usuario=? ORDER BY s.fecha_entrenamiento LIMIT 1
             """,Long.class,user);
+        long abierta = start(1);
+        write("PUT", seriesPath(abierta, exercise(abierta), 1),
+            "{\"repeticiones\":10,\"carga\":100,\"unidad\":\"KG\"}").andExpect(status().isOk());
         mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(exerciseId)).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.evolucion.length()").value(6))
             .andExpect(jsonPath("$.evolucion[0].sesiones").value(1))
             .andExpect(jsonPath("$.evolucion[0].series").value(1))
             .andExpect(jsonPath("$.sesionesDetalle.length()").value(6))
             .andExpect(jsonPath("$.evolucion[0].volumen").value(200))
-            .andExpect(jsonPath("$.evolucion[0].fecha").value(fechas.getFirst().toString()));
+            .andExpect(jsonPath("$.evolucion[0].fecha").value(fechas.getFirst().toString()))
+            .andExpect(jsonPath("$.comparacionHistorica.registros").value(6))
+            .andExpect(jsonPath("$.comparacionHistorica.inicial.carga").value(20.0))
+            .andExpect(jsonPath("$.comparacionHistorica.actual.carga").value(18.0))
+            .andExpect(jsonPath("$.comparacionHistorica.medidas[0].estado").value("NO_COMPARABLE"));
+        write("PUT","/api/v1/sesiones/"+abierta+"/cierre","{\"estado\":\"CANCELADO\"}").andExpect(status().isOk());
+        mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(exerciseId)).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.comparacionHistorica.registros").value(6));
+        mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(exerciseId))
+                .header("Authorization",bearer(createUser())))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.comparacionHistorica.registros").value(0));
         mvc.perform(get(path).param("periodo","HISTORICO").param("zona","Pacific/Kiritimati").header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.hoy").value(LocalDate.now(java.time.ZoneId.of("Pacific/Kiritimati")).toString()))
             .andExpect(jsonPath("$.totales.primera").value(fechas.getFirst().toString()))
@@ -938,7 +951,7 @@ class FinalPostgresTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.totales.sesiones").value(0))
             .andExpect(jsonPath("$.evolucionMuscular").isEmpty())
             .andExpect(jsonPath("$.actividad").isEmpty());
-        long cursor=jdbc.queryForObject("SELECT max(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=?",Long.class,user);
+        long cursor=jdbc.queryForObject("SELECT max(id_sesion) FROM sesiones_entrenamiento WHERE id_usuario=? AND estado='COMPLETADO'",Long.class,user);
         mvc.perform(get(path).param("periodo","HISTORICO").param("antes",Long.toString(cursor)).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.historial.length()").value(5))
             .andExpect(jsonPath("$.totales").doesNotExist());
@@ -946,6 +959,33 @@ class FinalPostgresTests {
             .andExpect(status().isOk()).andExpect(jsonPath("$.historial").isEmpty());
         mvc.perform(get(path).header("Authorization",bearer))
             .andExpect(status().isOk()).andExpect(jsonPath("$.sesiones").isEmpty());
+    }
+
+    @Test void comparativaHistoricaNormalizaLibrasYConservaRegistroUnico() throws Exception {
+        var fecha = LocalDate.now(ZoneId.of("America/La_Paz")).minusDays(10);
+        String path = "/api/v1/progreso/dashboard";
+        long ejercicio = 0;
+        for (int i=0; i<2; i++) {
+            long sesion = start(1), realizado = exercise(sesion);
+            write("PUT",seriesPath(sesion,realizado,1),i == 0
+                ? "{\"repeticiones\":10,\"carga\":20,\"unidad\":\"KG\"}"
+                : "{\"repeticiones\":10,\"carga\":55.12,\"unidad\":\"LB\"}").andExpect(status().isOk());
+            completarFaltantes(sesion);
+            write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+            jdbc.update("UPDATE sesiones_entrenamiento SET fecha_entrenamiento=? WHERE id_sesion=?",fecha.plusDays(i),sesion);
+            ejercicio = jdbc.queryForObject("SELECT id_ejercicio_realizado FROM sesion_ejercicios WHERE id_sesion_ejercicio=?",Long.class,realizado);
+            if (i==0) mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(ejercicio))
+                    .header("Authorization",bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.comparacionHistorica.medidas[0].estado").value("UNICA"));
+        }
+        mvc.perform(get(path).param("periodo","HISTORICO").param("ejercicio",Long.toString(ejercicio))
+                .header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.comparacionHistorica.actual.carga").value(25.0))
+            .andExpect(jsonPath("$.comparacionHistorica.medidas[0].diferencia").value(5.0))
+            .andExpect(jsonPath("$.comparacionHistorica.medidas[0].porcentaje").value(25.0));
+        mvc.perform(get(path).param("periodo","SEMANA").param("fecha",fecha.toString()).param("ejercicio",Long.toString(ejercicio))
+                .header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.comparacionHistorica").doesNotExist());
     }
 
     @Test void comparacionUsaFechasDistintasYCargaEquivalenteDelUsuario() throws Exception {

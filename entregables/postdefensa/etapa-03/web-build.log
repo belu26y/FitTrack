@@ -1,0 +1,74 @@
+$ vue-tsc --noEmit && vite build
+vite v8.3.7 building client environment for production...
+transforming...
+✓ 190 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                  0.86 kB │ gzip:  0.46 kB
+dist/assets/gym-background-CmfauVv-.jpg         96.61 kB
+dist/assets/fittrack-logo-9--Nybpv.png         462.96 kB
+dist/assets/SessionSummaryView-C8olf2l-.css      0.06 kB │ gzip:  0.08 kB
+dist/assets/PreferencesControls-DdHXYTuD.css     0.07 kB │ gzip:  0.09 kB
+dist/assets/ExerciseDetailView-GnA-imNs.css      0.10 kB │ gzip:  0.12 kB
+dist/assets/profile-BOpEJ0oQ.css                 0.12 kB │ gzip:  0.11 kB
+dist/assets/ExerciseVisual-BM5r53b4.css          0.18 kB │ gzip:  0.15 kB
+dist/assets/MuscleGroups-DffIOiyM.css            0.28 kB │ gzip:  0.18 kB
+dist/assets/AppToast-CTc4AbBl.css                0.30 kB │ gzip:  0.19 kB
+dist/assets/ExerciseForm-I-_BIJwf.css            0.31 kB │ gzip:  0.16 kB
+dist/assets/DashboardView-B1fZEAKX.css           0.44 kB │ gzip:  0.26 kB
+dist/assets/NotificationsView-_7WyZ7K_.css       0.67 kB │ gzip:  0.33 kB
+dist/assets/PreferencesView-DsKnPV0E.css         1.12 kB │ gzip:  0.41 kB
+dist/assets/GenerateIaView-HEx8WAov.css          3.22 kB │ gzip:  1.01 kB
+dist/assets/ProgressView-C0RlVDkL.css            3.55 kB │ gzip:  1.13 kB
+dist/assets/AdminView-D1G1KgOX.css               5.50 kB │ gzip:  1.43 kB
+dist/assets/index-DdKHu-CR.css                  31.27 kB │ gzip:  7.23 kB
+dist/assets/AppFooter-BqLwRrDo.js                0.38 kB │ gzip:  0.29 kB
+dist/assets/BackLink-KHJsQEde.js                 0.50 kB │ gzip:  0.38 kB
+dist/assets/NotFoundView-BEzAwYvp.js             0.51 kB │ gzip:  0.33 kB
+dist/assets/quantity-DdzYG3wJ.js                 0.63 kB │ gzip:  0.38 kB
+dist/assets/mlReadiness-MVhZuI3x.js              0.67 kB │ gzip:  0.43 kB
+dist/assets/MuscleGroups-Dx4gPKK1.js             0.71 kB │ gzip:  0.45 kB
+dist/assets/ExerciseImage-DW_oEjoU.js            0.72 kB │ gzip:  0.50 kB
+dist/assets/AppToast-DTLH6SEY.js                 0.90 kB │ gzip:  0.58 kB
+dist/assets/VerifyEmailView-DY3y2NjN.js          1.03 kB │ gzip:  0.59 kB
+dist/assets/ExerciseVisual-wE8QGMs5.js           1.19 kB │ gzip:  0.63 kB
+dist/assets/TrainingReferenceView-I_wqgqnv.js    1.49 kB │ gzip:  0.77 kB
+dist/assets/profile-Cv5IqNuo.js                  1.64 kB │ gzip:  0.80 kB
+dist/assets/exercises-D_I6mEHD.js                2.14 kB │ gzip:  0.96 kB
+dist/assets/training-kk65U7he.js                 2.52 kB │ gzip:  1.26 kB
+dist/assets/exercise-icons-D1EZ6pqT.js           3.02 kB │ gzip:  1.59 kB
+dist/assets/GoogleSignIn-BZeFWbZ-.js             3.29 kB │ gzip:  1.66 kB
+dist/assets/PreferencesControls-DZcdKuT9.js      3.56 kB │ gzip:  1.57 kB
+dist/assets/ResendVerification-CNESu0L7.js       3.73 kB │ gzip:  1.81 kB
+dist/assets/profile-DbKwprnQ.js                  3.80 kB │ gzip:  1.83 kB
+dist/assets/RoutinesView-C_x2Zb1j.js             4.18 kB │ gzip:  1.77 kB
+dist/assets/ExercisePicker-BsmBxw7Q.js           4.21 kB │ gzip:  1.83 kB
+dist/assets/SessionSummaryView-q9-6QhT6.js       4.33 kB │ gzip:  1.85 kB
+dist/assets/AppLayout-CzSZ-iSM.js                4.62 kB │ gzip:  2.11 kB
+dist/assets/ExerciseDetailView-CI0pvtp_.js       5.07 kB │ gzip:  2.14 kB
+dist/assets/LoginView-CR1TiZL1.js                5.39 kB │ gzip:  2.15 kB
+dist/assets/ExercisesView-DqtQMq4K.js            5.93 kB │ gzip:  2.28 kB
+dist/assets/AccountView-eU8gBxVe.js              6.98 kB │ gzip:  2.73 kB
+dist/assets/RoutineEditorView-BdHoCQHO.js        7.06 kB │ gzip:  2.62 kB
+dist/assets/NotificationsView-e2Md3f4p.js        7.52 kB │ gzip:  2.87 kB
+dist/assets/DashboardView-BOhlQJE0.js            7.71 kB │ gzip:  2.28 kB
+dist/assets/PreferencesView-DdF-J2VW.js          8.20 kB │ gzip:  2.77 kB
+dist/assets/ProfileView-Meqy4iLe.js              9.33 kB │ gzip:  3.08 kB
+dist/assets/ExerciseForm-DjsJXVvk.js            12.13 kB │ gzip:  4.24 kB
+dist/assets/GenerateIaView-6F2lcTQp.js          24.05 kB │ gzip:  7.56 kB
+dist/assets/ProgressView-DjOrfRcy.js            26.19 kB │ gzip:  8.40 kB
+dist/assets/AdminView-DBKMm9Ox.js               34.56 kB │ gzip: 10.17 kB
+dist/assets/vue-i18n-BWpz9FED.js               126.45 kB │ gzip: 45.63 kB
+dist/assets/index-3k87Coyu.js                  170.78 kB │ gzip: 61.24 kB
+dist/assets/MetricChart-B0AoZAJw.js            186.54 kB │ gzip: 65.16 kB
+
+✓ built in 3.17s
+[PLUGIN_TIMINGS] JavaScript callbacks ran for 3.0s of this 3.2s build (96%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin vite:css-post renderChunk (72%, 2.3s, 39 calls)
+Additional callback time came from the callbacks below and from callbacks under 1s.
+2 callbacks are listed without a time. Their calls overlapped, so the time inside one call includes work from other calls. To find their cost, profile the build with `node --cpu-prof`:
+  - plugin vite:css transform (25 calls)
+  - plugin vite:asset load (5 calls)
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+

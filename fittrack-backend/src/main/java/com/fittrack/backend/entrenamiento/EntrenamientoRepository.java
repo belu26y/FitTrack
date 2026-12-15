@@ -709,8 +709,9 @@ public class EntrenamientoRepository {
         var datos = new LinkedHashMap<String,Object>();
         var args = new Object[]{usuario, rango.inicio(), rango.fin()};
         boolean diario = alcance == EntrenamientoService.AlcanceProgreso.DIA || alcance == EntrenamientoService.AlcanceProgreso.ULTIMO;
-        if (ejercicio != null) return Map.of("sesionesDetalle", sesionesDashboard(args, ejercicio),
-            "evolucion", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
+        if (ejercicio != null) {
+            datos.put("sesionesDetalle", sesionesDashboard(args, ejercicio));
+            datos.put("evolucion", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             )
             SELECT fecha_entrenamiento::text AS fecha, max(t.repeticiones) AS repeticiones,
                 count(DISTINCT sesiones.id_sesion) AS sesiones,
@@ -720,6 +721,10 @@ public class EntrenamientoRepository {
             FROM sesiones JOIN sesion_ejercicios e USING(id_sesion) JOIN serie_tramos t USING(id_sesion_ejercicio)
             WHERE e.id_ejercicio_realizado=? GROUP BY fecha_entrenamiento ORDER BY fecha_entrenamiento
             """, usuario, rango.inicio(), rango.fin(), ejercicio));
+            if (alcance == EntrenamientoService.AlcanceProgreso.HISTORICO)
+                datos.put("comparacionHistorica", comparacionHistorica(usuario, rango, ejercicio));
+            return datos;
+        }
         datos.put("hoy", hoy);
         datos.put("inicio", rango.inicio());
         datos.put("fin", rango.fin());
@@ -810,6 +815,40 @@ public class EntrenamientoRepository {
             ORDER BY fecha,fecha_medicion DESC,id_medicion DESC
             """, zona, usuario));
         return datos;
+    }
+
+    private Map<String,Object> comparacionHistorica(long usuario, ComparacionProgreso.Periodo rango, long ejercicio) {
+        var historial = db.query("""
+            WITH series AS (
+                SELECT s.id_sesion, s.fecha_entrenamiento, coalesce(s.hora_fin,s.hora_inicio) AS hora,
+                       t.id_serie, t.repeticiones, t.carga_kg_normalizada AS kg, t.duracion_segundos,
+                       jsonb_build_array(t.repeticiones IS NOT NULL, t.duracion_segundos IS NOT NULL,
+                           t.carga_kg_normalizada IS NOT NULL)::text AS modalidad,
+                       jsonb_build_array(c.id_equipamiento,c.identificacion,c.configuracion,c.convencion,
+                           c.asistencia_kg,c.peso_corporal_kg)::text AS configuracion,
+                       EXISTS (SELECT 1 FROM serie_segmentos d WHERE d.id_serie=t.id_serie) AS segmentos
+                FROM sesiones_entrenamiento s JOIN sesion_ejercicios e USING(id_sesion)
+                JOIN series_entrenamiento t USING(id_sesion_ejercicio)
+                LEFT JOIN configuraciones_carga_serie c USING(id_serie)
+                WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.fecha_entrenamiento BETWEEN ? AND ?
+                  AND e.id_ejercicio_realizado=?
+            )
+            SELECT fecha_entrenamiento, count(*) AS series, max(repeticiones)::integer AS reps, max(kg) AS carga,
+                   sum(kg*repeticiones) FILTER (WHERE kg>0) AS volumen, sum(duracion_segundos) AS duracion,
+                   count(DISTINCT modalidad)=1 AND count(DISTINCT configuracion)=1 AS uniforme,
+                   min(modalidad) AS modalidad,min(configuracion) AS configuracion,
+                   jsonb_agg(kg ORDER BY id_serie)::text AS cargas,
+                   jsonb_agg(repeticiones ORDER BY id_serie)::text AS repeticiones,
+                   jsonb_agg(duracion_segundos ORDER BY id_serie)::text AS tiempos, bool_or(segmentos) AS segmentos
+            FROM series GROUP BY id_sesion,fecha_entrenamiento,hora
+            ORDER BY fecha_entrenamiento,hora,id_sesion
+            """, (r,i) -> new ComparacionHistorica.Registro(new ComparacionHistorica.Punto(
+                r.getObject("fecha_entrenamiento", LocalDate.class), r.getInt("series"),
+                r.getObject("reps", Integer.class), r.getBigDecimal("carga"), r.getBigDecimal("volumen"),
+                r.getObject("duracion", Long.class)), r.getBoolean("uniforme"), r.getString("modalidad"),
+                r.getString("configuracion"), r.getString("cargas"), r.getString("repeticiones"),
+                r.getString("tiempos"), r.getBoolean("segmentos")), usuario, rango.inicio(), rango.fin(), ejercicio);
+        return ComparacionHistorica.resumir(historial);
     }
 
     private List<Map<String,Object>> sesionesDashboard(Object[] args, Long ejercicio) {

@@ -1,4 +1,31 @@
 {
+  "historicExercise": {
+    "title": "First and latest recorded results",
+    "metric": "Metric",
+    "initial": "First result",
+    "current": "Latest result",
+    "available": "Available result",
+    "empty": "There are no completed sessions with records for this exercise yet.",
+    "dose": "{sets} sets · up to {reps} reps per set",
+    "count": "Sessions recorded: {observed}. Sessions shown: {used}.",
+    "change": "Difference: {value}",
+    "noMetric": "This entry has no recorded load, reps, volume or duration.",
+    "caution": "This change describes your records. It does not by itself show a gain or loss of strength.",
+    "trend": "Historical trend",
+    "metrics": {
+      "CARGA": "Maximum recorded load",
+      "REPETICIONES": "Maximum reps per set",
+      "VOLUMEN": "External load volume",
+      "DURACION": "Total recorded duration"
+    },
+    "states": {
+      "AUMENTO": "{exercise}: {metric} increased from {before} to {after} in comparable sessions.",
+      "DISMINUCION": "{exercise}: {metric} fell from {before} to {after} in comparable sessions.",
+      "ESTABLE": "{exercise}: {metric} stayed at {before} across the two sessions.",
+      "UNICA": "Only one session is recorded. Another comparable session is needed to observe a change.",
+      "NO_COMPARABLE": "These sessions differ in recording method, sets, setup or available data. You can see the values, but a comparable change cannot be calculated."
+    }
+  },
   "analysisHub": {
     "trainedMuscles": "Muscles trained",
     "distribution": "Muscle group distribution",

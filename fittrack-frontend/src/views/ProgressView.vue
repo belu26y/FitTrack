@@ -8,6 +8,7 @@ import ProgressExtras from '../components/ProgressExtras.vue'
 import ProgressMuscleMap from '../components/ProgressMuscleMap.vue'
 import ProgressSession from '../components/ProgressSession.vue'
 import ExerciseIcon from '../components/ExerciseIcon.vue'
+import HistoricalExerciseComparison from '../components/HistoricalExerciseComparison.vue'
 import { automaticIcon } from '../types/exercise-icons'
 import { getProfile } from '../api/profile'
 import { getOlderWorkouts, getProgressDashboard, getProgressObservations, getTrends, summaryPath,
@@ -139,6 +140,7 @@ const observations = ref<Awaited<ReturnType<typeof getProgressObservations>>>()
 const result = ref<Awaited<ReturnType<typeof getProgressObservations>>>()
 const observationsFailed = ref(false), resultsFailed = ref(false)
 const trends = ref<Awaited<ReturnType<typeof getTrends>>>([])
+const resultTrends = ref<Awaited<ReturnType<typeof getTrends>>>([])
 watch(group, () => { resultExercise.value = 0 })
 watch(historic, () => { group.value = ''; exercise.value = 0; resultExercise.value = 0 })
 watch(exercise, async (id, _, cleanup) => {
@@ -161,8 +163,12 @@ watch(resultExercise, async (id, _, cleanup) => {
   let active = true
   cleanup(() => { active = false })
   result.value = undefined
+  resultTrends.value = []
   resultsFailed.value = false
   if (!id) return
+  void getTrends().then(saved => {
+    if (active) resultTrends.value = saved.filter(item => item.ejercicio === id)
+  }).catch(() => { /* The historical comparison remains available. */ })
   try {
     const response = await getProgressObservations('HISTORICO', '', id)
     if (active) result.value = response
@@ -279,8 +285,18 @@ const latestWeight = computed(() => weight.value.at(-1)?.peso ?? profileWeight.v
                 <ExerciseIcon :code="automaticIcon(codes(item))" aria-hidden="true" />{{ name(item) }}
               </button>
               <template v-if="resultExercise === item.id">
+                <HistoricalExerciseComparison v-if="result?.comparacionHistorica"
+                  :comparison="result.comparacionHistorica" :exercise="name(item)"
+                  :groups="muscles.filter(muscle => codes(item).includes(muscle.codigo)).map(muscleLabel)" />
+                <div v-if="resultTrends.length">
+                  <h3>{{ t('historicExercise.trend') }}</h3>
+                  <p v-for="trend in resultTrends" :key="trend.id">
+                    {{ t('trends.metrics.' + trend.metrica) }} · {{ t('trends.states.' + trend.estado) }}
+                    · {{ dateLabel(trend.inicio) }} – {{ dateLabel(trend.fin) }}
+                  </p>
+                </div>
+                <h3 v-if="signals(item.id).length">{{ t('dashboardProgress.comparisonMonth') }}</h3>
                 <p v-for="signal in signals(item.id)" :key="signal.metrica">{{ t('dashboardProgress.states.' + signal.estado) }} · {{ evidence(signal) }}</p>
-                <p v-if="!signals(item.id).length">{{ t('dashboardProgress.insufficient') }}</p>
                 <p v-if="resultsFailed" role="alert">{{ t('flow.loadError') }}</p>
                 <p v-else-if="!result" role="status">{{ t('ex.loading') }}</p>
                 <ProgressSession v-for="entry in result?.sesionesDetalle" :key="entry.id" :entry="entry" :date="dateLabel(entry.fecha)" :exercise="item.id" />

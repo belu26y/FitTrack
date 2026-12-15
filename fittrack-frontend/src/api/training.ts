@@ -55,12 +55,22 @@ export interface ProgressDashboard {
   pesoCorporal?: { fecha: string; peso: number }[]
 }
 export interface ProgressObservation { fecha: string; repeticiones: number | null; carga: number | null; volumen?: number | null; sesiones?: number; series?: number }
+export type HistoricalMetric = 'CARGA' | 'REPETICIONES' | 'VOLUMEN' | 'DURACION'
+export interface HistoricalPoint {
+  fecha: string; series: number; repeticiones: number | null; carga: number | null; volumen: number | null; duracion: number | null
+}
+export interface HistoricalComparison {
+  registros: number; inicial?: HistoricalPoint; actual?: HistoricalPoint
+  medidas: { metrica: HistoricalMetric; estado: 'AUMENTO' | 'DISMINUCION' | 'ESTABLE' | 'UNICA' | 'NO_COMPARABLE';
+    diferencia: number | null; porcentaje: number | null }[]
+}
 const api = <T>(path: string, method = 'GET', body?: unknown) => useAuthStore().authorized<T>(`/api/v1/${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const zone = () => `zona=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/La_Paz')}`
 const dashboardPath = (period: DashboardPeriod, date: string) => `progreso/dashboard?${zone()}&periodo=${period}${date ? '&fecha=' + encodeURIComponent(date) : ''}`
 export const getProgressDashboard = (period: DashboardPeriod, date: string) => api<ProgressDashboard>(dashboardPath(period, date))
 export const getProgressObservations = (period: DashboardPeriod, date: string, exercise: number) =>
-  api<{ evolucion: ProgressObservation[]; sesionesDetalle?: DashboardSession[] }>(`${dashboardPath(period, date)}&ejercicio=${exercise}`)
+  api<{ evolucion: ProgressObservation[]; sesionesDetalle?: DashboardSession[]; comparacionHistorica?: HistoricalComparison }>(
+    `${dashboardPath(period, date)}&ejercicio=${exercise}`)
 export interface ConstancyDay { fecha: string; estado: string; rutina?: string | null; sesion?: number | null; gruposProgramados?: string | null }
 export interface Constancy { hoy: string; desde: string; actual: number; mejor: number; dias: ConstancyDay[] }
 export interface PersonalRecord {

@@ -1,4 +1,31 @@
 {
+  "historicExercise": {
+    "title": "Estado inicial y actual",
+    "metric": "Métrica",
+    "initial": "Estado inicial",
+    "current": "Estado actual",
+    "available": "Registro disponible",
+    "empty": "Aún no hay sesiones completadas con registros para este ejercicio.",
+    "dose": "{sets} series · máximo de {reps} repeticiones por serie",
+    "count": "Sesiones registradas: {observed}. Sesiones mostradas: {used}.",
+    "change": "Diferencia: {value}",
+    "noMetric": "El registro no contiene una medida de carga, repeticiones, volumen o duración.",
+    "caution": "El cambio describe lo registrado. Por sí solo no demuestra una mejora ni una pérdida de fuerza.",
+    "trend": "Tendencia histórica",
+    "metrics": {
+      "CARGA": "Carga máxima registrada",
+      "REPETICIONES": "Máximo de repeticiones por serie",
+      "VOLUMEN": "Volumen con carga externa",
+      "DURACION": "Duración total registrada"
+    },
+    "states": {
+      "AUMENTO": "{exercise}: {metric} aumentó de {before} a {after} en sesiones comparables.",
+      "DISMINUCION": "{exercise}: {metric} bajó de {before} a {after} en sesiones comparables.",
+      "ESTABLE": "{exercise}: {metric} se mantuvo en {before} en las dos sesiones comparadas.",
+      "UNICA": "Hay una sola sesión registrada. Se necesita otra sesión comparable para observar un cambio.",
+      "NO_COMPARABLE": "Estas sesiones difieren en su forma de registro, series, configuración o datos disponibles. Puedes consultar los valores, pero no calcular un cambio comparable."
+    }
+  },
   "analysisHub": {
     "trainedMuscles": "Músculos entrenados",
     "distribution": "Distribución por grupos musculares",

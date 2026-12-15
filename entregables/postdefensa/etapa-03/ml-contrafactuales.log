@@ -1,0 +1,2 @@
+{"caso": "experiencia", "mismo_ejercicio": "E049", "principiante": [{"grupo": "PECHO", "puntuacion": 1.9766666666666668, "prioridad": 2}], "avanzado": [{"grupo": "PECHO", "puntuacion": 1.0266666666666666, "prioridad": 1}], "series": [2, 3]}
+{"caso": "filtro_previo_controlado", "retirado": 54, "resultado_sin_filtro": [54, 51, 49, 50], "resultado_filtrado": [49, 51, 50], "votos_iguales_en_comunes": [49, 50, 51]}

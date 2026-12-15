@@ -1,0 +1,84 @@
+PASS increase es light
+PASS different en dark
+PASS single es light
+Missing: Array.from(document.querySelectorAll("section.flow-panel")).some(x => x.innerText.includes("Results by exercise")) | Skip to content
+Home
+Routines
+Exercises
+Train
+Progress
+Notifications
+Profile
+Preferences
+Sign out
+Progress
+Day
+Week
+Month
+All time
+First workout
+—
+Completed sessions
+0
+Training days
+0
+Training time
+10 min
+Exercises performed
+0
+
+No workouts recorded yet.
+
+Sessions per month
+
+No records match this selection.
+
+Workouts over time
+
+No records match this selection.
+
+Muscle group distribution
+
+No records match this selection.
+
+Compare periods
+Month to compare 
+
+There are not enough workouts for this comparison yet.
+
+Exercise results
+Muscle group 
+All muscles
+
+No records match this selection.
+
+Muscle map
+Front
+Back
+All muscles
+Shoulders
+Forearms
+Calves
+Abductors
+Chest
+Biceps
+Abs/Core
+Quadriceps
+Adductors
+Back
+Triceps
+Glutes
+Hamstrings
+Exercise history
+Exercises
+Choose an exercise
+Body weight
+
+Last recorded weight: 65 kg
+
+There are not enough entries to chart your weight yet.
+
+Consistency calendar
+Personal records
+
+No records match this selection.
