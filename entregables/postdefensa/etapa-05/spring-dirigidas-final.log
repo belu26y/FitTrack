@@ -1,0 +1,197 @@
+[INFO] Scanning for projects...
+[INFO] Loaded 24813 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------------< com.fittrack:fittrack-backend >--------------------
+[INFO] Building FitTrack Backend 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24813 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ fittrack-backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 40 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ fittrack-backend ---
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 117 source files with javac [debug parameters release 21] to target\classes
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/main/java/com/fittrack/backend/ejercicios/ImagenController.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/main/java/com/fittrack/backend/ejercicios/ImagenController.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ fittrack-backend ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ fittrack-backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 42 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/test/java/com/fittrack/backend/entrenamiento/DemostracionIndividualTests.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/test/java/com/fittrack/backend/entrenamiento/DemostracionIndividualTests.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ fittrack-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.fittrack.backend.entrenamiento.ComparacionHistoricaTests
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.213 s -- in com.fittrack.backend.entrenamiento.ComparacionHistoricaTests
+[INFO] Running com.fittrack.backend.entrenamiento.DosificacionJornadaTests
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.097 s -- in com.fittrack.backend.entrenamiento.DosificacionJornadaTests
+[INFO] Running com.fittrack.backend.entrenamiento.FinalPostgresTests
+17:14:35.085 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.fittrack.backend.entrenamiento.FinalPostgresTests]: FinalPostgresTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+17:14:35.286 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.fittrack.backend.FitTrackBackendApplication for test class com.fittrack.backend.entrenamiento.FinalPostgresTests
+17:14:35.359 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.fittrack.backend.entrenamiento.FinalPostgresTests]: FinalPostgresTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+17:14:35.375 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.fittrack.backend.FitTrackBackendApplication for test class com.fittrack.backend.entrenamiento.FinalPostgresTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-15T17:14:36.255-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-15T17:14:36.359-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.database.base.Schema   : Creating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" ...
+2026-12-15T17:14:36.363-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "final_test_a295014afc0c4dbe95fd02d7b8db8eea"."flyway_schema_history" ...
+2026-12-15T17:14:36.478-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea": null
+2026-12-15T17:14:36.491-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "1 - usuarios y catalogo base"
+2026-12-15T17:14:36.576-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "2 - rutinas y planificacion"
+2026-12-15T17:14:36.614-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "3 - entrenamientos e historial"
+2026-12-15T17:14:36.652-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "4 - analisis retroalimentacion notificaciones"
+2026-12-15T17:14:36.702-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "5 - solicitudes rutina ia"
+2026-12-15T17:14:36.729-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "6 - roles iniciales"
+2026-12-15T17:14:36.741-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "7 - seguridad cuenta y verificacion correo"
+2026-12-15T17:14:36.755-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "8 - identidades federadas google"
+2026-12-15T17:14:36.769-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "9 - recuperacion contrasena"
+2026-12-15T17:14:36.786-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "10 - perfil y onboarding"
+2026-12-15T17:14:36.797-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "11 - multiples objetivos perfil"
+2026-12-15T17:14:36.851-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "12 - catalogo ejercicios"
+2026-12-15T17:14:36.964-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "13 - flujo entrenamiento"
+2026-12-15T17:14:36.983-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "14 - series segmentos y adicionales"
+2026-12-15T17:14:37.002-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 14 migrations to schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea", now at version v14 (execution time 00:00.354s)
+2026-12-15T17:14:37.025-04:00  INFO 13860 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : Starting FinalPostgresTests using Java 21.0.13.0.2 with PID 13860 (started by Yara in C:\Users\Yara\OneDrive\Desktop\FITTRACK\fittrack-backend)
+2026-12-15T17:14:37.026-04:00  INFO 13860 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : The following 1 profile is active: "test"
+2026-12-15T17:14:37.812-04:00  INFO 13860 --- [FitTrackBackend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-15T17:14:37.924-04:00  INFO 13860 --- [FitTrackBackend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 101 ms. Found 13 JPA repository interfaces.
+2026-12-15T17:14:38.456-04:00  INFO 13860 --- [FitTrackBackend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-15T17:14:38.520-04:00  INFO 13860 --- [FitTrackBackend] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@56402642
+2026-12-15T17:14:38.521-04:00  INFO 13860 --- [FitTrackBackend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-15T17:14:38.526-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-15T17:14:38.568-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 37 migrations (execution time 00:00.024s)
+2026-12-15T17:14:38.611-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea": 14
+2026-12-15T17:14:38.613-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "15 - icono ejercicio"
+2026-12-15T17:14:38.623-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "16 - referencia tecnica video"
+2026-12-15T17:14:38.642-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "17 - completar catalogo ejercicios sistema"
+2026-12-15T17:14:38.693-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "18 - metricas tendencia"
+2026-12-15T17:14:38.693-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "19 - preferencias entrenamiento web"
+2026-12-15T17:14:38.713-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "20 - evaluacion inicial web"
+2026-12-15T17:14:38.728-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "21 - configuracion carga serie"
+2026-12-15T17:14:38.743-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "22 - asistencia cero explicita"
+2026-12-15T17:14:38.755-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "23 - recordatorios recuperacion"
+2026-12-15T17:14:38.758-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "24 - rir opcional serie"
+2026-12-15T17:14:38.770-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "25 - ajuste ergonomico equipo"
+2026-12-15T17:14:38.782-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "26 - ficha ergonomica force usa"
+2026-12-15T17:14:38.790-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "27 - limite usuario equipo"
+2026-12-15T17:14:38.790-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "28 - rangos ergonomicos y ajustes documentados"
+2026-12-15T17:14:38.811-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "29 - equipamiento personalizado ejercicio"
+2026-12-15T17:14:38.819-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "30 - administracion cuentas"
+2026-12-15T17:14:38.825-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "31 - atencion solicitudes ayuda"
+2026-12-15T17:14:38.849-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "32 - auditoria catalogo general"
+2026-12-15T17:14:38.853-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "33 - fotografias perfil"
+2026-12-15T17:14:38.864-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "34 - fecha finalizacion entrenamiento"
+2026-12-15T17:14:38.872-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "35 - registro actividad"
+2026-12-15T17:14:38.888-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea" to version "36 - experiencias recomendaciones ia"
+2026-12-15T17:14:38.913-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 22 migrations to schema "final_test_a295014afc0c4dbe95fd02d7b8db8eea", now at version v36 (execution time 00:00.154s)
+2026-12-15T17:14:39.054-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-15T17:14:39.152-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-15T17:14:39.569-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-15T17:14:39.672-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:55439/postgres]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 18.6
+	Default catalog/schema: postgres/final_test_a295014afc0c4dbe95fd02d7b8db8eea
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-15T17:14:40.630-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-15T17:14:40.686-04:00  INFO 13860 --- [FitTrackBackend] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-15T17:14:40.794-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-15T17:14:42.832-04:00  INFO 13860 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : Started FinalPostgresTests in 7.408 seconds (process running for 9.17)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\Yara\.m2\repository\net\bytebuddy\byte-buddy-agent\1.18.15\byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+2026-12-15T17:14:43.138-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-15T17:14:43.138-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-15T17:14:43.138-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-15T17:14:43.836-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-15T17:14:43.836-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-15T17:14:43.836-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-15T17:14:43.977-04:00  WARN 13860 --- [FitTrackBackend] [           main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MethodArgumentNotValidException: Validation failed for argument [2] in public void com.fittrack.backend.entrenamiento.ExperienciaIaController.guardar(com.fittrack.backend.usuarios.LoginResponse$UsuarioResumen,long,com.fittrack.backend.entrenamiento.ExperienciaIaController$Evaluacion): [Field error in object 'evaluacion' on field 'estrellas': rejected value [6]; codes [Max.evaluacion.estrellas,Max.estrellas,Max.java.lang.Integer,Max]; arguments [org.springframework.context.support.DefaultMessageSourceResolvable: codes [evaluacion.estrellas,estrellas]; arguments []; default message [estrellas],5]; default message [must be less than or equal to 5]] ]
+2026-12-15T17:14:44.053-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-15T17:14:44.053-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-15T17:14:44.053-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-15T17:14:44.145-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-15T17:14:44.170-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.database.base.Schema   : Creating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" ...
+2026-12-15T17:14:44.174-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "rir_upgrade_f67abce8404142878fa8d8cf0645462f"."flyway_schema_history" ...
+2026-12-15T17:14:44.228-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f": null
+2026-12-15T17:14:44.232-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "1 - usuarios y catalogo base"
+2026-12-15T17:14:44.283-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "2 - rutinas y planificacion"
+2026-12-15T17:14:44.305-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "3 - entrenamientos e historial"
+2026-12-15T17:14:44.327-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "4 - analisis retroalimentacion notificaciones"
+2026-12-15T17:14:44.350-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "5 - solicitudes rutina ia"
+2026-12-15T17:14:44.362-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "6 - roles iniciales"
+2026-12-15T17:14:44.367-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "7 - seguridad cuenta y verificacion correo"
+2026-12-15T17:14:44.383-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "8 - identidades federadas google"
+2026-12-15T17:14:44.397-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "9 - recuperacion contrasena"
+2026-12-15T17:14:44.402-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "10 - perfil y onboarding"
+2026-12-15T17:14:44.419-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "11 - multiples objetivos perfil"
+2026-12-15T17:14:44.445-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "12 - catalogo ejercicios"
+2026-12-15T17:14:44.526-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "13 - flujo entrenamiento"
+2026-12-15T17:14:44.535-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "14 - series segmentos y adicionales"
+2026-12-15T17:14:44.549-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "15 - icono ejercicio"
+2026-12-15T17:14:44.554-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "16 - referencia tecnica video"
+2026-12-15T17:14:44.563-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "17 - completar catalogo ejercicios sistema"
+2026-12-15T17:14:44.604-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "18 - metricas tendencia"
+2026-12-15T17:14:44.610-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "19 - preferencias entrenamiento web"
+2026-12-15T17:14:44.618-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "20 - evaluacion inicial web"
+2026-12-15T17:14:44.623-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "21 - configuracion carga serie"
+2026-12-15T17:14:44.623-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "22 - asistencia cero explicita"
+2026-12-15T17:14:44.638-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "23 - recordatorios recuperacion"
+2026-12-15T17:14:44.649-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 23 migrations to schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f", now at version v23 (execution time 00:00.287s)
+2026-12-15T17:14:44.692-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-15T17:14:44.736-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 37 migrations (execution time 00:00.023s)
+2026-12-15T17:14:44.775-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f": 23
+2026-12-15T17:14:44.777-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" to version "24 - rir opcional serie"
+2026-12-15T17:14:44.787-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f", now at version v24 (execution time 00:00.004s)
+2026-12-15T17:14:44.824-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-15T17:14:44.849-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 37 migrations (execution time 00:00.016s)
+2026-12-15T17:14:44.885-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f": 24
+2026-12-15T17:14:44.886-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Schema "rir_upgrade_f67abce8404142878fa8d8cf0645462f" is up to date. No migration necessary.
+2026-12-15T17:14:44.927-04:00  INFO 13860 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-15T17:14:44.956-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 37 migrations (execution time 00:00.018s)
+2026-12-15T17:14:45.075-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-15T17:14:45.075-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-15T17:14:45.076-04:00  INFO 13860 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.86 s -- in com.fittrack.backend.entrenamiento.FinalPostgresTests
+[INFO] Running com.fittrack.backend.entrenamiento.PersonalizacionJornadaTests
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in com.fittrack.backend.entrenamiento.PersonalizacionJornadaTests
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 41, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  19.694 s
+[INFO] Finished at: 2026-12-15T17:14:45-04:00
+[INFO] ------------------------------------------------------------------------

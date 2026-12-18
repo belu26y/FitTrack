@@ -1,0 +1,41 @@
+$ vitest run
+
+ RUN  v5.1.0 C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-frontend
+
+ ❯ src/tests/account.test.ts (43 tests | 1 failed) 1397ms
+   × shows and updates only the authenticated admin profile 21ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/tests/account.test.ts > shows and updates only the authenticated admin profile
+AssertionError: expected [ null, 'usuarios', 'perfil', …(5) ] to deeply equal [ null, 'usuarios', 'perfil', …(4) ]
+
+- Expected
++ Received
+
+@@ -4,6 +4,7 @@
+    "perfil",
+    "catalogo",
+    "ayuda",
+    "sistema",
+    "actividad",
++   "retroalimentacion",
+  ]
+
+ ❯ src/tests/account.test.ts:456:6
+    454|   const wrapper = mount(AdminView, { global: ctx.global }); wrappers.p…
+    455|   expect(wrapper.findAll('.admin-nav a').map(item => new URL(item.attr…
+    456|     .toEqual([null, 'usuarios', 'perfil', 'catalogo', 'ayuda', 'sistem…
+       |      ^
+    457|   expect(wrapper.text()).not.toContain('Gestionar administradores')
+    458|   expect((wrapper.get('#admin-profile-name').element as HTMLInputEleme…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 9 passed (10)
+      Tests  1 failed | 332 passed (333)
+   Start at  17:08:40
+   Duration  7.61s (environment 51%, tests 30%, transform 8%, setup 6%, import 5%)
+
+[ELIFECYCLE] Test failed. See above for more details.

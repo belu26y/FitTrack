@@ -1,0 +1,22 @@
+{
+  "fecha": "2026-12-15",
+  "delta": {
+    "perfiles": 9,
+    "sesiones": 43,
+    "ejecuciones": 42,
+    "mediciones": 0,
+    "rutinas": 8,
+    "ejercicios_planificados": 8,
+    "patrones": 17
+  },
+  "totales": {
+    "perfiles": 19,
+    "sesiones": 526,
+    "ejecuciones": 2164,
+    "mediciones": 53,
+    "rutinas": 42,
+    "ejercicios_planificados": 154,
+    "patrones": 29
+  },
+  "sha256": "b7740e97c112df89c7cb9e645bbb53be340044d87df01223a8b94b4a07aac172"
+}

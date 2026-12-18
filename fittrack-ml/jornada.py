@@ -46,7 +46,7 @@ def construir(solicitud: Jornada):
         fila = ROWS.get(item.codigo)
         if item.codigo and not fila:
             continue
-        opcion = dict(id=item.id, principales=principales, secundarios=secundarios, fila=fila, votos=[], preferencia=item.preferencia)
+        opcion = dict(id=item.id, principales=principales, secundarios=secundarios, fila=fila, votos=[], entradas=[], preferencia=item.preferencia)
         opciones.append(opcion)
         if fila:
             for grupo in sorted((principales or secundarios) & FEATURE_GROUPS):
@@ -60,8 +60,9 @@ def construir(solicitud: Jornada):
     if entradas:
         probabilidades = modelo.predict_proba(pd.DataFrame(entradas))
         pesos = [{"BAJA": 0, "MEDIA": 1, "ALTA": 2}[c] for c in modelo.classes_]
-        for (opcion, grupo), probs in zip(destinos, probabilidades):
+        for (opcion, grupo), entrada, probs in zip(destinos, entradas, probabilidades):
             opcion["votos"].append((grupo, float(probs @ pesos), pesos[int(probs.argmax())]))
+            opcion["entradas"].append(entrada)
 
     fuerza = "FUERZA" in objetivos
     minimo, maximo = (5, 8) if fuerza else (8, 12) if "HIPERTROFIA" in objetivos else (10, 15)
@@ -87,7 +88,7 @@ def construir(solicitud: Jornada):
                     prioridad, -cobertura[grupo], bool(patron and patron not in patrones),
                     fila.get("TIPO_EJERCICIO") == "COMPUESTO", item["preferencia"], score, -item["id"])
         elegido = max(opciones, key=orden)
-        traza_ranking.append(dict(idEjercicio=elegido["id"], preferenciaEvaluada=elegido["preferencia"],
+        traza_ranking.append(dict(idEjercicio=elegido["id"], preferenciaEvaluada=elegido["preferencia"], entradasModelo=elegido["entradas"],
             claveOrden=list(orden(elegido)), votosModelo=[
                 dict(grupo=g, puntuacion=s, prioridad=p) for g, s, p in elegido["votos"]]))
         opciones.remove(elegido)

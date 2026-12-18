@@ -8,6 +8,7 @@ import AdminDashboard from '../components/AdminDashboard.vue'
 import AdminHelp from '../components/AdminHelp.vue'
 import AdminProfile from '../components/AdminProfile.vue'
 import AdminActivity from '../components/AdminActivity.vue'
+import AdminIaExperiences from '../components/AdminIaExperiences.vue'
 import AdminSystemStatus from '../components/AdminSystemStatus.vue'
 import ExerciseForm from '../components/ExerciseForm.vue'
 import { adminCatalog, getCatalogExercise, metadata, setCatalogAvailability, type CatalogExercise, type Exercise, type Metadata } from '../api/exercises'
@@ -191,6 +192,7 @@ async function change() {
       <RouterLink class="secondary" to="/admin?seccion=ayuda" :aria-current="route.query.seccion === 'ayuda' ? 'page' : undefined">{{ t('admin.help') }}</RouterLink>
       <RouterLink class="secondary" to="/admin?seccion=sistema" :aria-current="route.query.seccion === 'sistema' ? 'page' : undefined">{{ t('admin.system') }}</RouterLink>
       <RouterLink class="secondary" to="/admin?seccion=actividad" :aria-current="route.query.seccion === 'actividad' ? 'page' : undefined">{{ t('activity.title') }}</RouterLink>
+      <RouterLink class="secondary" to="/admin?seccion=retroalimentacion" :aria-current="route.query.seccion === 'retroalimentacion' ? 'page' : undefined">{{ locale.startsWith('en') ? 'AI feedback' : 'Retroalimentación de IA' }}</RouterLink>
     </nav>
     <AdminProfile v-if="route.query.seccion === 'perfil'" />
     <section v-else-if="route.query.seccion === 'usuarios'" class="flow-panel">
@@ -322,6 +324,7 @@ async function change() {
     <AdminHelp v-else-if="route.query.seccion === 'ayuda'" />
     <AdminSystemStatus v-else-if="route.query.seccion === 'sistema'" />
     <AdminActivity v-else-if="route.query.seccion === 'actividad'" />
+    <AdminIaExperiences v-else-if="route.query.seccion === 'retroalimentacion'" />
     <AdminDashboard v-else />
     <dialog ref="dialog" class="finish-dialog" aria-labelledby="admin-confirm" @cancel.prevent="dismiss">
       <h2 id="admin-confirm">

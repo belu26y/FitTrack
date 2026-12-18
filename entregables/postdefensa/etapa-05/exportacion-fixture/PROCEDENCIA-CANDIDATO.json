@@ -1,0 +1,16 @@
+[
+  {
+    "fila": 1,
+    "estructura": "18e9ec05f4a145d14c58d364dfb8eb0efbdc20ec2386b87250ff14d987fed8eb",
+    "personas": [
+      "807a67d8f9d28efad0aaaf89ab1c7293903df9cdd72a9c16a15e36e2b024a030",
+      "985957eccb481987bca3137e9c740e7ea72e5b28f445abcddd622e4677e048d1"
+    ],
+    "experiencias": [
+      "93f0a5b6fa149463a283aff6fcb9a87ca33e7d9ce2eb0d6bba999a4251ff2c5c",
+      "b4091f0ce0a27a685cf32b6895b5e8a0c7d6992522bfc02bb5eb97bc2d68185b"
+    ],
+    "origen": "REVISION_INTERNA_RUBRICA_V1",
+    "prioridad": "MEDIA"
+  }
+]

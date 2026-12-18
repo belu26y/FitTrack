@@ -1,0 +1,1071 @@
+{
+  "version": "historial-sintetico-v2",
+  "fecha_corte": "2026-12-15",
+  "metodo": "determinista sin aleatoriedad",
+  "base": {
+    "ruta": "fittrack-ml/datasets/historial_demo",
+    "sha256": {
+      "00_RESUMEN_DATASET.xlsx": "7f0a00e26dceff01930e4d0b7e09d7828c969f1619bb30d238b2a6b04f48461b",
+      "U001_camila_vargas.xlsx": "7bef24b3fa1ad148e65a994f033b73c8871abe6f0ff65daed2d9eea33d2520fa",
+      "U002_mateo_salazar.xlsx": "d33b05779886a0473953621bb4fd3f4d7fc1375d1d1e378b9c33caccabe62aac",
+      "U003_valentina_rojas.xlsx": "0bc496e6f13d80cb8367ccae66f7c178bc5e54c814c47e4086fd8d5c8046053f",
+      "U004_diego_mendoza.xlsx": "51d9b4e309174417c3a234ca7854d37f9af5e4758ce3974dfb4e58a2b5467bfd",
+      "U005_sofía_fernández.xlsx": "2f0d434c17bfe16f6ee321eccd6fe8c0a9e1853f626bc53c55a25461eb4b3f25",
+      "U006_nicolás_romero.xlsx": "7add2ff8a7167964e5786f6aeb37a01ddece1f76813d27df54b350e594189e80",
+      "U007_lucía_herrera.xlsx": "b0797602b93debdcc406e95b13dc9d2a9f97df7ca31c6a972103aaca0c3afa6a",
+      "U008_andrés_castillo.xlsx": "d34e1887e94664f402f5354f6355d70fd0b6e04d833b2e2c7ec3ac81c06dd382",
+      "U009_mariana_lópez.xlsx": "8729d79574c9ad43b316ebbe0944dd89df90a2b64cc80756c66a804da816224f",
+      "U010_gabriel_torres.xlsx": "6109fc4199ccf70e5e0544c0f20f420c5555ed3416a850fbd6880215ea9a27ad"
+    },
+    "conteos": {
+      "perfiles": 10,
+      "sesiones": 483,
+      "ejecuciones": 2122,
+      "mediciones": 53,
+      "rutinas": 34,
+      "ejercicios_planificados": 146,
+      "patrones": 12
+    }
+  },
+  "delta": {
+    "perfiles": [
+      {
+        "id": "S05-01",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-02",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-03",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05",
+        "disponibilidad": 4,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-06",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-07",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-08",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      },
+      {
+        "id": "S05-09",
+        "disponibilidad": 2,
+        "nivel": "PRINCIPIANTE",
+        "sintetico": true
+      }
+    ],
+    "sesiones": [
+      {
+        "id": "S05-01-01",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-10-27",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-02",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-11-03",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-03",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-11-10",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-04",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-11-17",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-05",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-11-24",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-06",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-12-01",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-07",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-12-08",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-01-08",
+        "perfil": "S05-01",
+        "rutina": "S05-01-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-02-01",
+        "perfil": "S05-02",
+        "rutina": "S05-02-R1",
+        "fecha": "2026-11-24",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-02-02",
+        "perfil": "S05-02",
+        "rutina": "S05-02-R1",
+        "fecha": "2026-12-01",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-02-03",
+        "perfil": "S05-02",
+        "rutina": "S05-02-R1",
+        "fecha": "2026-12-08",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-02-04",
+        "perfil": "S05-02",
+        "rutina": "S05-02-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-03-01",
+        "perfil": "S05-03",
+        "rutina": "S05-03-R1",
+        "fecha": "2026-11-24",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-03-02",
+        "perfil": "S05-03",
+        "rutina": "S05-03-R1",
+        "fecha": "2026-12-01",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-03-03",
+        "perfil": "S05-03",
+        "rutina": "S05-03-R1",
+        "fecha": "2026-12-08",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-03-04",
+        "perfil": "S05-03",
+        "rutina": "S05-03-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-01",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-10-27",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-02",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-11-03",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-03",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-11-10",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-04",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-11-17",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-05",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-11-24",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-06",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-12-01",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-07",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-12-08",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-08",
+        "perfil": "S05-04",
+        "rutina": "S05-04-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-01",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-11-11",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-02",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-11-13",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-03",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-11-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-04",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-11-18",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-05",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-11-25",
+        "estado": "CANCELADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-06",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-12-02",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-07",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-12-03",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-08",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-12-04",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-09",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-12-09",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-10",
+        "perfil": "S05-05",
+        "rutina": "S05-05-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-06-01",
+        "perfil": "S05-06",
+        "rutina": "S05-06-R1",
+        "fecha": "2026-11-24",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-06-02",
+        "perfil": "S05-06",
+        "rutina": "S05-06-R1",
+        "fecha": "2026-12-01",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-06-03",
+        "perfil": "S05-06",
+        "rutina": "S05-06-R1",
+        "fecha": "2026-12-08",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-06-04",
+        "perfil": "S05-06",
+        "rutina": "S05-06-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-07-01",
+        "perfil": "S05-07",
+        "rutina": "S05-07-R1",
+        "fecha": "2026-11-24",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-07-02",
+        "perfil": "S05-07",
+        "rutina": "S05-07-R1",
+        "fecha": "2026-12-01",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-07-03",
+        "perfil": "S05-07",
+        "rutina": "S05-07-R1",
+        "fecha": "2026-12-08",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-07-04",
+        "perfil": "S05-07",
+        "rutina": "S05-07-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      },
+      {
+        "id": "S05-08-01",
+        "perfil": "S05-08",
+        "rutina": "S05-08-R1",
+        "fecha": "2026-12-15",
+        "estado": "COMPLETADA",
+        "sintetico": true
+      }
+    ],
+    "ejecuciones": [
+      {
+        "sesion": "S05-01-01",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 45,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 900,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-02",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 50,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1000,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-03",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-04",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 60,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1200,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-05",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 65,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1300,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-06",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 70,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1400,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-07",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 85,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1700,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-01-08",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 80,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1600,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-02-01",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 8,
+        "carga_kg": 35,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 560,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-02-02",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 35,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 630,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-02-03",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 35,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 700,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-02-04",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 12,
+        "carga_kg": 35,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 840,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-03-01",
+        "ejercicio": "E016",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 40,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 800,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-03-02",
+        "ejercicio": "E016",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 40,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 800,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-03-03",
+        "ejercicio": "E016",
+        "series": 3,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 40,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1200,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-03-04",
+        "ejercicio": "E016",
+        "series": 3,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 40,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1200,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-01",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-02",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-03",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-04",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-05",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-06",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-07",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-04-08",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 55,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 1100,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-01",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-02",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-03",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-04",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-06",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-07",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-08",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-09",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-05-10",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 9,
+        "carga_kg": 32,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 576,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-06-01",
+        "ejercicio": "E099",
+        "series": 2,
+        "repeticiones_por_serie": null,
+        "carga_kg": null,
+        "segundos_por_serie": 20,
+        "volumen_kg_rep": null,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-06-02",
+        "ejercicio": "E099",
+        "series": 2,
+        "repeticiones_por_serie": null,
+        "carga_kg": null,
+        "segundos_por_serie": 24,
+        "volumen_kg_rep": null,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-06-03",
+        "ejercicio": "E099",
+        "series": 2,
+        "repeticiones_por_serie": null,
+        "carga_kg": null,
+        "segundos_por_serie": 28,
+        "volumen_kg_rep": null,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-06-04",
+        "ejercicio": "E099",
+        "series": 2,
+        "repeticiones_por_serie": null,
+        "carga_kg": null,
+        "segundos_por_serie": 32,
+        "volumen_kg_rep": null,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-07-01",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 8,
+        "carga_kg": 0,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": null,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-07-02",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 8,
+        "carga_kg": 10,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 160,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-07-03",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 8,
+        "carga_kg": 15,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 240,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-07-04",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 8,
+        "carga_kg": 20,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 320,
+        "sintetico": true
+      },
+      {
+        "sesion": "S05-08-01",
+        "ejercicio": "E044",
+        "series": 2,
+        "repeticiones_por_serie": 10,
+        "carga_kg": 25,
+        "segundos_por_serie": null,
+        "volumen_kg_rep": 500,
+        "sintetico": true
+      }
+    ],
+    "mediciones": [],
+    "rutinas": [
+      {
+        "id": "S05-01-R1",
+        "perfil": "S05-01",
+        "sintetico": true
+      },
+      {
+        "id": "S05-02-R1",
+        "perfil": "S05-02",
+        "sintetico": true
+      },
+      {
+        "id": "S05-03-R1",
+        "perfil": "S05-03",
+        "sintetico": true
+      },
+      {
+        "id": "S05-04-R1",
+        "perfil": "S05-04",
+        "sintetico": true
+      },
+      {
+        "id": "S05-05-R1",
+        "perfil": "S05-05",
+        "sintetico": true
+      },
+      {
+        "id": "S05-06-R1",
+        "perfil": "S05-06",
+        "sintetico": true
+      },
+      {
+        "id": "S05-07-R1",
+        "perfil": "S05-07",
+        "sintetico": true
+      },
+      {
+        "id": "S05-08-R1",
+        "perfil": "S05-08",
+        "sintetico": true
+      }
+    ],
+    "ejercicios_planificados": [
+      {
+        "rutina": "S05-01-R1",
+        "ejercicio": "E044",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-02-R1",
+        "ejercicio": "E044",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-03-R1",
+        "ejercicio": "E016",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-04-R1",
+        "ejercicio": "E044",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-05-R1",
+        "ejercicio": "E044",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-06-R1",
+        "ejercicio": "E099",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-07-R1",
+        "ejercicio": "E044",
+        "series": 2,
+        "sintetico": true
+      },
+      {
+        "rutina": "S05-08-R1",
+        "ejercicio": "E044",
+        "series": 2,
+        "sintetico": true
+      }
+    ],
+    "patrones": [
+      {
+        "perfil": "S05-01",
+        "escenario": "CARGA_Y_RECORD",
+        "esperado": "carga aumenta de 45 a 80 kg",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-01",
+        "escenario": "CARGA_Y_RECORD",
+        "esperado": "récord previo 85 kg",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-01",
+        "escenario": "CARGA_Y_RECORD",
+        "esperado": "baja temporal en la última sesión",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-02",
+        "escenario": "REPETICIONES",
+        "esperado": "suben repeticiones con carga constante",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-03",
+        "escenario": "DOSIS",
+        "esperado": "volumen aumenta por series",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-03",
+        "escenario": "DOSIS",
+        "esperado": "los extremos no son estrictamente comparables",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-04",
+        "escenario": "MESETA",
+        "esperado": "ocho fechas y 49 días",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-04",
+        "escenario": "MESETA",
+        "esperado": "estabilidad de carga y posible estancamiento",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-05",
+        "escenario": "CONSTANCIA",
+        "esperado": "cronología irregular y tres días consecutivos",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-05",
+        "escenario": "CONSTANCIA",
+        "esperado": "una cancelación ajena a la tendencia",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-06",
+        "escenario": "TIEMPO",
+        "esperado": "aumenta la duración",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-06",
+        "escenario": "TIEMPO",
+        "esperado": "sin volumen de carga externa",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-07",
+        "escenario": "CERO",
+        "esperado": "diferencia absoluta válida",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-07",
+        "escenario": "CERO",
+        "esperado": "porcentaje inicial indefinido",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-08",
+        "escenario": "INSUFICIENTE",
+        "esperado": "una sesión disponible",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-08",
+        "escenario": "INSUFICIENTE",
+        "esperado": "sin evolución calculable",
+        "sintetico": true
+      },
+      {
+        "perfil": "S05-09",
+        "escenario": "VACIO",
+        "esperado": "sin historial",
+        "sintetico": true
+      }
+    ]
+  },
+  "conteos_delta": {
+    "perfiles": 9,
+    "sesiones": 43,
+    "ejecuciones": 42,
+    "mediciones": 0,
+    "rutinas": 8,
+    "ejercicios_planificados": 8,
+    "patrones": 17
+  },
+  "conteos_totales": {
+    "perfiles": 19,
+    "sesiones": 526,
+    "ejecuciones": 2164,
+    "mediciones": 53,
+    "rutinas": 42,
+    "ejercicios_planificados": 154,
+    "patrones": 29
+  }
+}

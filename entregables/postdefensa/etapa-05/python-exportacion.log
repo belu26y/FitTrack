@@ -1,0 +1,42 @@
+{
+  "version": "fixture-v1",
+  "generado": "2026-12-15T17:14:19-04:00",
+  "procedencia": "fixture",
+  "fixture_sintetico": true,
+  "eventos": 7,
+  "revisadas": 6,
+  "filas": 1,
+  "estructuras": 1,
+  "clases": {
+    "MEDIA": 1
+  },
+  "exclusiones": {
+    "sin_autorizacion_vigente": 2,
+    "sin_aceptacion_supervisada": 1,
+    "sin_predictores_o_version_verificable": 1,
+    "ejecucion_o_rubrica_no_elegible": 1,
+    "conflicto_etiquetas": 2,
+    "duplicados_vector_etiqueta": 1
+  },
+  "transformaciones": [
+    "trim categórico",
+    "seudónimo HMAC-SHA256",
+    "agrupación por estructura",
+    "conflictos excluidos",
+    "deduplicación por vector y etiqueta"
+  ],
+  "criterios": [
+    "permiso vigente",
+    "sesión completada",
+    "ejercicio realizado sin sustitución",
+    "rúbrica interna revisada",
+    "una entrada real de inferencia",
+    "pareja modelo/dataset verificada"
+  ],
+  "sha256": {
+    "CANDIDATO-DELTA.csv": "3f0366d43879ef4408e856967ca204ed5d55b1745b9f5c94b57fbd33c5f47a25",
+    "EVENTOS-AUTORIZADOS.json": "a6452c9856a1a0a58d7e0d4477bd934d1e845d95d92651e60ad7edcc9c1ea8c3",
+    "EXPERIENCIAS-REVISADAS.json": "ac622f8b4852b620123576fc4b6bb530c17ade44879b404e41ee73ed798c91f4",
+    "PROCEDENCIA-CANDIDATO.json": "c316f60fe237998eb6644146cd2cd8e063bd10a775f823abdfe87552a9985939"
+  }
+}

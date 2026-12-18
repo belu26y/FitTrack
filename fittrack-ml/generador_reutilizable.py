@@ -7,7 +7,8 @@ from pathlib import Path
 DIRECTORIO = Path(__file__).resolve().parent
 ARCHIVO = DIRECTORIO / "dataset_fittrack_v1_final.xlsx"
 RUTA_MODELO = DIRECTORIO / "modelos/modelo_prioridad_fittrack.joblib"
-MODELO = {"modelo": "random_forest_prioridad", "version": sha256(RUTA_MODELO.read_bytes()).hexdigest()}
+MODELO = {"modelo": "random_forest_prioridad", "version": sha256(RUTA_MODELO.read_bytes()).hexdigest(),
+          "datasetSha256": sha256(ARCHIVO.read_bytes()).hexdigest()}
 
 
 # =========================================================

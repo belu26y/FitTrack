@@ -430,10 +430,15 @@ public class RutinaIaController {
             }
         }
         var guardada = training.saveRoutine(user.idUsuario(),null,rutina);
-        db.update("update solicitudes_rutina_ia set decision_usuario='GUARDADA',id_rutina_guardada=? where id_solicitud=?",
-                guardada.get("id"),id);
+        db.update("""
+            update solicitudes_rutina_ia set decision_usuario='GUARDADA',id_rutina_guardada=?,
+                rutina_aceptada=cast(? as jsonb) where id_solicitud=?
+            """,guardada.get("id"),json.writeValueAsString(Map.of("ejercicios",rutina.ejercicios().stream()
+                .map(e -> new DosisGuardada(e.idEjercicio(),e.series(),e.repsMin(),e.repsMax(),e.descanso())).toList())),id);
         return guardada;
     }
+
+    private record DosisGuardada(long idEjercicio, int series, Integer repsMin, Integer repsMax, int descanso) {}
 
     @PostMapping("/{id}/descartar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -443,7 +448,7 @@ public class RutinaIaController {
 
     private void decidir(long usuario,long id,String decision) {
         if (db.update("""
-                update solicitudes_rutina_ia set decision_usuario=? where id_solicitud=? and id_usuario=?
+                update solicitudes_rutina_ia set decision_usuario=?,decision_en=current_timestamp where id_solicitud=? and id_usuario=?
                 and estado='GENERADA' and decision_usuario is null
                 """,decision,id,usuario) != 1)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Propuesta no disponible.");

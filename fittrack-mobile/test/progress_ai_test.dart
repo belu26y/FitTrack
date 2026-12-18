@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:fittrack_mobile/features/auth/auth_repository.dart';
 import 'package:fittrack_mobile/features/auth/session_view_model.dart';
@@ -9,8 +12,10 @@ import 'package:fittrack_mobile/features/training/progress_screen.dart';
 import 'package:fittrack_mobile/features/training/routines_screen.dart';
 import 'package:fittrack_mobile/features/training/ai_routine_screen.dart';
 import 'package:fittrack_mobile/features/training/training_repository.dart';
+import 'package:fittrack_mobile/features/training/experience_feedback.dart';
 import 'package:fittrack_mobile/l10n/generated/app_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -44,6 +49,120 @@ Future<TrainingRepository> repository(http.Client client) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Evaluación voluntaria: omisión, consentimiento explícito y reintento',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 830));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final writes = <Map>[];
+      final repo = await repository(
+        MockClient((request) async {
+          if (request.url.path.endsWith('/usuarios/login'))
+            return reply(session);
+          if (request.url.path.endsWith('/usuarios/me')) return reply(user);
+          if (!request.url.path.endsWith('/evaluacion-ia'))
+            throw StateError('Unexpected route');
+          if (request.method == 'PUT') {
+            writes.add(jsonDecode(request.body) as Map);
+            return writes.length == 1 ? reply({}, 503) : http.Response('', 204);
+          }
+          return reply({
+            'registrada': false,
+            'ejercicios': [
+              {
+                'id': 15,
+                'nombre': 'Press de banca',
+                'realizado': 'Press en máquina',
+                'sustitucion': true,
+              },
+            ],
+          });
+        }),
+      );
+      const frame = ValueKey('experience-frame');
+      final output = Platform.environment['FITTRACK_EVIDENCIA_ANDROID'];
+      final textFont = Platform.environment['FITTRACK_EVIDENCIA_TEXTO'];
+      final iconFont = Platform.environment['FITTRACK_EVIDENCIA_ICONOS'];
+      if (output != null && textFont != null && iconFont != null) {
+        await tester.runAsync(() async {
+          for (final entry in {
+            'ExperienceEvidence': textFont,
+            'MaterialIcons': iconFont,
+          }.entries) {
+            final loader = FontLoader(entry.key)
+              ..addFont(
+                File(entry.value).readAsBytes().then(ByteData.sublistView),
+              );
+            await loader.load();
+          }
+        });
+      }
+      Future<void> open(int id) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(id),
+            locale: const Locale('es'),
+            theme: textFont == null
+                ? null
+                : ThemeData(fontFamily: 'ExperienceEvidence'),
+            localizationsDelegates: [
+              ...GlobalMaterialLocalizations.delegates,
+              ...AppLocalizations.localizationsDelegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: RepaintBoundary(
+                key: frame,
+                child: Material(
+                  color: const Color(0xFFF8F6FC),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: ExperienceFeedback(repo, id),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Evaluar rutina (opcional)'));
+        await tester.pumpAndSettle();
+      }
+
+      await open(3);
+      await tester.tap(find.text('Omitir por ahora'));
+      await tester.pumpAndSettle();
+      expect(writes, isEmpty);
+      await open(4);
+      expect(find.text('Press de banca → Press en máquina'), findsOneWidget);
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        false,
+      );
+      await tester.tap(find.byTooltip('4 de 5 estrellas'));
+      await tester.pumpAndSettle();
+      if (output != null) {
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(frame),
+        );
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: 2);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await File(output).writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.tap(find.text('Enviar evaluación'));
+      await tester.pumpAndSettle();
+      expect(writes.single['autorizar'], false);
+      expect(find.textContaining('Puedes volver a intentar'), findsOneWidget);
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.text('Enviar evaluación'));
+      await tester.pumpAndSettle();
+      expect(writes.last['autorizar'], true);
+      expect(find.text('Gracias por tu evaluación.'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'Todas las rutinas abre el buscador y reconoce músculos sin tilde',

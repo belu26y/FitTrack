@@ -337,9 +337,13 @@ public class EntrenamientoRepository {
         if(exercises.isEmpty()) throw invalid();
         for(var e:exercises) accessible(user,number(e,"idEjercicio"),true);
         long id=db.queryForObject("""
-            INSERT INTO sesiones_entrenamiento(id_usuario,id_rutina_origen,id_plan_dia_origen,fecha_entrenamiento,hora_inicio,nombre_rutina_snapshot,dia_plan_snapshot,zona_entrenamiento)
-            VALUES (?,?,?,?,CURRENT_TIMESTAMP,?,?,?) RETURNING id_sesion
-            """,Long.class,user,r.get("id"),t.get("idPlanDia"),date,r.get("nombre"),t.get("dia"),zona);
+            INSERT INTO sesiones_entrenamiento(id_usuario,id_rutina_origen,id_plan_dia_origen,fecha_entrenamiento,hora_inicio,nombre_rutina_snapshot,dia_plan_snapshot,zona_entrenamiento,id_solicitud_ia)
+            VALUES (?,?,?,?,CURRENT_TIMESTAMP,?,?,?,(
+                SELECT id_solicitud FROM solicitudes_rutina_ia
+                WHERE id_usuario=? AND id_rutina_guardada=? AND decision_usuario='GUARDADA' AND decision_en IS NOT NULL
+                ORDER BY id_solicitud DESC LIMIT 1
+            )) RETURNING id_sesion
+            """,Long.class,user,r.get("id"),t.get("idPlanDia"),date,r.get("nombre"),t.get("dia"),zona,user,r.get("id"));
         db.update("""
             INSERT INTO sesion_ejercicios(id_sesion,id_rutina_ejercicio_origen,id_ejercicio_planificado,id_ejercicio_realizado,orden_ejercicio,nombre_planificado_snapshot,nombre_realizado_snapshot,series_programadas,repeticiones_min,repeticiones_max,descanso_segundos,unidad_programada,notas)
             SELECT ?,re.id_rutina_ejercicio,re.id_ejercicio,re.id_ejercicio,re.orden_ejercicio,CASE WHEN ? THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END,CASE WHEN ? THEN COALESCE(e.nombre_en,e.nombre) ELSE e.nombre END,re.series_programadas,re.repeticiones_min,re.repeticiones_max,re.descanso_segundos,re.unidad_carga_preferida,re.observaciones
@@ -350,7 +354,10 @@ public class EntrenamientoRepository {
     public Map<String,Object> session(long user,long id) {
         var s=one("""
             SELECT id_sesion AS id,nombre_rutina_snapshot AS nombre,estado,to_char(hora_inicio,'YYYY-MM-DD"T"HH24:MI:SS.MSTZH:TZM') AS inicio,to_char(hora_fin,'YYYY-MM-DD"T"HH24:MI:SS.MSTZH:TZM') AS fin,
-            duracion_segundos AS duracion,fecha_entrenamiento::text AS fecha FROM sesiones_entrenamiento WHERE id_usuario=? AND id_sesion=?
+            duracion_segundos AS duracion,fecha_entrenamiento::text AS fecha,
+            (id_solicitud_ia IS NOT NULL AND estado='COMPLETADO' AND NOT EXISTS (
+                SELECT 1 FROM evaluaciones_experiencia_ia ev WHERE ev.id_sesion=sesiones_entrenamiento.id_sesion
+            )) AS "evaluacionIaDisponible" FROM sesiones_entrenamiento WHERE id_usuario=? AND id_sesion=?
             """,user,id);
         var exercises=db.queryForList("""
             SELECT se.id_sesion_ejercicio AS id,id_ejercicio_planificado AS planificado,id_ejercicio_realizado AS realizado,

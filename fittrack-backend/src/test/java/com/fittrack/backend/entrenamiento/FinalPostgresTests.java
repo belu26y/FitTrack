@@ -78,6 +78,105 @@ class FinalPostgresTests {
         group=jdbc.queryForObject("SELECT id_grupo_muscular FROM grupos_musculares WHERE codigo='PECHO'",Long.class);
         equipment=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
     }
+    @Test void experienciaIaAislaConsentimientoRevisionYDuplicados() throws Exception {
+        long sesion=start(1), realizado=exercise(sesion);
+        long recomendado=jdbc.queryForObject("select id_ejercicio_planificado from sesion_ejercicios where id_sesion_ejercicio=?",Long.class,realizado);
+        write("PUT",seriesPath(sesion,realizado,1),set()).andExpect(status().isOk());
+        completarFaltantes(sesion);
+        write("PUT","/api/v1/sesiones/"+sesion+"/cierre","{\"estado\":\"COMPLETADO\"}").andExpect(status().isOk());
+        String path="/api/v1/sesiones/"+sesion+"/evaluacion-ia";
+        mvc.perform(get(path).header("Authorization",bearer)).andExpect(status().isNotFound());
+        long solicitud=jdbc.queryForObject("""
+            INSERT INTO solicitudes_rutina_ia(id_usuario,datos_entrada,estado,decision_usuario,
+                id_rutina_guardada,decision_en,fecha_finalizacion,resultado_generado)
+            SELECT id_usuario,'{}','GENERADA','GUARDADA',id_rutina_origen,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,
+                jsonb_build_object('rutina',jsonb_build_object('ejercicios',jsonb_build_array(
+                    jsonb_build_object('idEjercicio',cast(? as bigint),'nombre','Ejercicio de prueba'))),
+                    'ml',jsonb_build_object('version',repeat('a',64),'datasetSha256',repeat('b',64),'trazaRanking',
+                    jsonb_build_array(jsonb_build_object('idEjercicio',cast(? as bigint),'entradasModelo',
+                    jsonb_build_array(jsonb_build_object('OBJETIVO','FUERZA','NIVEL_EXPERIENCIA','INTERMEDIO'))))))
+            FROM sesiones_entrenamiento WHERE id_sesion=? RETURNING id_solicitud
+            """,Long.class,recomendado,recomendado,sesion);
+        jdbc.update("UPDATE sesiones_entrenamiento SET id_solicitud_ia=? WHERE id_sesion=?",solicitud,sesion);
+        mvc.perform(get(path).header("Authorization",bearer(createUser()))).andExpect(status().isNotFound());
+        mvc.perform(get(path).header("Authorization",bearer))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.registrada").value(false))
+            .andExpect(jsonPath("$.ejercicios[0].id").value(recomendado));
+        write("PUT",path,"{\"estrellas\":6,\"autorizar\":true,\"ejercicios\":{}}").andExpect(status().isBadRequest());
+        write("PUT",path,"{\"estrellas\":4,\"autorizar\":true,\"ejercicios\":{\""+recomendado+"\":\"ADECUADO\"}}")
+            .andExpect(status().isNoContent());
+        write("PUT",path,"{\"estrellas\":1,\"autorizar\":false,\"ejercicios\":{}}").andExpect(status().isNoContent());
+        assertEquals(4,jdbc.queryForObject("SELECT estrellas FROM evaluaciones_experiencia_ia WHERE id_sesion=?",Integer.class,sesion));
+        String adminPath="/api/v1/admin/experiencias-ia";
+        mvc.perform(get(adminPath).header("Authorization",bearer)).andExpect(status().isForbidden());
+        long admin=createUser();
+        jdbc.update("UPDATE usuarios SET id_rol=(SELECT id_rol FROM roles WHERE nombre='ADMINISTRADOR') WHERE id_usuario=?",admin);
+        String owner=bearer;
+        bearer=bearer(admin);
+        mvc.perform(get(adminPath).header("Authorization",bearer)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].estrellas").value(4)).andExpect(jsonPath("$[0].id_usuario").doesNotExist());
+        write("PUT",adminPath+"/"+sesion+"/"+recomendado,
+            "{\"estado\":\"ACEPTADO\",\"prioridad\":\"ALTA\",\"fundamento\":\"COMPATIBILIDAD_LIMITADA\"}")
+            .andExpect(status().isBadRequest());
+        write("PUT",adminPath+"/"+sesion+"/"+recomendado,
+            "{\"estado\":\"ACEPTADO\",\"prioridad\":\"MEDIA\",\"fundamento\":\"COMPATIBILIDAD_CON_AJUSTES\"}")
+            .andExpect(status().isNoContent());
+        bearer=owner;
+        mvc.perform(delete("/api/v1/experiencias-ia/consentimiento").header("Authorization",bearer)).andExpect(status().isNoContent());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM experiencias_ia_autorizadas WHERE id_sesion=?",Integer.class,sesion));
+        assertEquals("COMPLETADO",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,sesion));
+    }
+
+    @Test void historialSinteticoV2VerificaExtremosTiempoYBaseCero() throws Exception {
+        var ruta=java.nio.file.Path.of("../entregables/postdefensa/etapa-05/HISTORIAL-SINTETICO-V2.json");
+        var delta=new tools.jackson.databind.ObjectMapper().readTree(java.nio.file.Files.readString(ruta)).path("delta");
+        var sesiones=new HashMap<String,tools.jackson.databind.JsonNode>();
+        delta.path("sesiones").forEach(s -> sesiones.put(s.path("id").asText(),s));
+        String dashboard="/api/v1/progreso/dashboard";
+        for (String perfil:List.of("S05-01","S05-04","S05-06","S05-07","S05-09")) {
+            long cuenta=createUser();
+            long ejercicio=jdbc.queryForObject("SELECT id_ejercicio FROM ejercicios WHERE codigo_dataset=?",Long.class,
+                perfil.equals("S05-06")?"E099":"E044");
+            for (var fila:delta.path("ejecuciones")) {
+                var origen=sesiones.get(fila.path("sesion").asText());
+                if (!perfil.equals(origen.path("perfil").asText())) continue;
+                var fecha=LocalDate.parse(origen.path("fecha").asText());
+                var hora=fecha.atTime(12,0).atOffset(ZoneOffset.ofHours(-4));
+                long sesion=jdbc.queryForObject("""
+                    INSERT INTO sesiones_entrenamiento(id_usuario,fecha_entrenamiento,hora_inicio,hora_fin,
+                        estado,nombre_rutina_snapshot,zona_entrenamiento)
+                    VALUES (?,?,?,?,'COMPLETADO','Caso sintético V2','America/La_Paz') RETURNING id_sesion
+                    """,Long.class,cuenta,fecha,hora,hora.plusMinutes(10));
+                long realizado=jdbc.queryForObject("""
+                    INSERT INTO sesion_ejercicios(id_sesion,id_ejercicio_planificado,id_ejercicio_realizado,
+                        orden_ejercicio,nombre_planificado_snapshot,nombre_realizado_snapshot,series_programadas)
+                    VALUES (?,?,?,1,'Ejercicio de prueba','Ejercicio de prueba',2) RETURNING id_sesion_ejercicio
+                    """,Long.class,sesion,ejercicio,ejercicio);
+                var kg=fila.path("carga_kg");
+                var reps=fila.path("repeticiones_por_serie");
+                var tiempo=fila.path("segundos_por_serie");
+                for(int i=1;i<=fila.path("series").asInt();i++) jdbc.update("""
+                    INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,repeticiones,
+                        carga,unidad_carga,carga_kg_normalizada,duracion_segundos)
+                    VALUES (?,?,?,?,?,?,?)
+                    """,realizado,i,reps.isNull()?null:reps.asInt(),kg.isNull()?null:kg.asDouble(),
+                    kg.isNull()?null:"KG",kg.isNull()?null:kg.asDouble(),tiempo.isNull()?null:tiempo.asInt());
+            }
+            var response=mvc.perform(get(dashboard).param("periodo","HISTORICO").param("ejercicio",Long.toString(ejercicio))
+                .header("Authorization",bearer(cuenta))).andExpect(status().isOk());
+            if(perfil.equals("S05-01")) response.andExpect(jsonPath("$.comparacionHistorica.inicial.carga").value(45.0))
+                .andExpect(jsonPath("$.comparacionHistorica.actual.carga").value(80.0));
+            if(perfil.equals("S05-04")) mvc.perform(post("/api/v1/progreso/tendencias")
+                    .header("Authorization",bearer(cuenta))).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.metrica == 'CARGA')].estado",
+                    org.hamcrest.Matchers.hasItem("POSIBLE_ESTANCAMIENTO")));
+            if(perfil.equals("S05-06")) response.andExpect(jsonPath("$.comparacionHistorica.actual.duracion").value(64));
+            if(perfil.equals("S05-07")) response.andExpect(jsonPath("$.comparacionHistorica.medidas[0].diferencia").value(20.0))
+                .andExpect(jsonPath("$.comparacionHistorica.medidas[0].porcentaje").isEmpty());
+            if(perfil.equals("S05-09")) response.andExpect(jsonPath("$.comparacionHistorica.registros").value(0));
+        }
+    }
+
     @Test void rirOpcionalPreservaCeroDesconocidoYContratoAntiguo() throws Exception {
         long sesion=start(),e=exercise(sesion);String path=seriesPath(sesion,e,1);
         String normal=set();String cero=normal.substring(0,normal.length()-1)+",\"rir\":0}";
@@ -848,6 +947,18 @@ class FinalPostgresTests {
         write("PUT","/api/v1/plan-actual",plan(rutinaIa,false)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/entrenamiento-hoy").header("Authorization",bearer))
                 .andExpect(jsonPath("$.rutina.id").value(rutinaIa));
+        long sesionIa = id(write("POST","/api/v1/sesiones","{}").andExpect(status().isOk()));
+        assertEquals(larga.path("id").asLong(),jdbc.queryForObject(
+            "SELECT id_solicitud_ia FROM sesiones_entrenamiento WHERE id_sesion=?",Long.class,sesionIa));
+        assertEquals("06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",jdbc.queryForObject("""
+            SELECT resultado_generado #>> '{ml,datasetSha256}' FROM solicitudes_rutina_ia WHERE id_solicitud=?
+            """,String.class,larga.path("id").asLong()));
+        assertTrue(jdbc.queryForObject("""
+            SELECT rutina_aceptada #> '{ejercicios,0,notas}' IS NULL
+                AND jsonb_array_length(rutina_aceptada->'ejercicios')>0
+            FROM solicitudes_rutina_ia WHERE id_solicitud=?
+            """,Boolean.class,larga.path("id").asLong()));
+        write("PUT","/api/v1/sesiones/"+sesionIa+"/cierre","{\"estado\":\"CANCELADO\"}").andExpect(status().isOk());
 
         long rutinaReciente = id(write("POST","/api/v1/rutinas",routineBody().replace("\"series\":3","\"series\":6"))
                 .andExpect(status().isCreated()));

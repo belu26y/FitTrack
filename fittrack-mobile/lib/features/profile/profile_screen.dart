@@ -43,6 +43,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool photoBusy = false;
   int? saveError;
 
+  Future<void> revokeExperienceConsent() async {
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    String text(String es, String en) => english ? en : es;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(
+          text(
+            'Retirar permisos de experiencias',
+            'Withdraw experience permissions',
+          ),
+        ),
+        content: Text(
+          text(
+            'Tus permisos anteriores se retirarán para futuros usos. Tus entrenamientos seguirán guardados.',
+            'Your past permissions will be withdrawn for future use. Your workouts stay saved.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(text('Cancelar', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(text('Retirar permisos', 'Withdraw permissions')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final session = widget.model.repository.session;
+    String message;
+    try {
+      await session.authorized(
+        (token) => session.repository.api.requestJson(
+          'experiencias-ia/consentimiento',
+          method: 'DELETE',
+          accessToken: token,
+        ),
+      );
+      message = text('Permisos retirados.', 'Permissions withdrawn.');
+    } catch (_) {
+      message = text(
+        'No se pudo retirar el permiso. Intenta de nuevo.',
+        'Permission could not be withdrawn. Try again.',
+      );
+    }
+    if (mounted)
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -529,6 +582,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
+                    TextButton(
+                      onPressed: revokeExperienceConsent,
+                      child: Text(
+                        Localizations.localeOf(context).languageCode == 'en'
+                            ? 'Withdraw AI experience permissions'
+                            : 'Retirar permisos de experiencias de IA',
+                      ),
+                    ),
                     FilledButton(
                       onPressed: saving ? null : save,
                       child: Text(saving ? s.profileSaving : s.profileSave),

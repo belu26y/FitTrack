@@ -1,0 +1,252 @@
+00:00 +0: loading C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/account_link_test.dart
+00:00 +0: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/account_link_test.dart: Acepta el código y el enlace del flujo correspondiente
+00:01 +1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/catalog_inbox_test.dart: Catálogo filtrado y bandeja usan la sesión y los contratos REST
+00:01 +2: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/catalog_inbox_test.dart: Analiza una vez, distingue datos insuficientes y recarga la bandeja
+00:03 +3: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/catalog_inbox_test.dart: Analiza una vez, distingue datos insuficientes y recarga la bandeja
+00:03 +4: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/catalog_inbox_test.dart: Analiza una vez, distingue datos insuficientes y recarga la bandeja
+00:03 +5: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:04 +5: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart: Evaluación voluntaria: omisión, consentimiento explícito y reintento
+══╡ EXCEPTION CAUGHT BY WIDGETS ╞═══════════════════════════════════════════════════════════════════
+The following message was thrown:
+Warning: This application's locale, es, is not supported by all of its localization delegates.
+
+• A MaterialLocalizations delegate that supports the es locale was not found.
+• A CupertinoLocalizations delegate that supports the es locale was not found.
+
+The declared supported locales for this app are: en, es
+
+See https://flutter.dev/to/internationalization/ for more information about configuring an app's
+locale, supportedLocales, and localizationsDelegates parameters.
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY WIDGETS LIBRARY ╞═══════════════════════════════════════════════════════════
+The following assertion was thrown building DropdownButton<String>(dirty, dependencies:
+[_LocalizationsScope-[GlobalKey#bea9a]], state: _DropdownButtonState<String>#095b9):
+No MaterialLocalizations found.
+DropdownButton<String> widgets require MaterialLocalizations to be provided by a Localizations
+widget ancestor.
+The material library uses Localizations to generate messages, labels, and abbreviations.
+To introduce a MaterialLocalizations, either use a MaterialApp at the root of your application to
+include them automatically, or add a Localization widget with a MaterialLocalizations delegate.
+The specific widget that could not find a MaterialLocalizations ancestor was:
+  DropdownButton<String>
+The ancestors of this widget were:
+  ...
+  DropdownButtonHideUnderline
+  Semantics
+  _FocusInheritedScope
+  Focus
+  Semantics
+  ...
+
+The relevant error-causing widget was:
+  DropdownButton<String>
+  DropdownButton:file:///C:/Users/Yara/AppData/Local/Pub/Cache/hosted/pub.dev/material_ui-1.11.0/lib/src/dropdown.dart:1988:23
+
+When the exception was thrown, this was the stack:
+#0      debugCheckHasMaterialLocalizations.<anonymous closure> (package:material_ui/src/debug.dart:97:7)
+#1      debugCheckHasMaterialLocalizations (package:material_ui/src/debug.dart:117:4)
+#2      _DropdownButtonState.build (package:material_ui/src/dropdown.dart:1613:12)
+#3      StatefulElement.build (package:flutter/src/widgets/framework.dart:5949:27)
+#4      ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5835:15)
+#5      StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:6000:11)
+#6      Element.rebuild (package:flutter/src/widgets/framework.dart:5547:7)
+#7      ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5817:5)
+#8      StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5991:11)
+#9      ComponentElement.mount (package:flutter/src/widgets/framework.dart:5811:5)
+...     Normal element mounting (35 frames)
+#44     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4605:20)
+#45     MultiChildRenderObjectElement.inflateWidget (package:flutter/src/widgets/framework.dart:7288:36)
+#46     Element.updateChild (package:flutter/src/widgets/framework.dart:4077:18)
+#47     Element.updateChildren (package:flutter/src/widgets/framework.dart:4273:32)
+#48     MultiChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7318:17)
+#49     Element.updateChild (package:flutter/src/widgets/framework.dart:4055:15)
+#50     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5859:16)
+#51     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:6000:11)
+#52     Element.rebuild (package:flutter/src/widgets/framework.dart:5547:7)
+#53     BuildScope._tryRebuild (package:flutter/src/widgets/framework.dart:2768:15)
+#54     BuildScope._flushDirtyElements (package:flutter/src/widgets/framework.dart:2825:11)
+#55     BuildOwner.buildScope (package:flutter/src/widgets/framework.dart:3129:18)
+#56     AutomatedTestWidgetsFlutterBinding.drawFrame (package:flutter_test/src/binding.dart:2540:19)
+#57     RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:558:5)
+#58     SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1433:15)
+#59     SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1348:9)
+#60     AutomatedTestWidgetsFlutterBinding.pump.<anonymous closure> (package:flutter_test/src/binding.dart:2369:9)
+#62     TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#63     AutomatedTestWidgetsFlutterBinding.pump (package:flutter_test/src/binding.dart:2358:27)
+#64     WidgetTester.pumpAndSettle.<anonymous closure> (package:flutter_test/src/widget_tester.dart:719:23)
+#66     TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#67     WidgetTester.pumpAndSettle (package:flutter_test/src/widget_tester.dart:712:27)
+#68     main.<anonymous closure>.open (file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart:102:22)
+<asynchronous suspension>
+#69     main.<anonymous closure> (file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart:105:7)
+<asynchronous suspension>
+#70     testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#71     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 3 frames from dart:async and package:stack_trace)
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+
+Warning: A call to tap() with finder "Found 1 widget with text "Omitir por ahora": [
+  Text("Omitir por ahora", dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(144.8, 100504.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+Indeed, Offset(144.8, 100504.0) is outside the bounds of the root of the render tree, Size(430.0, 830.0).
+The finder corresponds to this RenderBox: RenderParagraph#88021 relayoutBoundary=up25
+The hit test result at that offset is: HitTestResult(HitTestEntry<HitTestTarget>#af518(_ReusableRenderView#ef722), HitTestEntry<HitTestTarget>#e498c(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2164:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1946:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1079:7)
+#3      main.<anonymous closure> (file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart:106:20)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+══╡ EXCEPTION CAUGHT BY WIDGETS ╞═══════════════════════════════════════════════════════════════════
+The following message was thrown:
+Warning: This application's locale, es, is not supported by all of its localization delegates.
+
+• A MaterialLocalizations delegate that supports the es locale was not found.
+• A CupertinoLocalizations delegate that supports the es locale was not found.
+
+The declared supported locales for this app are: en, es
+
+See https://flutter.dev/to/internationalization/ for more information about configuring an app's
+locale, supportedLocales, and localizationsDelegates parameters.
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY WIDGETS LIBRARY ╞═══════════════════════════════════════════════════════════
+The following assertion was thrown building DropdownButton<String>(dirty, dependencies:
+[_LocalizationsScope-[GlobalKey#5b639]], state: _DropdownButtonState<String>#1c0ad):
+No MaterialLocalizations found.
+DropdownButton<String> widgets require MaterialLocalizations to be provided by a Localizations
+widget ancestor.
+The material library uses Localizations to generate messages, labels, and abbreviations.
+To introduce a MaterialLocalizations, either use a MaterialApp at the root of your application to
+include them automatically, or add a Localization widget with a MaterialLocalizations delegate.
+The specific widget that could not find a MaterialLocalizations ancestor was:
+  DropdownButton<String>
+The ancestors of this widget were:
+  ...
+  DropdownButtonHideUnderline
+  Semantics
+  _FocusInheritedScope
+  Focus
+  Semantics
+  ...
+
+The relevant error-causing widget was:
+  DropdownButton<String>
+  DropdownButton:file:///C:/Users/Yara/AppData/Local/Pub/Cache/hosted/pub.dev/material_ui-1.11.0/lib/src/dropdown.dart:1988:23
+
+When the exception was thrown, this was the stack:
+#0      debugCheckHasMaterialLocalizations.<anonymous closure> (package:material_ui/src/debug.dart:97:7)
+#1      debugCheckHasMaterialLocalizations (package:material_ui/src/debug.dart:117:4)
+#2      _DropdownButtonState.build (package:material_ui/src/dropdown.dart:1613:12)
+#3      StatefulElement.build (package:flutter/src/widgets/framework.dart:5949:27)
+#4      ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5835:15)
+#5      StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:6000:11)
+#6      Element.rebuild (package:flutter/src/widgets/framework.dart:5547:7)
+#7      ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5817:5)
+#8      StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5991:11)
+#9      ComponentElement.mount (package:flutter/src/widgets/framework.dart:5811:5)
+...     Normal element mounting (35 frames)
+#44     Element.inflateWidget (package:flutter/src/widgets/framework.dart:4605:20)
+#45     MultiChildRenderObjectElement.inflateWidget (package:flutter/src/widgets/framework.dart:7288:36)
+#46     Element.updateChild (package:flutter/src/widgets/framework.dart:4077:18)
+#47     Element.updateChildren (package:flutter/src/widgets/framework.dart:4273:32)
+#48     MultiChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7318:17)
+#49     Element.updateChild (package:flutter/src/widgets/framework.dart:4055:15)
+#50     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5859:16)
+#51     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:6000:11)
+#52     Element.rebuild (package:flutter/src/widgets/framework.dart:5547:7)
+#53     BuildScope._tryRebuild (package:flutter/src/widgets/framework.dart:2768:15)
+#54     BuildScope._flushDirtyElements (package:flutter/src/widgets/framework.dart:2825:11)
+#55     BuildOwner.buildScope (package:flutter/src/widgets/framework.dart:3129:18)
+#56     AutomatedTestWidgetsFlutterBinding.drawFrame (package:flutter_test/src/binding.dart:2540:19)
+#57     RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:558:5)
+#58     SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1433:15)
+#59     SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1348:9)
+#60     AutomatedTestWidgetsFlutterBinding.pump.<anonymous closure> (package:flutter_test/src/binding.dart:2369:9)
+#62     TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#63     AutomatedTestWidgetsFlutterBinding.pump (package:flutter_test/src/binding.dart:2358:27)
+#64     WidgetTester.pumpAndSettle.<anonymous closure> (package:flutter_test/src/widget_tester.dart:719:23)
+#66     TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#67     WidgetTester.pumpAndSettle (package:flutter_test/src/widget_tester.dart:712:27)
+#68     main.<anonymous closure>.open (file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart:102:22)
+<asynchronous suspension>
+#69     main.<anonymous closure> (file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart:109:7)
+<asynchronous suspension>
+#70     testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#71     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 3 frames from dart:async and package:stack_trace)
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following TestFailure was thrown running a test:
+Expected: exactly one matching candidate
+  Actual: _TextWidgetFinder:<Found 0 widgets with text "Press de banca → Press en máquina": []>
+   Which: means none were found but one was expected
+
+When the exception was thrown, this was the stack:
+#4      main.<anonymous closure> (file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart:110:7)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided one frame from package:stack_trace)
+
+This was caught by the test expectation on the following line:
+  file:///C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart line 110
+The test description was:
+  Evaluación voluntaria: omisión, consentimiento explícito y reintento
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following message was thrown:
+Multiple exceptions (5) were detected during the running of the current test, and at least one was
+unexpected.
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:04 +5 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:04 +5 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart: Evaluación voluntaria: omisión, consentimiento explícito y reintento [E]
+  Test failed. See exception logs above.
+  The test description was: Evaluación voluntaria: omisión, consentimiento explícito y reintento
+  
+00:04 +6 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:05 +7 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:05 +8 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:05 +9 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:06 +10 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:06 +11 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/exercises_widget_test.dart: Catálogo y creación con HTTP 201
+00:06 +12 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/training_preferences_test.dart: Saves shared preferences and preserves exercise declarations
+00:06 +13 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:06 +14 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:06 +15 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:07 +16 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:07 +17 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:08 +18 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:08 +19 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:08 +20 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/stability_test.dart: Recarga al volver, conserva series sin red y recupera al reabrir
+00:08 +21 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: Rutas privadas, credenciales incorrectas, acceso y salida
+00:08 +22 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: Rutas privadas, credenciales incorrectas, acceso y salida
+00:08 +23 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: Rutas privadas, credenciales incorrectas, acceso y salida
+00:09 +24 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: Rutas privadas, credenciales incorrectas, acceso y salida
+00:10 +25 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart: IA muestra y respeta aviso INCOMPLETO
+00:10 +26 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: Perfil incompleto, conflicto y guardado actualizan Inicio
+00:12 +27 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: Restaura, deduplica renovación y elimina credenciales al expirar
+00:12 +28 -1: C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/widget_test.dart: El tema y el idioma cambian y sobreviven al reinicio
+00:13 +29 -1: Some tests failed.
+
+Failing tests:
+  C:/Users/Yara/AppData/Local/Temp/fittrack-etapa05-10642610cd014b6f8731f8942fdd8ae5/test/progress_ai_test.dart: Evaluación voluntaria: omisión, consentimiento explícito y reintento

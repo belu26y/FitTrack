@@ -453,7 +453,7 @@ it('shows and updates only the authenticated admin profile', async () => {
   })
   const wrapper = mount(AdminView, { global: ctx.global }); wrappers.push(wrapper); await flushPromises()
   expect(wrapper.findAll('.admin-nav a').map(item => new URL(item.attributes('href')!, 'https://example.test').searchParams.get('seccion')))
-    .toEqual([null, 'usuarios', 'perfil', 'catalogo', 'ayuda', 'sistema', 'actividad'])
+    .toEqual([null, 'usuarios', 'perfil', 'catalogo', 'ayuda', 'sistema', 'actividad', 'retroalimentacion'])
   expect(wrapper.text()).not.toContain('Gestionar administradores')
   expect((wrapper.get('#admin-profile-name').element as HTMLInputElement).value).toBe('Nombre de prueba')
   await wrapper.get('#admin-profile-name').setValue('Nuevo nombre')

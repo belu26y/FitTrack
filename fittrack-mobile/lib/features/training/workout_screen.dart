@@ -11,6 +11,7 @@ import '../home/evolution_screen.dart';
 import 'routines_screen.dart';
 import '../catalog/exercises.dart';
 import 'training_repository.dart';
+import 'experience_feedback.dart';
 
 class WorkoutScreen extends StatefulWidget {
   const WorkoutScreen(
@@ -554,6 +555,12 @@ class _WorkoutScreenState extends State<WorkoutScreen>
                     onPressed: widget.onHome,
                     child: Text(s.trainfinal_goHome),
                   ),
+                  if (current['evaluacionIaDisponible'] == true)
+                    ExperienceFeedback(
+                      widget.repository,
+                      current['id'] as int,
+                      key: ValueKey(current['id']),
+                    ),
                   if (state == 'COMPLETADO' &&
                       widget.repository.session.user != null)
                     TextButton(
