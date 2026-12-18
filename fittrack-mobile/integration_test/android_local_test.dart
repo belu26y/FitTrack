@@ -42,14 +42,14 @@ void main() {
       await Scrollable.ensureVisible(tester.element(submit), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(submit);
-      final logout = find.widgetWithText(OutlinedButton, s.logout);
-      await visible(logout);
+      final shell = find.byType(DrawerButton);
+      await visible(shell);
 
       // Recreate the app so secure storage restores the real refresh session.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       await tester.pumpWidget(const FittrackApp());
-      await visible(logout);
+      await visible(shell);
 
       Future<void> reveal(Finder target) async {
         await tester.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
         await visible(find.text(s.iaResult));
         await visible(find.text(s.iaUsedHeightRange));
         debugPrint('Android IA: propuesta de un único objetivo visible');
-        final edit = find.widgetWithText(FilledButton, s.trainround_editSet);
+        final edit = find.widgetWithText(FilledButton, s.iaReviewAndSave);
         await reveal(edit);
         await tester.tap(edit);
         final name = selectMass
@@ -123,7 +123,16 @@ void main() {
         await reveal(save);
         await tester.tap(save);
         await visible(openAi);
-        await reveal(find.text(name));
+        final savedRoutine = find.byWidgetPredicate(
+          (widget) =>
+              widget is DropdownButton<int> &&
+              widget.items?.any(
+                    (item) =>
+                        item.child is Text && (item.child as Text).data == name,
+                  ) ==
+                  true,
+        );
+        await visible(savedRoutine);
         debugPrint('Android IA: rutina guardada: $name');
       }
 
@@ -232,16 +241,37 @@ void main() {
       await visible(find.text(s.trainflow_done));
       debugPrint('Android: sesión parcial retomada y completada');
 
+      await tapButton(TextButton, 'Rate routine (optional)');
+      final stars = find.byTooltip('4 out of 5 stars');
+      await visible(stars);
+      await reveal(stars);
+      await tester.tap(stars);
+      final consent = find.widgetWithText(
+        CheckboxListTile,
+        'I agree to let FITTRACK use this experience without direct identifiers to improve future models.',
+      );
+      await reveal(consent);
+      expect(tester.widget<CheckboxListTile>(consent).value, isFalse);
+      await tester.tap(consent);
+      await tapButton(FilledButton, 'Send feedback');
+      await visible(find.text('Thank you for your feedback.'));
+
       await tester.tap(find.text(s.progress).last);
       await visible(find.text(s.progressLatest));
       debugPrint('Android: sesión guardada visible en historial');
+      if (const bool.fromEnvironment('FITTRACK_TEST_EXPERIENCE_ONLY')) return;
 
       final screen = find.byType(AlertDialog);
       Future<AppLocalizations> setPreferences(String language) async {
-        final preferences = find.byTooltip(
-          AppLocalizations.of(tester.element(find.byType(Scaffold).first))!
-              .settings,
+        final labelsBefore = AppLocalizations.of(
+          tester.element(find.byType(Scaffold).first),
+        )!;
+        await tester.tap(shell);
+        final preferences = find.widgetWithText(
+          ListTile,
+          labelsBefore.settings,
         );
+        await visible(preferences);
         await tester.tap(preferences);
         await tester.pumpAndSettle();
         await tester.tap(find.text(language.toUpperCase()));
@@ -260,12 +290,7 @@ void main() {
         return labels;
       }
 
-      final inbox = find.ancestor(
-        of: find.textContaining(
-          RegExp('^${RegExp.escape(s.notifications)}(?: \\([0-9]+\\))?\$'),
-        ),
-        matching: find.byType(TextButton),
-      );
+      final inbox = find.byTooltip(s.notifications);
       await tester.tap(inbox);
       await visible(find.text(s.periodRecoveryPreference));
 
@@ -299,18 +324,21 @@ void main() {
       }
       expect(tester.widget<SwitchListTile>(recovery).value, isFalse);
       await tapButton(TextButton, s.catalogfinal_readAll);
-      final zeroUnread = find.widgetWithText(TextButton, s.notifications);
+      final zeroUnread = find.descendant(
+        of: inbox,
+        matching: find.byType(Badge),
+      );
       await visible(zeroUnread);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       await tester.pumpWidget(const FittrackApp());
-      await visible(logout);
+      await visible(shell);
       await tester.tap(inbox);
       await summaries(s);
       await visible(recovery);
       expect(find.text(s.periodRecoveryTitle), findsOneWidget);
       expect(tester.widget<SwitchListTile>(recovery).value, isFalse);
-      expect(zeroUnread, findsOneWidget);
+      expect(tester.widget<Badge>(zeroUnread).isLabelVisible, isFalse);
       debugPrint(
         'Android: resúmenes ES/EN, lectura y recuperación persistidos',
       );
@@ -343,7 +371,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       await tester.pumpWidget(const FittrackApp());
-      await visible(logout);
+      await visible(shell);
       await tapButton(TextButton, s.flowEditProfile);
       for (final (label, value) in [
         (s.profilefields_nombre, 'QA Perfil'),
@@ -384,7 +412,9 @@ void main() {
       debugPrint(
         'Android: preferencia de equipo guardada en Spring y recuperada al reabrir',
       );
-      await reveal(logout);
+      await tester.tap(shell);
+      final logout = find.widgetWithText(ListTile, s.logout);
+      await visible(logout);
       await tester.tap(logout);
       await visible(emailField);
 
@@ -396,7 +426,7 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await tapButton(FilledButton, s.submit);
-      await visible(logout);
+      await visible(shell);
 
       for (final language in ['en', 'es']) {
         final labels = await setPreferences(language);

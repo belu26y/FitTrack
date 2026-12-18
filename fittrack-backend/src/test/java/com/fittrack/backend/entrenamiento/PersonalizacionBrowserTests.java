@@ -150,6 +150,24 @@ class PersonalizacionBrowserTests {
         long segundos = System.getenv("FITTRACK_ANDROID_SERIAL") == null ? 180 : 360;
         try { assertTrue(process.waitFor(segundos,TimeUnit.SECONDS),"Browser/Android timeout");assertEquals(0,process.exitValue(),Files.readString(output.resolve("browser.log"))); }
         finally { if(process.isAlive())process.destroyForcibly();Files.deleteIfExists(output.resolve("runtime.json")); }
+        if ("true".equals(System.getenv("FITTRACK_ANDROID_EXPERIENCE_QA"))) {
+            long session = jdbc.queryForObject("""
+                SELECT id_sesion FROM evaluaciones_experiencia_ia e JOIN sesiones_entrenamiento s USING(id_sesion)
+                WHERE s.id_usuario=? AND s.estado='COMPLETADO' AND s.id_solicitud_ia IS NOT NULL
+                  AND e.estrellas=4 AND e.autorizada_en IS NOT NULL AND e.revocada_en IS NULL
+                """, Long.class, id);
+            long admin=user();
+            jdbc.update("UPDATE usuarios SET id_rol=(SELECT id_rol FROM roles WHERE nombre='ADMINISTRADOR') WHERE id_usuario=?",admin);
+            var request=java.net.http.HttpRequest.newBuilder(java.net.URI.create(API+"/api/v1/admin/experiencias-ia"))
+                .header("Authorization","Bearer "+identity(admin).get("accessToken")).GET().build();
+            var response=java.net.http.HttpClient.newHttpClient().send(request,java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertEquals(200,response.statusCode());
+            var rows=new tools.jackson.databind.ObjectMapper().readTree(response.body());
+            assertTrue(java.util.stream.StreamSupport.stream(rows.spliterator(),false)
+                .anyMatch(row -> row.path("id_sesion").asLong()==session && row.path("estrellas").asInt()==4
+                    && !row.has("id_usuario")));
+            return;
+        }
         if (!avisos.isEmpty()) {
             assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM sesiones_entrenamiento WHERE id_usuario=?",Integer.class,avisos.get("persona")));
             assertEquals("PENDIENTE_COMPLETAR",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,avisos.get("pendiente")));

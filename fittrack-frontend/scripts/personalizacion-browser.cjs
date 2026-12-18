@@ -49,6 +49,7 @@ async function run() {
           '--dart-define=FITTRACK_TEST_EMAIL=' + correo,
           '--dart-define=FITTRACK_TEST_NOTICE_EMAIL=' + noticeEmail,
           '--dart-define=FITTRACK_TEST_PASSWORD=' + contrasena,
+          '--dart-define=FITTRACK_TEST_EXPERIENCE_ONLY=' + (process.env.FITTRACK_ANDROID_EXPERIENCE_QA === 'true'),
         ], { cwd: process.env.FITTRACK_ANDROID_FLUTTER_PROJECT,
           env: { ...process.env, FLUTTER_ROOT: sdk }, windowsHide: true, stdio: 'inherit' });
         await new Promise((resolve, reject) => {
