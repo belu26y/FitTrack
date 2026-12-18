@@ -1,0 +1,23 @@
+       caso        nivel           objetivo  iniciales  tras_filtro_backend_simulado  elegibles                                                            hibrido                              referencia       cambio
+          A PRINCIPIANTE        HIPERTROFIA       15.0                           4.0        4.0                                                        49|51|50|54                             49|51|50|54      ninguno
+          B   INTERMEDIO        HIPERTROFIA       15.0                          15.0       12.0                                                        44|52|46|47                             44|51|46|47    seleccion
+          C     AVANZADO        HIPERTROFIA       15.0                          15.0       15.0                                                        44|56|52|46                             44|56|51|45    seleccion
+         D1 PRINCIPIANTE        HIPERTROFIA       15.0                          15.0        4.0                                                        49|51|50|54                             49|51|50|54      ninguno
+         D2   INTERMEDIO        HIPERTROFIA       15.0                          15.0       12.0                                                        44|52|46|47                             44|51|46|47    seleccion
+         E1   INTERMEDIO        HIPERTROFIA       15.0                           4.0        4.0                                                        54|51|49|50                             49|51|50|54        orden
+         E2   INTERMEDIO        HIPERTROFIA       15.0                           6.0        5.0                                                        44|46|55|54                             44|46|54|55        orden
+         F1   INTERMEDIO        HIPERTROFIA       15.0                          14.0       11.0                                                        46|52|47|48                             46|51|47|48    seleccion
+         F2   INTERMEDIO        HIPERTROFIA       15.0                           0.0        0.0                                                                                                                 ninguno
+          I   INTERMEDIO MANTENER_ACTIVIDAD       15.0                          15.0       12.0                                                        44|51|46|47                             44|51|46|47      ninguno
+B-historial                             NaN        NaN                           NaN        NaN         Historial propio: cambia grupos y aparece TRABAJO_RECIENTE Historial ajeno: días y motivos iguales regla Spring
+  F-backend                             NaN        NaN                           NaN        NaN Sin alternativas compatibles: HTTP 422, no se omite la restricción                     Restricción vigente regla Spring
+          G   INTERMEDIO                NaN        NaN                           NaN        NaN   INSUFICIENTE; configuración o reps contradictorias se distinguen             Tres registros de una fecha regla Spring
+          H   INTERMEDIO                NaN        NaN                           NaN        NaN               Con 9 registros comparables: 3 series y 10 reps máx.  Sin historial: 2 series y 12 reps máx. regla Spring
+                  f1        sd  minimo  maximo  runs
+porcentaje                                          
+10          0.797076  0.100017      54      63    10
+20          0.891392  0.066800     117     117    10
+40          0.913100  0.053871     225     234    10
+60          0.949181  0.048047     342     351    10
+80          0.951773  0.047570     459     468    10
+100         0.954479  0.045793     576     585    10

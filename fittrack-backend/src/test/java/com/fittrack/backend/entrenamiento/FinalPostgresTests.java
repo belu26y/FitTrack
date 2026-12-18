@@ -118,13 +118,43 @@ class FinalPostgresTests {
         write("PUT",adminPath+"/"+sesion+"/"+recomendado,
             "{\"estado\":\"ACEPTADO\",\"prioridad\":\"ALTA\",\"fundamento\":\"COMPATIBILIDAD_LIMITADA\"}")
             .andExpect(status().isBadRequest());
-        write("PUT",adminPath+"/"+sesion+"/"+recomendado,
-            "{\"estado\":\"ACEPTADO\",\"prioridad\":\"MEDIA\",\"fundamento\":\"COMPATIBILIDAD_CON_AJUSTES\"}")
-            .andExpect(status().isNoContent());
+        String revision="{\"estado\":\"ACEPTADO\",\"prioridad\":\"MEDIA\",\"fundamento\":\"COMPATIBILIDAD_CON_AJUSTES\"}";
+        write("PUT",adminPath+"/"+sesion+"/"+recomendado,revision).andExpect(status().isUnprocessableContent());
+        jdbc.update("""
+            UPDATE solicitudes_rutina_ia SET resultado_generado = resultado_generado || jsonb_build_object(
+              'ml', resultado_generado->'ml' || jsonb_build_object(
+                'version','dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f',
+                'datasetSha256','06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd',
+                'trazaRanking',jsonb_build_array(jsonb_build_object('idEjercicio',cast(? as bigint),'entradasModelo',
+                  '[{"OBJETIVO":"FUERZA","NIVEL_EXPERIENCIA":"INTERMEDIO","GRUPO_MUSCULAR":"PECHO","TIPO_EJERCICIO":"COMPUESTO",
+                     "DIFICULTAD_EJERCICIO":"INTERMEDIA","PATRON_MOVIMIENTO":"EMPUJE_HORIZONTAL","MODALIDAD":"PESO_LIBRE",
+                     "LATERALIDAD":"BILATERAL","DEMANDA_ESTABILIDAD":"MEDIA"}]'::jsonb)))) WHERE id_solicitud=?
+            """,recomendado,solicitud);
+        jdbc.update("""
+            UPDATE solicitudes_rutina_ia SET resultado_generado=jsonb_set(resultado_generado,
+                '{ml,trazaRanking,0,entradasModelo,0,DEMANDA_ESTABILIDAD}',to_jsonb(chr(9)||'MEDIA')) WHERE id_solicitud=?
+            """,solicitud);
+        write("PUT",adminPath+"/"+sesion+"/"+recomendado,revision).andExpect(status().isNoContent());
+        guardarFixtureExperimental(sesion,"AUTORIZADA");
         bearer=owner;
         mvc.perform(delete("/api/v1/experiencias-ia/consentimiento").header("Authorization",bearer)).andExpect(status().isNoContent());
         assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM experiencias_ia_autorizadas WHERE id_sesion=?",Integer.class,sesion));
+        guardarFixtureExperimental(sesion,"REVOCADA");
         assertEquals("COMPLETADO",jdbc.queryForObject("SELECT estado FROM sesiones_entrenamiento WHERE id_sesion=?",String.class,sesion));
+    }
+
+    private void guardarFixtureExperimental(long sesion,String estado) throws java.io.IOException {
+        var directorio=System.getenv("FITTRACK_ETAPA6_EVIDENCIA");
+        if(directorio==null) return;
+        String payload=jdbc.queryForObject("""
+            SELECT coalesce(jsonb_agg(to_jsonb(e)),'[]')::text FROM (
+                SELECT id_sesion,id_usuario,id_solicitud,id_recomendado,modelo,dataset,predictores,
+                    ejecucion,estrellas,valor,revision,prioridad,fundamento,series_registradas,
+                    true AS autorizado,false AS revocado
+                FROM experiencias_ia_autorizadas WHERE id_sesion=?
+            ) e
+            """,String.class,sesion);
+        java.nio.file.Files.writeString(java.nio.file.Path.of(directorio,"FIXTURE-SPRING-"+estado+".json"),payload);
     }
 
     @Test void historialSinteticoV2VerificaExtremosTiempoYBaseCero() throws Exception {

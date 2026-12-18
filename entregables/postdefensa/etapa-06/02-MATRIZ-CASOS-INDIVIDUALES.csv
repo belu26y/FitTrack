@@ -1,0 +1,15 @@
+caso,nivel,objetivo,iniciales,tras_filtro_backend_simulado,elegibles,hibrido,referencia,cambio,minutos,explicacion_comprobable,alcance
+A,PRINCIPIANTE,HIPERTROFIA,15,4,4,49|51|50|54,49|51|50|54,ninguno,22,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+B,INTERMEDIO,HIPERTROFIA,15,15,12,44|52|46|47,44|51|46|47,seleccion,29,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+C,AVANZADO,HIPERTROFIA,15,15,15,44|56|52|46,44|56|51|45,seleccion,29,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+D1,PRINCIPIANTE,HIPERTROFIA,15,15,4,49|51|50|54,49|51|50|54,ninguno,22,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+D2,INTERMEDIO,HIPERTROFIA,15,15,12,44|52|46|47,44|51|46|47,seleccion,29,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+E1,INTERMEDIO,HIPERTROFIA,15,4,4,54|51|49|50,49|51|50|54,orden,29,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+E2,INTERMEDIO,HIPERTROFIA,15,6,5,44|46|55|54,44|46|54|55,orden,29,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+F1,INTERMEDIO,HIPERTROFIA,15,14,11,46|52|47|48,46|51|47|48,seleccion,29,prioridad registrada en traza,FastAPI en proceso; historial no entra a este contrato
+F2,INTERMEDIO,HIPERTROFIA,15,0,0,,,ninguno,0,reglas sin votos RF,FastAPI en proceso; historial no entra a este contrato
+I,INTERMEDIO,MANTENER_ACTIVIDAD,15,15,12,44|51|46|47,44|51|46|47,ninguno,31,reglas sin votos RF,FastAPI en proceso; historial no entra a este contrato
+B-historial,,,,,,Historial propio: cambia grupos y aparece TRABAJO_RECIENTE,Historial ajeno: días y motivos iguales,regla Spring,,motivos de aplicación y estado de historial,FinalPostgresTests#jornadaAutomaticaConModeloRealRespetaHistorialTiempoYAislamiento
+F-backend,,,,,,"Sin alternativas compatibles: HTTP 422, no se omite la restricción",Restricción vigente,regla Spring,,motivos de aplicación y estado de historial,FinalPostgresTests#evaluacionCambiaRutinaRealYNoSeOmiteSiNoQuedanCandidatos
+G,INTERMEDIO,,,,,INSUFICIENTE; configuración o reps contradictorias se distinguen,Tres registros de una fecha,regla Spring,,motivos de aplicación y estado de historial,DosificacionJornadaTests#historialInsuficienteYContradictorioSeDistingue
+H,INTERMEDIO,,,,,Con 9 registros comparables: 3 series y 10 reps máx.,Sin historial: 2 series y 12 reps máx.,regla Spring,,motivos de aplicación y estado de historial,DosificacionJornadaTests#historialConsistenteModificaSeriesYRepeticiones

@@ -43,6 +43,16 @@ public class ExperienciaIaController {
           ON p.id_solicitud=s.id_solicitud_ia AND p.id_usuario=s.id_usuario
         WHERE s.id_sesion=? AND s.id_usuario=? AND s.estado='COMPLETADO'
         """;
+    private static final String ETIQUETABLE = """
+        CASE WHEN jsonb_typeof(predictores)='object' THEN
+          jsonb_exists_all(predictores, ARRAY['OBJETIVO','NIVEL_EXPERIENCIA','GRUPO_MUSCULAR',
+            'TIPO_EJERCICIO','DIFICULTAD_EJERCICIO','PATRON_MOVIMIENTO','MODALIDAD','LATERALIDAD','DEMANDA_ESTABILIDAD'])
+          AND (SELECT count(*)=9 AND bool_and(jsonb_typeof(value)='string'
+            AND regexp_replace(value #>> '{}','^[[:space:]]+|[[:space:]]+$','','g') ~ '^[A-Z][A-Z0-9_]*$')
+            FROM jsonb_each(predictores))
+          AND modelo ~ '^[a-f0-9]{64}$' AND dataset ~ '^[a-f0-9]{64}$' AND ejecucion='REALIZADO'
+        ELSE false END
+        """;
 
     private final JdbcTemplate db;
     private final ObjectMapper json;
@@ -117,8 +127,8 @@ public class ExperienciaIaController {
         return db.queryForList("""
             SELECT id_sesion,id_recomendado,recomendada_en,ejercicio,modelo,dataset,ejecucion,id_realizado,
                    predictores->>'OBJETIVO' AS objetivo,predictores->>'NIVEL_EXPERIENCIA' AS nivel,
-                   (predictores IS NOT NULL AND modelo ~ '^[a-f0-9]{64}$' AND dataset ~ '^[a-f0-9]{64}$'
-                     AND ejecucion='REALIZADO') AS etiquetable,
+            """ + ETIQUETABLE + """
+                   AS etiquetable,
                    dosis_original,dosis_planificada,series_registradas,conservado_al_guardar,estrellas,valor,revision,prioridad,fundamento
             FROM experiencias_ia_autorizadas
             ORDER BY id_sesion DESC,id_recomendado LIMIT 30 OFFSET ?
@@ -134,8 +144,9 @@ public class ExperienciaIaController {
         if (db.queryForList("SELECT id_sesion FROM evaluaciones_experiencia_ia WHERE id_sesion=? FOR UPDATE",sesion).isEmpty())
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var disponible = db.queryForList("""
-            SELECT (predictores IS NOT NULL AND modelo ~ '^[a-f0-9]{64}$' AND dataset ~ '^[a-f0-9]{64}$'
-                AND ejecucion='REALIZADO') AS etiquetable
+            SELECT
+            """ + ETIQUETABLE + """
+            AS etiquetable
             FROM experiencias_ia_autorizadas WHERE id_sesion=? AND id_recomendado=?
             """,sesion,ejercicio);
         if (disponible.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);

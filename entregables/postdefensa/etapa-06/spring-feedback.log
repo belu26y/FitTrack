@@ -1,0 +1,143 @@
+[INFO] Scanning for projects...
+[INFO] Loaded 24813 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------------< com.fittrack:fittrack-backend >--------------------
+[INFO] Building FitTrack Backend 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24813 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ fittrack-backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 40 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ fittrack-backend ---
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 117 source files with javac [debug parameters release 21] to target\classes
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/main/java/com/fittrack/backend/ejercicios/ImagenController.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/main/java/com/fittrack/backend/ejercicios/ImagenController.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ fittrack-backend ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ fittrack-backend ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 42 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/test/java/com/fittrack/backend/entrenamiento/DemostracionIndividualTests.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/test/java/com/fittrack/backend/entrenamiento/DemostracionIndividualTests.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ fittrack-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.fittrack.backend.entrenamiento.FinalPostgresTests
+01:44:00.128 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.fittrack.backend.entrenamiento.FinalPostgresTests]: FinalPostgresTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+01:44:00.430 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.fittrack.backend.FitTrackBackendApplication for test class com.fittrack.backend.entrenamiento.FinalPostgresTests
+01:44:00.581 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.fittrack.backend.entrenamiento.FinalPostgresTests]: FinalPostgresTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+01:44:00.583 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.fittrack.backend.FitTrackBackendApplication for test class com.fittrack.backend.entrenamiento.FinalPostgresTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-18T01:44:01.816-04:00  INFO 22640 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:44:01.950-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.database.base.Schema   : Creating schema "final_test_6c97533e53334943b6b8a0d008686407" ...
+2026-12-18T01:44:01.958-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "final_test_6c97533e53334943b6b8a0d008686407"."flyway_schema_history" ...
+2026-12-18T01:44:02.101-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_6c97533e53334943b6b8a0d008686407": null
+2026-12-18T01:44:02.143-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "1 - usuarios y catalogo base"
+2026-12-18T01:44:02.247-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "2 - rutinas y planificacion"
+2026-12-18T01:44:02.324-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "3 - entrenamientos e historial"
+2026-12-18T01:44:02.422-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "4 - analisis retroalimentacion notificaciones"
+2026-12-18T01:44:02.525-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "5 - solicitudes rutina ia"
+2026-12-18T01:44:02.563-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "6 - roles iniciales"
+2026-12-18T01:44:02.596-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "7 - seguridad cuenta y verificacion correo"
+2026-12-18T01:44:02.631-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "8 - identidades federadas google"
+2026-12-18T01:44:02.657-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "9 - recuperacion contrasena"
+2026-12-18T01:44:02.691-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "10 - perfil y onboarding"
+2026-12-18T01:44:02.724-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "11 - multiples objetivos perfil"
+2026-12-18T01:44:02.816-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "12 - catalogo ejercicios"
+2026-12-18T01:44:03.026-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "13 - flujo entrenamiento"
+2026-12-18T01:44:03.059-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "14 - series segmentos y adicionales"
+2026-12-18T01:44:03.087-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 14 migrations to schema "final_test_6c97533e53334943b6b8a0d008686407", now at version v14 (execution time 00:00.641s)
+2026-12-18T01:44:03.116-04:00  INFO 22640 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : Starting FinalPostgresTests using Java 21.0.13.0.2 with PID 22640 (started by Yara in C:\Users\Yara\OneDrive\Desktop\FITTRACK\fittrack-backend)
+2026-12-18T01:44:03.116-04:00  INFO 22640 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : The following 1 profile is active: "test"
+2026-12-18T01:44:04.126-04:00  INFO 22640 --- [FitTrackBackend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-18T01:44:04.265-04:00  INFO 22640 --- [FitTrackBackend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 127 ms. Found 13 JPA repository interfaces.
+2026-12-18T01:44:04.907-04:00  INFO 22640 --- [FitTrackBackend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-18T01:44:04.976-04:00  INFO 22640 --- [FitTrackBackend] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@563ada5
+2026-12-18T01:44:04.984-04:00  INFO 22640 --- [FitTrackBackend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-18T01:44:04.997-04:00  INFO 22640 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:44:05.039-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 37 migrations (execution time 00:00.029s)
+2026-12-18T01:44:05.109-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_6c97533e53334943b6b8a0d008686407": 14
+2026-12-18T01:44:05.109-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "15 - icono ejercicio"
+2026-12-18T01:44:05.124-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "16 - referencia tecnica video"
+2026-12-18T01:44:05.154-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "17 - completar catalogo ejercicios sistema"
+2026-12-18T01:44:05.268-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "18 - metricas tendencia"
+2026-12-18T01:44:05.282-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "19 - preferencias entrenamiento web"
+2026-12-18T01:44:05.305-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "20 - evaluacion inicial web"
+2026-12-18T01:44:05.330-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "21 - configuracion carga serie"
+2026-12-18T01:44:05.344-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "22 - asistencia cero explicita"
+2026-12-18T01:44:05.358-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "23 - recordatorios recuperacion"
+2026-12-18T01:44:05.379-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "24 - rir opcional serie"
+2026-12-18T01:44:05.391-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "25 - ajuste ergonomico equipo"
+2026-12-18T01:44:05.410-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "26 - ficha ergonomica force usa"
+2026-12-18T01:44:05.420-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "27 - limite usuario equipo"
+2026-12-18T01:44:05.435-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "28 - rangos ergonomicos y ajustes documentados"
+2026-12-18T01:44:05.443-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "29 - equipamiento personalizado ejercicio"
+2026-12-18T01:44:05.458-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "30 - administracion cuentas"
+2026-12-18T01:44:05.481-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "31 - atencion solicitudes ayuda"
+2026-12-18T01:44:05.508-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "32 - auditoria catalogo general"
+2026-12-18T01:44:05.525-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "33 - fotografias perfil"
+2026-12-18T01:44:05.547-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "34 - fecha finalizacion entrenamiento"
+2026-12-18T01:44:05.560-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "35 - registro actividad"
+2026-12-18T01:44:05.580-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_6c97533e53334943b6b8a0d008686407" to version "36 - experiencias recomendaciones ia"
+2026-12-18T01:44:05.604-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 22 migrations to schema "final_test_6c97533e53334943b6b8a0d008686407", now at version v36 (execution time 00:00.271s)
+2026-12-18T01:44:05.832-04:00  INFO 22640 --- [FitTrackBackend] [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-18T01:44:05.955-04:00  INFO 22640 --- [FitTrackBackend] [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-18T01:44:06.588-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-18T01:44:06.714-04:00  INFO 22640 --- [FitTrackBackend] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:55439/postgres]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 18.6
+	Default catalog/schema: postgres/final_test_6c97533e53334943b6b8a0d008686407
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-18T01:44:08.074-04:00  INFO 22640 --- [FitTrackBackend] [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-18T01:44:08.143-04:00  INFO 22640 --- [FitTrackBackend] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-18T01:44:08.306-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-18T01:44:11.260-04:00  INFO 22640 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : Started FinalPostgresTests in 10.539 seconds (process running for 13.158)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (C:\Users\Yara\.m2\repository\net\bytebuddy\byte-buddy-agent\1.18.15\byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+2026-12-18T01:44:11.852-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-18T01:44:11.852-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-18T01:44:11.852-04:00  INFO 22640 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-18T01:44:12.962-04:00  WARN 22640 --- [FitTrackBackend] [           main] .w.s.m.s.DefaultHandlerExceptionResolver : Resolved [org.springframework.web.bind.MethodArgumentNotValidException: Validation failed for argument [2] in public void com.fittrack.backend.entrenamiento.ExperienciaIaController.guardar(com.fittrack.backend.usuarios.LoginResponse$UsuarioResumen,long,com.fittrack.backend.entrenamiento.ExperienciaIaController$Evaluacion): [Field error in object 'evaluacion' on field 'estrellas': rejected value [6]; codes [Max.evaluacion.estrellas,Max.estrellas,Max.java.lang.Integer,Max]; arguments [org.springframework.context.support.DefaultMessageSourceResolvable: codes [evaluacion.estrellas,estrellas]; arguments []; default message [estrellas],5]; default message [must be less than or equal to 5]] ]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.53 s -- in com.fittrack.backend.entrenamiento.FinalPostgresTests
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  25.507 s
+[INFO] Finished at: 2026-12-18T01:44:13-04:00
+[INFO] ------------------------------------------------------------------------

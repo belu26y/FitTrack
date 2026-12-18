@@ -1,0 +1,65 @@
+$ vue-tsc --noEmit && vite build
+vite v8.3.7 building client environment for production...
+transforming...
+✓ 192 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                  0.86 kB │ gzip:  0.46 kB
+dist/assets/gym-background-CmfauVv-.jpg         96.61 kB
+dist/assets/fittrack-logo-9--Nybpv.png         462.96 kB
+dist/assets/SessionSummaryView-C8olf2l-.css      0.06 kB │ gzip:  0.08 kB
+dist/assets/PreferencesControls-DdHXYTuD.css     0.07 kB │ gzip:  0.09 kB
+dist/assets/ExerciseDetailView-GnA-imNs.css      0.10 kB │ gzip:  0.12 kB
+dist/assets/profile-BOpEJ0oQ.css                 0.12 kB │ gzip:  0.11 kB
+dist/assets/ExerciseVisual-BM5r53b4.css          0.18 kB │ gzip:  0.15 kB
+dist/assets/MuscleGroups-DffIOiyM.css            0.28 kB │ gzip:  0.18 kB
+dist/assets/AppToast-CTc4AbBl.css                0.30 kB │ gzip:  0.19 kB
+dist/assets/ExerciseForm-I-_BIJwf.css            0.31 kB │ gzip:  0.16 kB
+dist/assets/DashboardView-B1fZEAKX.css           0.44 kB │ gzip:  0.26 kB
+dist/assets/NotificationsView-_7WyZ7K_.css       0.67 kB │ gzip:  0.33 kB
+dist/assets/PreferencesView-DsKnPV0E.css         1.12 kB │ gzip:  0.41 kB
+dist/assets/GenerateIaView-DhbP258L.css          3.22 kB │ gzip:  1.01 kB
+dist/assets/ProgressView-C0RlVDkL.css            3.55 kB │ gzip:  1.13 kB
+dist/assets/AdminView-BoBjo9D_.css               5.50 kB │ gzip:  1.43 kB
+dist/assets/index-DdKHu-CR.css                  31.27 kB │ gzip:  7.23 kB
+dist/assets/AppFooter-BqLwRrDo.js                0.38 kB │ gzip:  0.29 kB
+dist/assets/BackLink-KHJsQEde.js                 0.50 kB │ gzip:  0.38 kB
+dist/assets/NotFoundView-BEzAwYvp.js             0.51 kB │ gzip:  0.33 kB
+dist/assets/quantity-DdzYG3wJ.js                 0.63 kB │ gzip:  0.38 kB
+dist/assets/mlReadiness-DOJcMNT7.js              0.67 kB │ gzip:  0.43 kB
+dist/assets/MuscleGroups-BGLjzV55.js             0.71 kB │ gzip:  0.46 kB
+dist/assets/ExerciseImage-ByIJSOjm.js            0.72 kB │ gzip:  0.50 kB
+dist/assets/AppToast-DNdl3hSS.js                 0.90 kB │ gzip:  0.58 kB
+dist/assets/VerifyEmailView-BRbGCUgZ.js          1.03 kB │ gzip:  0.59 kB
+dist/assets/ExerciseVisual-Bt5Q5YvW.js           1.19 kB │ gzip:  0.63 kB
+dist/assets/TrainingReferenceView-GcDn1gsg.js    1.49 kB │ gzip:  0.77 kB
+dist/assets/profile-CvhXtPOh.js                  1.64 kB │ gzip:  0.80 kB
+dist/assets/exercises-BHnZK2gV.js                2.14 kB │ gzip:  0.96 kB
+dist/assets/training-dU_QfC-t.js                 2.52 kB │ gzip:  1.26 kB
+dist/assets/exercise-icons-D1EZ6pqT.js           3.02 kB │ gzip:  1.59 kB
+dist/assets/GoogleSignIn-BNSOPXNP.js             3.29 kB │ gzip:  1.66 kB
+dist/assets/PreferencesControls-55DBz3_G.js      3.56 kB │ gzip:  1.57 kB
+dist/assets/ResendVerification-C-u7v304.js       3.73 kB │ gzip:  1.81 kB
+dist/assets/profile-AhxHAyb0.js                  3.80 kB │ gzip:  1.83 kB
+dist/assets/RoutinesView-Damb7CkQ.js             4.18 kB │ gzip:  1.77 kB
+dist/assets/ExercisePicker-CfGHprdm.js           4.21 kB │ gzip:  1.83 kB
+dist/assets/SessionSummaryView-BE-UYjG8.js       4.33 kB │ gzip:  1.86 kB
+dist/assets/AppLayout-C9PtJBY1.js                4.62 kB │ gzip:  2.11 kB
+dist/assets/ExerciseDetailView-UlXquT_Q.js       5.07 kB │ gzip:  2.14 kB
+dist/assets/LoginView-BsjjpU4h.js                5.39 kB │ gzip:  2.15 kB
+dist/assets/ExercisesView-Cl2yhyyy.js            5.93 kB │ gzip:  2.28 kB
+dist/assets/AccountView-Dy7h2LxX.js              6.98 kB │ gzip:  2.73 kB
+dist/assets/RoutineEditorView-Bc3qwn3j.js        7.06 kB │ gzip:  2.62 kB
+dist/assets/NotificationsView-0iUMItZx.js        7.52 kB │ gzip:  2.87 kB
+dist/assets/DashboardView-DQyZDPGN.js            7.71 kB │ gzip:  2.28 kB
+dist/assets/PreferencesView-CnRXaNYK.js          8.20 kB │ gzip:  2.78 kB
+dist/assets/ProfileView-DhVA4tft.js              9.33 kB │ gzip:  3.08 kB
+dist/assets/ExerciseForm-CEvtfsDg.js            12.13 kB │ gzip:  4.25 kB
+dist/assets/GenerateIaView-DNlZnQ8C.js          24.33 kB │ gzip:  7.64 kB
+dist/assets/ProgressView-CdOKImRS.js            26.19 kB │ gzip:  8.41 kB
+dist/assets/AdminView-BOt_Oszi.js               40.07 kB │ gzip: 12.14 kB
+dist/assets/vue-i18n-BWpz9FED.js               126.45 kB │ gzip: 45.63 kB
+dist/assets/index-D6SB9kK4.js                  172.54 kB │ gzip: 61.81 kB
+dist/assets/MetricChart-B0AoZAJw.js            186.54 kB │ gzip: 65.16 kB
+
+✓ built in 1.55s

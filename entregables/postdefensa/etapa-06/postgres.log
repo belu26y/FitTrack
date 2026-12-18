@@ -1,0 +1,46 @@
+2026-12-18 01:41:15.230 -04 [18012] LOG:  iniciando PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+2026-12-18 01:41:15.231 -04 [18012] LOG:  escuchando en la dirección IPv4 «127.0.0.1», port 55439
+2026-12-18 01:41:15.395 -04 [27960] LOG:  el sistema de bases de datos fue apagado en 2026-12-18 01:41:13 -04
+2026-12-18 01:41:15.406 -04 [18012] LOG:  el sistema de bases de datos está listo para aceptar conexiones
+2026-12-18 01:41:54.205 -04 [10132] ERROR:  duplicate key value violates unique constraint "uq_ejercicios_usuario_nombre"
+2026-12-18 01:41:54.205 -04 [10132] DETAIL:  Key (id_creador_usuario, lower(nombre::text))=(37, custom 172dabd1-5a6c-498d-8f07-15fe6d8ba903) already exists.
+2026-12-18 01:41:54.205 -04 [10132] STATEMENT:  insert into f32_test_66d3899d147f45089b35bd89c8eaf5c0.ejercicios (activo,fecha_actualizacion,fecha_creacion,id_creador_usuario,descripcion,nivel_dificultad,icono,instrucciones,nombre,es_catalogo_sistema) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+	RETURNING *
+2026-12-18 01:42:04.673 -04 [27368] ERROR:  duplicate key value violates unique constraint "uq_rutinas_usuario_nombre_activa"
+2026-12-18 01:42:04.673 -04 [27368] DETAIL:  Key (id_usuario, lower(nombre::text))=(15, routine 568b8dd6-ef60-4ad7-aeb8-950586e48205) already exists.
+2026-12-18 01:42:04.673 -04 [27368] STATEMENT:  insert into flow_test_16f5eb36938146bca8406842ec0d9062.rutinas (activa,fecha_actualizacion,descripcion,nombre,id_usuario) values ($1,$2,$3,$4,$5)
+	RETURNING *
+2026-12-18 01:42:07.177 -04 [27368] ERROR:  duplicate key value violates unique constraint "uq_plan_activo_usuario"
+2026-12-18 01:42:07.177 -04 [27368] DETAIL:  Key (id_usuario)=(43) already exists.
+2026-12-18 01:42:07.177 -04 [27368] STATEMENT:  INSERT INTO planes_entrenamiento(id_usuario,nombre) VALUES ($1,'Duplicate')
+2026-12-18 01:42:16.016 -04 [22244] ERROR:  el nuevo registro para la relaciÃ³n Â«notificacionesÂ» viola la restricciÃ³n Â«checkÂ» Â«qa_fallo_recordatorioÂ»
+2026-12-18 01:42:16.016 -04 [22244] DETALLE:  La fila que falla contiene (3, 4, null, RECORDATORIO, Â¡Recuerda recuperarte! ðŸ’œ, Â¡Llevas 3 dÃ­as consecutivos entrenando! Recuerda incluir momen..., WEB, f, 2026-12-18 01:42:16.012031-04, null, 2026-12-16).
+2026-12-18 01:42:16.016 -04 [22244] SENTENCIA:  INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje,canal,inicio_racha_recuperacion)
+	SELECT $1, 'RECORDATORIO', $2, $3, 'WEB', $4
+	WHERE COALESCE((SELECT recuperacion FROM preferencias_notificaciones_web WHERE id_usuario=$5),true)
+	  AND (SELECT count(DISTINCT fecha_entrenamiento) FROM sesiones_entrenamiento
+	       WHERE id_usuario=$6 AND estado='COMPLETADO' AND fecha_entrenamiento BETWEEN $7 AND $8) = 3
+	  AND NOT EXISTS (SELECT 1 FROM sesiones_entrenamiento
+	       WHERE id_usuario=$9 AND estado='COMPLETADO'
+	       AND (fecha_entrenamiento=$10 OR fecha_entrenamiento>$11))
+	  AND NOT EXISTS (SELECT 1 FROM notificaciones WHERE id_usuario=$12
+	       AND inicio_racha_recuperacion BETWEEN $13 AND $14)
+	ON CONFLICT (id_usuario,inicio_racha_recuperacion) WHERE inicio_racha_recuperacion IS NOT NULL DO NOTHING
+	
+2026-12-18 01:42:22.568 -04 [28464] ERROR:  el nuevo registro para la relaciÃ³n Â«series_entrenamientoÂ» viola la restricciÃ³n Â«checkÂ» Â«chk_series_rirÂ»
+2026-12-18 01:42:22.568 -04 [28464] DETALLE:  La fila que falla contiene (1, 1, 1, 10, null, null, null, null, null, 2026-12-18 01:42:22.048653-04, -1).
+2026-12-18 01:42:22.568 -04 [28464] SENTENCIA:  UPDATE series_entrenamiento SET rir=-1
+2026-12-18 01:42:46.658 -04 [25228] ERROR:  duplicate key value violates unique constraint "uq_perfiles_nombre_usuario_ci"
+2026-12-18 01:42:46.658 -04 [25228] DETAIL:  Key (lower(nombre_usuario::text))=(user_75453991185242b) already exists.
+2026-12-18 01:42:46.658 -04 [25228] STATEMENT:  insert into f31_test_5026173600b9415eb0443eacbceb4715.perfiles (apellidos,disponibilidad_semanal,estatura_cm,fecha_actualizacion,fecha_nacimiento,genero,id_usuario,nivel_experiencia,nombre,nombre_usuario,perfil_completo) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+	RETURNING *
+2026-12-18 01:42:49.262 -04 [25228] ERROR:  duplicate key value violates unique constraint "uq_usuario_objetivo_activo"
+2026-12-18 01:42:49.262 -04 [25228] DETAIL:  Key (id_usuario, id_objetivo)=(26, 1) already exists.
+2026-12-18 01:42:49.262 -04 [25228] STATEMENT:  INSERT INTO usuarios_objetivos(id_usuario,id_objetivo) VALUES ($1,$2)
+2026-12-18 01:43:11.414 -04 [18012] LOG:  se recibió petición de apagado rápido
+2026-12-18 01:43:11.417 -04 [18012] LOG:  abortando transacciones activas
+2026-12-18 01:43:11.424 -04 [18012] LOG:  proceso ayudante «logical replication launcher» (PID 27624) terminó con código de salida 1
+2026-12-18 01:43:11.428 -04 [28176] LOG:  apagando
+2026-12-18 01:43:11.430 -04 [28176] LOG:  empezando checkpoint: shutdown immediate
+2026-12-18 01:43:13.462 -04 [28176] LOG:  checkpoint completo: escritos 1679 búfers (10.2%); escritos 4 búfers SLRU; 0 archivos WAL añadidos, 0 eliminados, 3 reciclados; write=0.031 s, sync=1.175 s, total=2.034 s; archivos sincronizados=3706, más largo=0.006 s, promedio=0.001 s; distancia=42669 kB, estimación=42669 kB; lsn=0/419ED30, lsn de redo=0/419ED30
+2026-12-18 01:43:13.522 -04 [18012] LOG:  el sistema de bases de datos está apagado

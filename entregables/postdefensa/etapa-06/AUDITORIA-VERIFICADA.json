@@ -1,0 +1,97 @@
+{
+  "filas": 900,
+  "predictores": [
+    "OBJETIVO",
+    "NIVEL_EXPERIENCIA",
+    "GRUPO_MUSCULAR",
+    "TIPO_EJERCICIO",
+    "DIFICULTAD_EJERCICIO",
+    "PATRON_MOVIMIENTO",
+    "MODALIDAD",
+    "LATERALIDAD",
+    "DEMANDA_ESTABILIDAD"
+  ],
+  "etiqueta": "PRIORIDAD_FINAL",
+  "clases": {
+    "MEDIA": 609,
+    "ALTA": 228,
+    "BAJA": 63
+  },
+  "ejercicios": 100,
+  "grupos_musculares": {
+    "ESPALDA": 135,
+    "GLUTEOS": 126,
+    "CUADRICEPS": 126,
+    "PECHO": 117,
+    "HOMBROS": 90,
+    "BICEPS": 72,
+    "TRICEPS": 72,
+    "ISQUIOTIBIALES": 72,
+    "PANTORRILLAS": 45,
+    "ABDOMINALES": 45
+  },
+  "objetivos": {
+    "HIPERTROFIA": 300,
+    "FUERZA": 300,
+    "RESISTENCIA_MUSCULAR": 300
+  },
+  "niveles": {
+    "PRINCIPIANTE": 300,
+    "INTERMEDIO": 300,
+    "AVANZADO": 300
+  },
+  "estructuras": 83,
+  "vectores_unicos": 747,
+  "repeticiones_proyectadas": 153,
+  "contradicciones": 0,
+  "normalizaciones": {
+    "OBJETIVO": 0,
+    "NIVEL_EXPERIENCIA": 0,
+    "GRUPO_MUSCULAR": 0,
+    "TIPO_EJERCICIO": 0,
+    "DIFICULTAD_EJERCICIO": 0,
+    "PATRON_MOVIMIENTO": 0,
+    "MODALIDAD": 0,
+    "LATERALIDAD": 0,
+    "DEMANDA_ESTABILIDAD": 63,
+    "PRIORIDAD_FINAL": 0
+  },
+  "revisiones": {
+    "NO": 611,
+    "SI": 289
+  },
+  "revisiones_con_cambio": 21,
+  "desarrollo": 729,
+  "reserva": 171,
+  "subconjunto_reconstruido": {
+    "filas": 576,
+    "grupos": 53,
+    "ejercicios": 64,
+    "combinaciones": 477,
+    "musculos": 10,
+    "n_BAJA": 33,
+    "n_MEDIA": 399,
+    "n_ALTA": 144
+  },
+  "sha256": {
+    "dataset_fittrack_v1_final.xlsx": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+    "modelo_prioridad_fittrack.joblib": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+    "modelo-candidato.joblib": "0184a4284237f53d9aa0e0ba20918b980527369203deac41f2c4f1e761492dd3"
+  },
+  "reserva_historica_sin_nueva_inferencia": {
+    "accuracy": 0.9590643274853801,
+    "precision_macro": 0.9674707602339181,
+    "recall_macro": 0.9005707323329486,
+    "balanced_accuracy": 0.9005707323329486,
+    "f1_macro": 0.9279175537494031,
+    "precision_BAJA": 1.0,
+    "recall_BAJA": 0.75,
+    "precision_MEDIA": 0.9649122807017544,
+    "recall_MEDIA": 0.9734513274336283,
+    "precision_ALTA": 0.9375,
+    "recall_ALTA": 0.9782608695652174,
+    "soporte_BAJA": 12,
+    "soporte_MEDIA": 113,
+    "soporte_ALTA": 46
+  }
+}

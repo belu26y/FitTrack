@@ -1,0 +1,28 @@
+[
+  {
+    "modelo": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+    "dataset": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+    "ejecucion": "REALIZADO",
+    "estrellas": 4,
+    "valor": "ADECUADO",
+    "revision": "ACEPTADO",
+    "prioridad": "MEDIA",
+    "fundamento": "COMPATIBILIDAD_CON_AJUSTES",
+    "series_registradas": 1,
+    "persona": "34d2c1beede9206e4460d0da52d35d1c7c4e5f98ad314eb8f1944c334f0ea766",
+    "recomendacion": "b00d410a36f3de8c66078c30adc164c013ea306f1f0eeaf100d083e792d8b172",
+    "experiencia": "8579481b12e3318ea7682911a11b9af887e211206625f0558bd50ad5a1f34a5f",
+    "estructura": "18e9ec05f4a145d14c58d364dfb8eb0efbdc20ec2386b87250ff14d987fed8eb",
+    "predictores": {
+      "OBJETIVO": "FUERZA",
+      "NIVEL_EXPERIENCIA": "INTERMEDIO",
+      "GRUPO_MUSCULAR": "PECHO",
+      "TIPO_EJERCICIO": "COMPUESTO",
+      "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+      "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+      "MODALIDAD": "PESO_LIBRE",
+      "LATERALIDAD": "BILATERAL",
+      "DEMANDA_ESTABILIDAD": "MEDIA"
+    }
+  }
+]

@@ -1,0 +1,59 @@
+2026-12-18 01:43:42.045 -04 [8360] LOG:  iniciando PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+2026-12-18 01:43:42.046 -04 [8360] LOG:  escuchando en la dirección IPv4 «127.0.0.1», port 55439
+2026-12-18 01:43:42.152 -04 [28440] LOG:  el sistema de bases de datos fue apagado en 2026-12-18 01:43:12 -04
+2026-12-18 01:43:42.161 -04 [8360] LOG:  el sistema de bases de datos está listo para aceptar conexiones
+2026-12-18 01:44:01.568 -04 [8360] LOG:  could not reserve shared memory region (addr=0000024900000000) for child 0000000000000010: error code 487
+2026-12-18 01:44:39.662 -04 [10396] ERROR:  duplicate key value violates unique constraint "uq_ejercicios_usuario_nombre"
+2026-12-18 01:44:39.662 -04 [10396] DETAIL:  Key (id_creador_usuario, lower(nombre::text))=(37, custom bde2874b-046d-47dd-8333-c4ebb6c7b871) already exists.
+2026-12-18 01:44:39.662 -04 [10396] STATEMENT:  insert into f32_test_fb2b191190204175973eb1bb543de553.ejercicios (activo,fecha_actualizacion,fecha_creacion,id_creador_usuario,descripcion,nivel_dificultad,icono,instrucciones,nombre,es_catalogo_sistema) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+	RETURNING *
+2026-12-18 01:44:44.757 -04 [22056] ERROR:  duplicate key value violates unique constraint "uq_rutinas_usuario_nombre_activa"
+2026-12-18 01:44:44.757 -04 [22056] DETAIL:  Key (id_usuario, lower(nombre::text))=(15, routine 05c61d7b-48cc-45fd-b492-b1e644af7a34) already exists.
+2026-12-18 01:44:44.757 -04 [22056] STATEMENT:  insert into flow_test_ff9f172a3a9a489c8dd528c0114f8741.rutinas (activa,fecha_actualizacion,descripcion,nombre,id_usuario) values ($1,$2,$3,$4,$5)
+	RETURNING *
+2026-12-18 01:44:46.007 -04 [22056] ERROR:  duplicate key value violates unique constraint "uq_plan_activo_usuario"
+2026-12-18 01:44:46.007 -04 [22056] DETAIL:  Key (id_usuario)=(43) already exists.
+2026-12-18 01:44:46.007 -04 [22056] STATEMENT:  INSERT INTO planes_entrenamiento(id_usuario,nombre) VALUES ($1,'Duplicate')
+2026-12-18 01:44:50.775 -04 [12584] ERROR:  el nuevo registro para la relaciÃ³n Â«notificacionesÂ» viola la restricciÃ³n Â«checkÂ» Â«qa_fallo_recordatorioÂ»
+2026-12-18 01:44:50.775 -04 [12584] DETALLE:  La fila que falla contiene (3, 4, null, RECORDATORIO, Â¡Recuerda recuperarte! ðŸ’œ, Â¡Llevas 3 dÃ­as consecutivos entrenando! Recuerda incluir momen..., WEB, f, 2026-12-18 01:44:50.772036-04, null, 2026-12-16).
+2026-12-18 01:44:50.775 -04 [12584] SENTENCIA:  INSERT INTO notificaciones(id_usuario,tipo,titulo,mensaje,canal,inicio_racha_recuperacion)
+	SELECT $1, 'RECORDATORIO', $2, $3, 'WEB', $4
+	WHERE COALESCE((SELECT recuperacion FROM preferencias_notificaciones_web WHERE id_usuario=$5),true)
+	  AND (SELECT count(DISTINCT fecha_entrenamiento) FROM sesiones_entrenamiento
+	       WHERE id_usuario=$6 AND estado='COMPLETADO' AND fecha_entrenamiento BETWEEN $7 AND $8) = 3
+	  AND NOT EXISTS (SELECT 1 FROM sesiones_entrenamiento
+	       WHERE id_usuario=$9 AND estado='COMPLETADO'
+	       AND (fecha_entrenamiento=$10 OR fecha_entrenamiento>$11))
+	  AND NOT EXISTS (SELECT 1 FROM notificaciones WHERE id_usuario=$12
+	       AND inicio_racha_recuperacion BETWEEN $13 AND $14)
+	ON CONFLICT (id_usuario,inicio_racha_recuperacion) WHERE inicio_racha_recuperacion IS NOT NULL DO NOTHING
+	
+2026-12-18 01:44:55.877 -04 [14112] ERROR:  el nuevo registro para la relaciÃ³n Â«series_entrenamientoÂ» viola la restricciÃ³n Â«checkÂ» Â«chk_series_rirÂ»
+2026-12-18 01:44:55.877 -04 [14112] DETALLE:  La fila que falla contiene (1, 1, 1, 10, null, null, null, null, null, 2026-12-18 01:44:55.424315-04, -1).
+2026-12-18 01:44:55.877 -04 [14112] SENTENCIA:  UPDATE series_entrenamiento SET rir=-1
+2026-12-18 01:45:22.883 -04 [8788] ERROR:  duplicate key value violates unique constraint "uq_perfiles_nombre_usuario_ci"
+2026-12-18 01:45:22.883 -04 [8788] DETAIL:  Key (lower(nombre_usuario::text))=(user_bc6d2f30ccba400) already exists.
+2026-12-18 01:45:22.883 -04 [8788] STATEMENT:  insert into f31_test_d3e053e28c994caf9c74a7b8c7a7627b.perfiles (apellidos,disponibilidad_semanal,estatura_cm,fecha_actualizacion,fecha_nacimiento,genero,id_usuario,nivel_experiencia,nombre,nombre_usuario,perfil_completo) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+	RETURNING *
+2026-12-18 01:45:24.241 -04 [8360] LOG:  could not reserve shared memory region (addr=0000024900000000) for child 00000000000015FC: error code 487
+2026-12-18 01:45:26.428 -04 [8788] ERROR:  duplicate key value violates unique constraint "uq_usuario_objetivo_activo"
+2026-12-18 01:45:26.428 -04 [8788] DETAIL:  Key (id_usuario, id_objetivo)=(26, 1) already exists.
+2026-12-18 01:45:26.428 -04 [8788] STATEMENT:  INSERT INTO usuarios_objetivos(id_usuario,id_objetivo) VALUES ($1,$2)
+2026-12-18 01:45:52.132 -04 [8360] LOG:  se recibió petición de apagado rápido
+2026-12-18 01:45:52.136 -04 [8360] LOG:  abortando transacciones activas
+2026-12-18 01:45:52.149 -04 [8360] LOG:  proceso ayudante «logical replication launcher» (PID 26500) terminó con código de salida 1
+2026-12-18 01:45:52.153 -04 [24832] LOG:  apagando
+2026-12-18 01:45:52.156 -04 [24832] LOG:  empezando checkpoint: shutdown immediate
+2026-12-18 01:45:54.232 -04 [24832] LOG:  checkpoint completo: escritos 1078 búfers (6.6%); escritos 5 búfers SLRU; 0 archivos WAL añadidos, 0 eliminados, 3 reciclados; write=0.044 s, sync=1.419 s, total=2.080 s; archivos sincronizados=3948, más largo=0.005 s, promedio=0.001 s; distancia=54716 kB, estimación=54716 kB; lsn=0/770DF98, lsn de redo=0/770DF98
+2026-12-18 01:45:54.319 -04 [8360] LOG:  el sistema de bases de datos está apagado
+2026-12-18 01:46:33.984 -04 [19888] LOG:  iniciando PostgreSQL 18.6 on x86_64-windows, compiled by msvc-19.44.35229, 64-bit
+2026-12-18 01:46:33.985 -04 [19888] LOG:  escuchando en la dirección IPv4 «127.0.0.1», port 55439
+2026-12-18 01:46:34.099 -04 [15936] LOG:  el sistema de bases de datos fue apagado en 2026-12-18 01:45:53 -04
+2026-12-18 01:46:34.108 -04 [19888] LOG:  el sistema de bases de datos está listo para aceptar conexiones
+2026-12-18 01:47:00.299 -04 [19888] LOG:  se recibió petición de apagado rápido
+2026-12-18 01:47:00.303 -04 [19888] LOG:  abortando transacciones activas
+2026-12-18 01:47:00.319 -04 [19888] LOG:  proceso ayudante «logical replication launcher» (PID 18472) terminó con código de salida 1
+2026-12-18 01:47:00.322 -04 [2052] LOG:  apagando
+2026-12-18 01:47:00.324 -04 [2052] LOG:  empezando checkpoint: shutdown immediate
+2026-12-18 01:47:00.480 -04 [2052] LOG:  checkpoint completo: escritos 274 búfers (1.7%); escritos 3 búfers SLRU; 0 archivos WAL añadidos, 0 eliminados, 0 reciclados; write=0.017 s, sync=0.081 s, total=0.159 s; archivos sincronizados=291, más largo=0.002 s, promedio=0.001 s; distancia=3206 kB, estimación=3206 kB; lsn=0/7A2FAE8, lsn de redo=0/7A2FAE8
+2026-12-18 01:47:00.578 -04 [19888] LOG:  el sistema de bases de datos está apagado

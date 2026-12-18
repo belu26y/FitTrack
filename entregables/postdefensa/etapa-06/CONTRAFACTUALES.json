@@ -1,0 +1,6761 @@
+{
+  "A": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "PRINCIPIANTE",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": [
+      "MAQUINA"
+    ],
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      49,
+      50,
+      51,
+      54
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 49,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            1.9766666666666668,
+            -49
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            true,
+            false,
+            0,
+            1.9533333333333334,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9533333333333334,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 50,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            false,
+            true,
+            0,
+            1.9766666666666668,
+            -50
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -3.0,
+            false,
+            true,
+            0,
+            1.8733333333333333,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.8733333333333333,
+              "prioridad": 2
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 22,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 49,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 50,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 49,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -49
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 50,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -50
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 22,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 49,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 50,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "B": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 44,
+          "codigo": "E044",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 47,
+          "codigo": "E047",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 48,
+          "codigo": "E048",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 52,
+          "codigo": "E052",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 53,
+          "codigo": "E053",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 56,
+          "codigo": "E056",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 82,
+          "codigo": "E082",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": null,
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      44,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      81
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            2.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 52,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "POLEA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            true,
+            false,
+            0,
+            1.9766666666666668,
+            -52
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            false,
+            true,
+            0,
+            2.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -3.0,
+            false,
+            true,
+            0,
+            2.0,
+            -47
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 52,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -47
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "C": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "AVANZADO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 44,
+          "codigo": "E044",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 47,
+          "codigo": "E047",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 48,
+          "codigo": "E048",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 52,
+          "codigo": "E052",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 53,
+          "codigo": "E053",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 56,
+          "codigo": "E056",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 82,
+          "codigo": "E082",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": null,
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      81,
+      82
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            2.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 56,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "AVANZADA",
+              "PATRON_MOVIMIENTO": "FONDOS",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "ALTA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            true,
+            true,
+            0,
+            1.96,
+            -56
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.96,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 52,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "POLEA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            true,
+            false,
+            0,
+            1.9766666666666668,
+            -52
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -3.0,
+            false,
+            true,
+            0,
+            2.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 56,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 52,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 56,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "AVANZADA",
+              "PATRON_MOVIMIENTO": "FONDOS",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "ALTA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            true,
+            0,
+            0.0,
+            -56
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 45,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "AVANZADO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "AVANZADA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -45
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 56,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 45,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "D1": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "PRINCIPIANTE",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 44,
+          "codigo": "E044",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 47,
+          "codigo": "E047",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 48,
+          "codigo": "E048",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 52,
+          "codigo": "E052",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 53,
+          "codigo": "E053",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 56,
+          "codigo": "E056",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 82,
+          "codigo": "E082",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": null,
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      49,
+      50,
+      51,
+      54
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 49,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            1.9766666666666668,
+            -49
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            true,
+            false,
+            0,
+            1.9533333333333334,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9533333333333334,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 50,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            false,
+            true,
+            0,
+            1.9766666666666668,
+            -50
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -3.0,
+            false,
+            true,
+            0,
+            1.8733333333333333,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.8733333333333333,
+              "prioridad": 2
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 22,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 49,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 50,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 49,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -49
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 50,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -50
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "PRINCIPIANTE",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 22,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 49,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 50,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 2,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "D2": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 44,
+          "codigo": "E044",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 47,
+          "codigo": "E047",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 48,
+          "codigo": "E048",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 52,
+          "codigo": "E052",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 53,
+          "codigo": "E053",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 56,
+          "codigo": "E056",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 82,
+          "codigo": "E082",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": null,
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      44,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      81
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            2.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 52,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "POLEA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            true,
+            false,
+            0,
+            1.9766666666666668,
+            -52
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            false,
+            true,
+            0,
+            2.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -3.0,
+            false,
+            true,
+            0,
+            2.0,
+            -47
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 52,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -47
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "E1": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": [
+      "MAQUINA"
+    ],
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      49,
+      50,
+      51,
+      54
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            1.1733333333333333,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.1733333333333333,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            1.1066666666666667,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.1066666666666667,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 49,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            1.0633333333333332,
+            -49
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.0633333333333332,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 50,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            1.0633333333333332,
+            -50
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.0633333333333332,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 54,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 49,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 50,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 49,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -49
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 50,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -50
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 49,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 50,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "E2": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 44,
+          "codigo": "E044",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": [
+      "BANCO",
+      "BARRA"
+    ],
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      44,
+      46,
+      54,
+      55,
+      81
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            2.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            false,
+            true,
+            0,
+            2.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 55,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "ALTA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            false,
+            true,
+            0,
+            1.9533333333333334,
+            -55
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9533333333333334,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            1.1733333333333333,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.1733333333333333,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 55,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -44
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            false,
+            true,
+            0,
+            0.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 54,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -54
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 55,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_CORPORAL",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "ALTA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -55
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 54,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 55,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "F1": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 47,
+          "codigo": "E047",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 48,
+          "codigo": "E048",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 52,
+          "codigo": "E052",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 53,
+          "codigo": "E053",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 56,
+          "codigo": "E056",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 82,
+          "codigo": "E082",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": null,
+    "bloqueo_simulado": 44,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      81
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            2,
+            -0.0,
+            true,
+            true,
+            0,
+            2.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 52,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "POLEA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -1.0,
+            true,
+            false,
+            0,
+            1.9766666666666668,
+            -52
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 1.9766666666666668,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -2.0,
+            false,
+            true,
+            0,
+            2.0,
+            -47
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        },
+        {
+          "idEjercicio": 48,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            2,
+            -3.0,
+            false,
+            true,
+            0,
+            2.0,
+            -48
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 2.0,
+              "prioridad": 2
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 52,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 48,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0.0,
+            -46
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "AISLAMIENTO",
+              "DIFICULTAD_EJERCICIO": "BASICA",
+              "PATRON_MOVIMIENTO": "ADUCCION_HORIZONTAL_HOMBRO",
+              "MODALIDAD": "MAQUINA",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "BAJA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0.0,
+            -51
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0.0,
+            -47
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        },
+        {
+          "idEjercicio": 48,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [
+            {
+              "OBJETIVO": "HIPERTROFIA",
+              "NIVEL_EXPERIENCIA": "INTERMEDIO",
+              "GRUPO_MUSCULAR": "PECHO",
+              "TIPO_EJERCICIO": "COMPUESTO",
+              "DIFICULTAD_EJERCICIO": "INTERMEDIA",
+              "PATRON_MOVIMIENTO": "EMPUJE_HORIZONTAL",
+              "MODALIDAD": "PESO_LIBRE",
+              "LATERALIDAD": "BILATERAL",
+              "DEMANDA_ESTABILIDAD": "MEDIA"
+            }
+          ],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0.0,
+            -48
+          ],
+          "votosModelo": [
+            {
+              "grupo": "PECHO",
+              "puntuacion": 0.0,
+              "prioridad": 1
+            }
+          ]
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": true,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 29,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 48,
+          "series": 3,
+          "repsMin": 8,
+          "repsMax": 12,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "F2": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "HIPERTROFIA"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": []
+    },
+    "equipo_simulado": [],
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": false,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 0,
+      "minutosEstimados": 0,
+      "gruposSinCobertura": [
+        "PECHO"
+      ],
+      "ejercicios": []
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": false,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 0,
+      "minutosEstimados": 0,
+      "gruposSinCobertura": [
+        "PECHO"
+      ],
+      "ejercicios": []
+    }
+  },
+  "I": {
+    "datos_sinteticos": true,
+    "solicitud": {
+      "objetivos": [
+        "MANTENER_ACTIVIDAD"
+      ],
+      "grupos": [
+        "PECHO"
+      ],
+      "nivel": "INTERMEDIO",
+      "minutos": 45,
+      "candidatos": [
+        {
+          "id": 44,
+          "codigo": "E044",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 45,
+          "codigo": "E045",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 46,
+          "codigo": "E046",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 47,
+          "codigo": "E047",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 48,
+          "codigo": "E048",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 49,
+          "codigo": "E049",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 50,
+          "codigo": "E050",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 51,
+          "codigo": "E051",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 52,
+          "codigo": "E052",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": []
+        },
+        {
+          "id": 53,
+          "codigo": "E053",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 54,
+          "codigo": "E054",
+          "preferencia": 0,
+          "dificultad": "PRINCIPIANTE",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 55,
+          "codigo": "E055",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 56,
+          "codigo": "E056",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "PECHO"
+          ],
+          "secundarios": [
+            "TRICEPS",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 81,
+          "codigo": "E081",
+          "preferencia": 0,
+          "dificultad": "INTERMEDIO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        },
+        {
+          "id": 82,
+          "codigo": "E082",
+          "preferencia": 0,
+          "dificultad": "AVANZADO",
+          "principales": [
+            "TRICEPS"
+          ],
+          "secundarios": [
+            "PECHO",
+            "HOMBROS"
+          ]
+        }
+      ]
+    },
+    "equipo_simulado": null,
+    "bloqueo_simulado": null,
+    "universo": [
+      {
+        "id": 44,
+        "codigo": "E044",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 45,
+        "codigo": "E045",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 46,
+        "codigo": "E046",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 47,
+        "codigo": "E047",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 48,
+        "codigo": "E048",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 49,
+        "codigo": "E049",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 50,
+        "codigo": "E050",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 51,
+        "codigo": "E051",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 52,
+        "codigo": "E052",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": []
+      },
+      {
+        "id": 53,
+        "codigo": "E053",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 54,
+        "codigo": "E054",
+        "dificultad": "PRINCIPIANTE",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 55,
+        "codigo": "E055",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 56,
+        "codigo": "E056",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "PECHO"
+        ],
+        "secundarios": [
+          "TRICEPS",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 81,
+        "codigo": "E081",
+        "dificultad": "INTERMEDIO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      },
+      {
+        "id": 82,
+        "codigo": "E082",
+        "dificultad": "AVANZADO",
+        "principales": [
+          "TRICEPS"
+        ],
+        "secundarios": [
+          "PECHO",
+          "HOMBROS"
+        ]
+      }
+    ],
+    "elegibles": [
+      44,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      81
+    ],
+    "hibrido": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0,
+            -44
+          ],
+          "votosModelo": []
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0,
+            -51
+          ],
+          "votosModelo": []
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0,
+            -46
+          ],
+          "votosModelo": []
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0,
+            -47
+          ],
+          "votosModelo": []
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": false,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 31,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    },
+    "referencia_neutra": {
+      "modelo": "random_forest_prioridad",
+      "version": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f",
+      "datasetSha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+      "trazaRanking": [
+        {
+          "idEjercicio": 44,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            true,
+            true,
+            true,
+            1,
+            -0.0,
+            true,
+            true,
+            0,
+            0,
+            -44
+          ],
+          "votosModelo": []
+        },
+        {
+          "idEjercicio": 51,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -1.0,
+            true,
+            false,
+            0,
+            0,
+            -51
+          ],
+          "votosModelo": []
+        },
+        {
+          "idEjercicio": 46,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -2.0,
+            false,
+            true,
+            0,
+            0,
+            -46
+          ],
+          "votosModelo": []
+        },
+        {
+          "idEjercicio": 47,
+          "preferenciaEvaluada": 0,
+          "entradasModelo": [],
+          "claveOrden": [
+            false,
+            true,
+            true,
+            1,
+            -3.0,
+            false,
+            true,
+            0,
+            0,
+            -47
+          ],
+          "votosModelo": []
+        }
+      ],
+      "reglas": "jornada-v1",
+      "reglasPreferencias": "evaluacion-v1",
+      "modeloAplicado": false,
+      "cantidadSolicitada": 4,
+      "cantidadGenerada": 4,
+      "minutosEstimados": 31,
+      "gruposSinCobertura": [],
+      "ejercicios": [
+        {
+          "idEjercicio": 44,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 51,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 46,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        },
+        {
+          "idEjercicio": 47,
+          "series": 3,
+          "repsMin": 10,
+          "repsMax": 15,
+          "descanso": 60,
+          "unidad": "KG",
+          "notas": ""
+        }
+      ]
+    }
+  },
+  "D-voto-controlado": {
+    "ejercicio": "E049",
+    "objetivo": "HIPERTROFIA",
+    "grupo": "PECHO",
+    "votos_por_nivel": {
+      "PRINCIPIANTE": [
+        {
+          "grupo": "PECHO",
+          "puntuacion": 1.9766666666666668,
+          "prioridad": 2
+        }
+      ],
+      "INTERMEDIO": [
+        {
+          "grupo": "PECHO",
+          "puntuacion": 1.0633333333333332,
+          "prioridad": 1
+        }
+      ],
+      "AVANZADO": [
+        {
+          "grupo": "PECHO",
+          "puntuacion": 1.0266666666666666,
+          "prioridad": 1
+        }
+      ]
+    }
+  }
+}

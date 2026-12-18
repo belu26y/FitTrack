@@ -1,0 +1,33 @@
+{
+  "version": "spring-fixture-REVOCADA",
+  "generado": "2026-12-18T01:46:01-04:00",
+  "procedencia": "fixture",
+  "fixture_sintetico": true,
+  "eventos": 0,
+  "revisadas": 0,
+  "filas": 0,
+  "estructuras": 0,
+  "clases": {},
+  "exclusiones": {},
+  "transformaciones": [
+    "trim categórico",
+    "seudónimo HMAC-SHA256",
+    "agrupación por estructura",
+    "conflictos excluidos",
+    "deduplicación por vector y etiqueta"
+  ],
+  "criterios": [
+    "permiso vigente",
+    "sesión completada",
+    "ejercicio realizado sin sustitución",
+    "rúbrica interna revisada",
+    "una entrada real de inferencia",
+    "pareja modelo/dataset verificada"
+  ],
+  "sha256": {
+    "CANDIDATO-DELTA.csv": "24058614e7bb68cb5b4978d34e9d54df290c6a424f76939f1791cbf0f69c6c9c",
+    "EVENTOS-AUTORIZADOS.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "EXPERIENCIAS-REVISADAS.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "PROCEDENCIA-CANDIDATO.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f"
+  }
+}

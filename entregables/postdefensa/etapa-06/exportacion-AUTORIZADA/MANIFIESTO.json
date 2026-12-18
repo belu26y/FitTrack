@@ -1,0 +1,37 @@
+{
+  "version": "spring-fixture-AUTORIZADA",
+  "generado": "2026-12-18T01:46:00-04:00",
+  "procedencia": "fixture",
+  "fixture_sintetico": true,
+  "eventos": 1,
+  "revisadas": 1,
+  "filas": 1,
+  "estructuras": 1,
+  "clases": {
+    "MEDIA": 1
+  },
+  "exclusiones": {
+    "duplicados_vector_etiqueta": 0
+  },
+  "transformaciones": [
+    "trim categórico",
+    "seudónimo HMAC-SHA256",
+    "agrupación por estructura",
+    "conflictos excluidos",
+    "deduplicación por vector y etiqueta"
+  ],
+  "criterios": [
+    "permiso vigente",
+    "sesión completada",
+    "ejercicio realizado sin sustitución",
+    "rúbrica interna revisada",
+    "una entrada real de inferencia",
+    "pareja modelo/dataset verificada"
+  ],
+  "sha256": {
+    "CANDIDATO-DELTA.csv": "3f0366d43879ef4408e856967ca204ed5d55b1745b9f5c94b57fbd33c5f47a25",
+    "EVENTOS-AUTORIZADOS.json": "b2b0e6a1a29a3cdda8c453e8a5b829bde42a65e6f3e58833b854df0b6207dcd1",
+    "EXPERIENCIAS-REVISADAS.json": "b2b0e6a1a29a3cdda8c453e8a5b829bde42a65e6f3e58833b854df0b6207dcd1",
+    "PROCEDENCIA-CANDIDATO.json": "8d84933c9c786a5a9e00b5bfb3b5c49e8eff66e1ad4e6a3c429eae3503f5a34f"
+  }
+}
