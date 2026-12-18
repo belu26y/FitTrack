@@ -23,7 +23,7 @@ class ParsingTests(unittest.TestCase):
     def test_counts_and_date_serials(self):
         counts=module.source_counts(self.data)
         self.assertEqual({k:counts[k] for k in ('usuarios','objetivos','mediciones','rutinas','series','completadas','canceladas','adicionales')},
-                         dict(usuarios=10,objetivos=16,mediciones=53,rutinas=34,series=6672,completadas=480,canceladas=3,adicionales=49))
+                         dict(usuarios=10,objetivos=16,mediciones=53,rutinas=34,series=9012,completadas=661,canceladas=3,adicionales=49))
         self.assertEqual(self.data['users'][0]['profile']['Fecha nacimiento'].isoformat(),'2002-03-14')
 
     def test_hash_matches_spring_parameters_and_normalization(self):
@@ -72,14 +72,14 @@ class PostgresImportTests(unittest.TestCase):
         with self.conn.transaction():
             self.conn.execute('SET TRANSACTION READ ONLY')
             result=module.execute(self.conn,self.data,'dry-run')
-            self.assertEqual(result['insertaria']['series'],6672)
+            self.assertEqual(result['insertaria']['series'],9012)
         with self.conn.transaction():
             self.assertEqual(self.conn.execute('SELECT last_value FROM usuarios_id_usuario_seq').fetchone()['last_value'],before)
             self.assertEqual(self.conn.execute('SELECT count(*) n FROM usuarios').fetchone()['n'],1)
 
     def test_apply_mapping_goals_series_cancelled_additional_and_idempotence(self):
         first=self.apply()
-        self.assertEqual(first['conteos']['series'],6672)
+        self.assertEqual(first['conteos']['series'],9012)
         with self.conn.transaction():
             second=module.execute(self.conn,self.data,'apply')
             self.assertEqual(second['mapping_usuarios'],first['mapping_usuarios'])
@@ -87,6 +87,33 @@ class PostgresImportTests(unittest.TestCase):
             self.assertEqual(self.conn.execute('SELECT count(*) n FROM sesion_ejercicios WHERE id_ejercicio_planificado IS NULL AND NOT es_sustitucion').fetchone()['n'],49)
             self.assertEqual(self.conn.execute('SELECT count(*) n FROM serie_segmentos').fetchone()['n'],0)
             self.assertEqual(self.conn.execute('SELECT count(*) n FROM planes_entrenamiento').fetchone()['n'],0)
+
+    def test_extend_original_package_without_creating_users_or_duplicates(self):
+        original_users = []
+        for user in self.data['users']:
+            tables = user['tables']
+            old = [row for row in tables['SESIONES'] if row['NOTA'] != module.EXTENSION]
+            old_ids = {row['ID_SESION'] for row in old}
+            original_users.append(dict(user, tables=dict(tables, SESIONES=old, EJECUCIONES=[
+                row for row in tables['EJECUCIONES'] if row['ID_SESION'] in old_ids])))
+        original = dict(self.data, hash=module.ORIGINAL_HASH, users=original_users)
+        with self.conn.transaction():
+            with self.assertRaisesRegex(ValueError, 'diez cuentas demo'):
+                module.execute(self.conn, self.data, 'extend')
+            seed = module.execute(self.conn, original, 'apply', 'Only-test-original-2026')
+            overlap = next(row for row in self.data['users'][0]['tables']['SESIONES']
+                           if row['NOTA'] == module.EXTENSION)
+            self.conn.execute("""INSERT INTO sesiones_entrenamiento
+                (id_usuario, fecha_entrenamiento, estado, nombre_rutina_snapshot)
+                VALUES (%s, %s, 'COMPLETADO', 'Historial demo preexistente')""",
+                (seed['mapping_usuarios']['U001'], module.validator.as_date(overlap['FECHA'])))
+            first = module.execute(self.conn, self.data, 'extend')
+            second = module.execute(self.conn, self.data, 'extend')
+            self.assertEqual(sum(r['agregadas'] for r in first.values()), 180)
+            self.assertEqual(first['U001']['omitidas_por_historial'], 1)
+            self.assertEqual(sum(r['agregadas'] for r in second.values()), 0)
+            self.assertEqual(sum(r['actuales'] for r in second.values()), 664)
+            self.assertEqual(self.conn.execute('SELECT count(*) n FROM usuarios').fetchone()['n'], 11)
 
     def test_failure_rolls_back_entire_package(self):
         original=module.import_user

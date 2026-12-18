@@ -67,6 +67,12 @@ El importador busca los diez correos exactos del paquete y comprueba el rol USUA
 
 La primera importación comprueba los conteos, perfiles, objetivos, rutinas y valores históricos de la semilla dentro de la transacción. En la base viva, `--verify` y una segunda ejecución de `--apply` comprueban identidad, marcadores de origen que aún existen y referencias del historial. Los conteos vivos son informativos. Las creaciones, ediciones y bajas posteriores son válidas. Un marcador duplicado o desconocido y una referencia histórica ajena provocan error. No se vuelven a insertar filas ni se cambian contraseñas.
 
+## Ampliación sintética hasta el 18 de diciembre de 2026
+
+Los Excel existentes incluyen 181 sesiones nuevas marcadas `DEMO_SINTETICO_20261218`. Se reutilizaron el ciclo de rutinas, los días habituales y las últimas cargas de cada persona. Las pausas de Diego y Sofía son intencionales. Este historial no se incorpora al dataset de clasificación.
+
+Con respaldo verificado y las diez cuentas originales presentes, ejecutar `python 22_importar_historial_demo_postgres.py --extend`. Solo inserta sesiones posteriores a la última sesión previa de cada cuenta. Reporta omisiones por historial solapado y una segunda ejecución añade cero sesiones.
+
 ## Mapping al esquema real
 
 | Fuente | Destino / criterio |

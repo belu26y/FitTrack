@@ -214,8 +214,8 @@ class Audit:
             self.check(number(value) and value == int(value) and 3 <= value <= 5,
                        f"{uid}: {field} fuera de 3–5")
         weeks = profile.get("Semanas historial")
-        valid_weeks = number(weeks) and weeks == int(weeks) and 8 <= weeks <= 22
-        self.check(valid_weeks, f"{uid}: historial documentado fuera de 8–22 semanas (~2–5 meses)")
+        valid_weeks = number(weeks) and weeks == int(weeks) and 8 <= weeks <= 30
+        self.check(valid_weeks, f"{uid}: historial documentado fuera de 8–30 semanas")
         tables = {name: self.table(sheets, name, columns) for name, columns in SCHEMA.items()}
         sessions, executions = tables["SESIONES"], tables["EJECUCIONES"]
         self.check(bool(sessions), f"{uid}: sin sesiones")
@@ -272,7 +272,7 @@ class Audit:
         self.check(session_dates == sorted(session_dates), f"{uid}: sesiones fuera de orden temporal")
         first = min(session_dates) if session_dates else None
         last = max(session_dates) if session_dates else None
-        real_weeks = (last-first).days / 7 if first and last else 0
+        real_weeks = (maximum-first).days / 7 if first and maximum else 0
         period_start = (maximum - timedelta(weeks=int(weeks)) + timedelta(days=1)
                         if maximum and valid_weeks else None)
         if first and period_start:
@@ -484,7 +484,7 @@ class Audit:
                  "", f"**VALIDACIÓN DATASET 2: {result}**", "", "## Criterios", "",
                  "Lectura con openpyxl, sin guardar Excel. Normalización Unicode NFC y espacios exteriores; sin corregir nombres, IDs o grupos.",
                  "Fecha de corte tomada de RESUMEN/Fecha máxima, no del reloj. Período por usuario: corte menos semanas documentadas + 1 día.",
-                 "Historial aproximado permitido: 8–22 semanas. Semanas reales: días entre primera y última sesión / 7; tolerancia de una semana.",
+                 "Historial aproximado permitido: 8–30 semanas. Semanas reales: días entre primera sesión y fecha de corte / 7; tolerancia de una semana.",
                  "Frecuencia: semanas calendario lunes–domingo del período documentado, incluidas semanas vacías; mayoría estricta con 3–5 completadas.",
                  "Frecuencia irregular genera advertencia, no error. Duración completada: 5–240 min. Límites amplios: 1000 kg y 200 reps por serie.",
                  "Ejercicios adicionales: SUSTITUCION=NO, ausentes de rutina base, añadidos al final y con todo el plan conservado en sus posiciones. "

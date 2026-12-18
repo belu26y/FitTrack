@@ -17,6 +17,8 @@ from argon2 import PasswordHasher, Type
 
 ROOT = Path(__file__).resolve().parent
 TAG = "FITTRACK_DEMO_DATASET2_V1"
+ORIGINAL_HASH = "db59d1130873ea2db71a6f2090075dddec05e36a6680b1336696e8288e528ca3"
+EXTENSION = "DEMO_SINTETICO_20261218"
 ZONE = timezone(timedelta(hours=-4))
 GOALS = {"HIPERTROFIA":"GANAR_MASA_MUSCULAR", "FUERZA":"AUMENTAR_FUERZA",
          "RESISTENCIA_MUSCULAR":"MEJORAR_CONDICION"}
@@ -117,11 +119,11 @@ def existing_users(conn,data,check_source=True):
         actual=[r["descripcion"] for r in descriptions if r["descripcion"] and r["descripcion"].startswith(TAG+"|")]
         # El texto y el ciclo pueden editarse. Identificar el origen por paquete, usuario y fila fuente.
         origins=[tuple(s.split("|",4)[:4]) for s in actual]
-        expected={tuple(marker(user,r,data["hash"]).split("|",4)[:4]) for r in user["tables"]["RUTINAS"]}
+        expected={tuple(marker(user,r,fingerprint).split("|",4)[:4]) for r in user["tables"]["RUTINAS"] for fingerprint in (data["hash"], ORIGINAL_HASH)}
         require(row["nombre_usuario"] is not None and row["rol"]=="USUARIO" and
                 (row["nombre_usuario"]=="demo_"+user["id"].lower() or (check_source and bool(expected.intersection(origins)))),
                 f"Conflicto de propiedad demo: {user['id']}")
-        require(len(origins)==len(set(origins)),f"Marcador de rutina duplicado: {user['id']}")
+        require(len(origins)==len({o[:3] for o in origins}),f"Marcador de rutina duplicado: {user['id']}")
         require(set(origins)<=expected if check_source else actual and all(s.startswith(TAG+"|"+user["id"]+"|") for s in actual),
                 f"Paquete diferente, parcial o sin marcador: {user['id']}")
         result[user["id"]]=row["id_usuario"]
@@ -161,6 +163,12 @@ def import_user(conn,user,data,refs,secret):
             routine_groups.add(groups["CORE" if group=="ABDOMINALES" else group])
         for group in routine_groups:
             insert(conn,"rutinas_grupos_musculares",dict(id_rutina=rid,id_grupo_muscular=group),"id_rutina_grupo")
+    insert_history(conn, user, data, exercises, uid, routines, names, planned)
+    return uid
+
+
+def insert_history(conn,user,data,exercises,uid,routines,names,planned):
+    t=user["tables"]
     sessions={}
     for r in t["SESIONES"]:
         sessions[r["ID_SESION"]]=insert(conn,"sesiones_entrenamiento",dict(id_usuario=uid,id_rutina_origen=routines[names[r["RUTINA"]]],
@@ -185,7 +193,6 @@ def import_user(conn,user,data,refs,secret):
             notas=f"{TAG}|{r['ID_SESION_EJERCICIO']}|DROPSET={r['DROPSET']}"),"id_sesion_ejercicio")
         for i,load,reps in slots:
             insert(conn,"series_entrenamiento",dict(id_sesion_ejercicio=xid,numero_serie=i,carga=load,unidad_carga="KG",carga_kg_normalizada=load,repeticiones=reps),"id_serie")
-    return uid
 
 
 def verify_initial(conn,data,existing,refs):
@@ -301,8 +308,55 @@ def remove(conn,data,existing):
     return dict(usuarios_eliminados=len(existing))
 
 
+def extend_history(conn, data, existing):
+    require(len(existing) == 10, "Deben existir las diez cuentas demo originales")
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (TAG,))
+    exercises = references(conn, data)[0]
+    verify_live(conn, data, existing)
+    results = {}
+    for user in data["users"]:
+        uid = existing[user["id"]]
+        conn.execute("SELECT id_usuario FROM usuarios WHERE id_usuario=%s FOR UPDATE", (uid,))
+        rows = conn.execute("SELECT fecha_entrenamiento, notas FROM sesiones_entrenamiento WHERE id_usuario=%s", (uid,)).fetchall()
+        source = user["tables"]
+        extension = [r for r in source["SESIONES"] if r["NOTA"] == EXTENSION]
+        seen = {(r["notas"] or "").split("|")[1] for r in rows if (r["notas"] or "").startswith(TAG+"|")}
+        missing = [r for r in extension if r["ID_SESION"] not in seen]
+        occupied = {r["fecha_entrenamiento"] for r in rows}
+        latest_original = max((r["fecha_entrenamiento"] for r in rows
+                               if not (r["notas"] or "").endswith("|"+EXTENSION)), default=None)
+        require(not missing or latest_original, f"Sin sesiones originales: {user['id']}")
+        pending = [r for r in missing if validator.as_date(r["FECHA"]) > latest_original]
+        require(all(validator.as_date(r["FECHA"]) not in occupied for r in pending),
+                f"Fecha de ampliación ocupada: {user['id']}")
+        skipped = len(missing)-len(pending)
+        missing = pending
+        added_ids = {r["ID_SESION"] for r in missing}
+        if missing:
+            routines = {r["descripcion"].split("|")[2]: r["id_rutina"] for r in conn.execute(
+                "SELECT id_rutina, descripcion FROM rutinas WHERE id_usuario=%s AND descripcion LIKE %s",
+                (uid, TAG+"|"+user["id"]+"|%"))}
+            names = {r["NOMBRE_RUTINA"]: r["ID_RUTINA"] for r in source["RUTINAS"]}
+            planned = {}
+            for r in source["RUTINA_EJERCICIOS"]:
+                eid = exercises[r["ID_EJERCICIO"]]
+                found = conn.execute(
+                    "SELECT id_rutina_ejercicio FROM rutina_ejercicios WHERE id_rutina=%s AND id_ejercicio=%s AND orden_ejercicio=%s",
+                    (routines.get(r["ID_RUTINA"]), eid, r["ORDEN"])).fetchall()
+                require(len(found) == 1, f"Rutina demo alterada: {user['id']}/{r['ID_RUTINA']}")
+                planned[r["ID_RUTINA"], r["ID_EJERCICIO"]] = (found[0]["id_rutina_ejercicio"], r)
+            subset = dict(user, tables={"SESIONES": missing, "EJECUCIONES": [
+                r for r in source["EJECUCIONES"] if r["ID_SESION"] in added_ids]})
+            insert_history(conn, subset, data, exercises, uid, routines, names, planned)
+        results[user["id"]] = dict(anteriores=len(rows), agregadas=len(missing), actuales=len(rows)+len(missing), omitidas_por_historial=skipped)
+    verify_live(conn, data, existing)
+    return results
+
+
 def execute(conn,data,mode,secret=None):
     existing=existing_users(conn,data,check_source=mode!="remove")
+    if mode=="extend":
+        return extend_history(conn,data,existing)
     if mode=="remove":
         return remove(conn,data,existing)
     if existing:
@@ -323,10 +377,10 @@ def execute(conn,data,mode,secret=None):
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     modes=parser.add_mutually_exclusive_group(required=True)
-    for mode in ("dry-run","apply","verify","remove"):
+    for mode in ("dry-run","apply","verify","remove","extend"):
         modes.add_argument("--"+mode,action="store_true")
     args=parser.parse_args(argv)
-    mode=next(m for m in ("dry-run","apply","verify","remove") if getattr(args,m.replace("-","_")))
+    mode=next(m for m in ("dry-run","apply","verify","remove","extend") if getattr(args,m.replace("-","_")))
     try:
         data=load_dataset()
         with psycopg.connect(**connection_options(os.environ)) as conn:
