@@ -78,6 +78,37 @@ class FinalPostgresTests {
         group=jdbc.queryForObject("SELECT id_grupo_muscular FROM grupos_musculares WHERE codigo='PECHO'",Long.class);
         equipment=jdbc.queryForObject("SELECT id_equipamiento FROM equipamientos WHERE codigo='BARRA'",Long.class);
     }
+    @Test
+    @EnabledIfEnvironmentVariable(named="FITTRACK_V37_QA",matches="true")
+    void v37ConcedePermisosMinimosAlActualizarDesdeV36() throws Exception {
+        assertTrue(URL.matches("jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/postgres"));
+        String schema=SCHEMA+"_upgrade";
+        try {
+            Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema)
+                .target("36").load().migrate();
+            var actual=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).load();
+            assertEquals(1,actual.migrate().migrationsExecuted);
+            actual.validate();
+            var checks=jdbc.queryForMap("""
+                SELECT has_column_privilege('fittrack_app_render', ?, 'id_solicitud_ia', 'INSERT') AS vincular,
+                       has_column_privilege('fittrack_app_render', ?, 'rutina_aceptada', 'UPDATE') AS guardar,
+                       has_column_privilege('fittrack_app_render', ?, 'revocada_en', 'UPDATE') AS revocar,
+                       has_column_privilege('fittrack_app_render', ?, 'estrellas', 'UPDATE') AS editar_opinion,
+                       has_table_privilege('fittrack_app_render', ?, 'INSERT') AS evaluar_ejercicio,
+                       has_table_privilege('fittrack_app_render', ?, 'UPDATE') AS revisar,
+                       has_table_privilege('fittrack_app_render', ?, 'SELECT') AS leer_autorizadas,
+                       has_table_privilege('fittrack_app_render', ?, 'DELETE') AS borrar
+                """,schema+".sesiones_entrenamiento",schema+".solicitudes_rutina_ia",
+                schema+".evaluaciones_experiencia_ia",schema+".evaluaciones_experiencia_ia",
+                schema+".evaluaciones_ejercicio_ia",schema+".revisiones_experiencia_ia",
+                schema+".experiencias_ia_autorizadas",schema+".evaluaciones_experiencia_ia");
+            assertEquals(Map.of("vincular",true,"guardar",true,"revocar",true,"editar_opinion",false,
+                "evaluar_ejercicio",true,"revisar",true,"leer_autorizadas",true,"borrar",false),checks);
+        } finally {
+            dropTestSchema(schema);
+        }
+    }
+
     @Test void experienciaIaAislaConsentimientoRevisionYDuplicados() throws Exception {
         long sesion=start(1), realizado=exercise(sesion);
         long recomendado=jdbc.queryForObject("select id_ejercicio_planificado from sesion_ejercicios where id_sesion_ejercicio=?",Long.class,realizado);
