@@ -87,3 +87,7 @@ original para que Android acepte la actualización y Google OAuth reconozca su f
 En Android, abre **Notificaciones → Recordatorio de entrenamiento** para activarlo o desactivarlo por cuenta. FITTRACK programa un aviso para las 06:00 en la zona horaria del dispositivo. En Android 13 o posterior, concede el permiso de notificaciones. El ahorro de batería puede retrasar la entrega y una detención forzada puede interrumpirla hasta que vuelvas a abrir la aplicación.
 
 FITTRACK consulta el plan al abrir o volver a la aplicación y al editar el plan o sus rutinas en Android. Si cambias el plan desde la web con Android cerrado, el aviso puede usar los últimos datos descargados hasta que vuelvas a abrir la aplicación. Tras siete días sin actualizar el plan, Android usa un mensaje general.
+
+## Cierre postdefensa
+
+Después de guardar una sesión derivada de IA, el usuario puede valorar la rutina y los ejercicios o continuar sin valorar. El permiso de uso para investigación futura se concede por experiencia y se puede retirar desde el perfil. Consulta la [guía final](../entregables/postdefensa/cierre-integral/08-GUIA-FINAL-PARA-YARA.md) y el [procedimiento de firma y actualización](../entregables/postdefensa/cierre-integral/06-RELEASE-Y-DESPLIEGUE.md).

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="820" viewBox="0 0 1480 820" role="img">
+<title>FITTRACK · Diagrama de componentes</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 1 L 9 5 L 0 9" fill="none" stroke="#5e429e" stroke-width="1.4"/></marker></defs>
+<rect width="1480" height="820" fill="#f6f8fc"/>
+<text x="38" y="52" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="700">FITTRACK · Diagrama de componentes</text>
+<text x="38" y="82" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400">Candidata postdefensa · Dependencias dirigidas y responsabilidades contrastadas con el repositorio</text>
+<rect x="38" y="153" width="238" height="107" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="52" y="175" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="52" y="198" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Cliente Vue</text>
+<text x="52" y="221" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Usuario y administración</text>
+<text x="52" y="240" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Navegador · Vue / TypeScript</text>
+<rect x="38" y="355" width="238" height="107" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="52" y="377" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="52" y="400" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Cliente Flutter</text>
+<text x="52" y="423" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Usuario · Android</text>
+<text x="52" y="442" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Entrena y valora la sesión</text>
+<rect x="390" y="130" width="620" height="540" rx="10" fill="#eaf0fc" stroke="#8274ad" stroke-width="1.3"/>
+<text x="404" y="152" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="404" y="175" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">API REST Java / Spring Boot</text>
+<rect x="410" y="197" width="280" height="114" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="424" y="219" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="424" y="242" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Identidad y perfil</text>
+<text x="424" y="265" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Autenticación y autorización</text>
+<text x="424" y="284" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Objetivos, experiencia y datos de perfil</text>
+<rect x="710" y="197" width="280" height="114" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="724" y="219" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="724" y="242" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Catálogo y rutinas</text>
+<text x="724" y="265" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Ejercicios, planificación y</text>
+<text x="724" y="284" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">reglas de elegibilidad / dosificación</text>
+<rect x="410" y="332" width="280" height="114" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="424" y="354" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="424" y="377" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Entrenamiento y progreso</text>
+<text x="424" y="400" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Series, sesiones, comparaciones</text>
+<text x="424" y="419" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">y reglas de tendencias y avisos</text>
+<rect x="710" y="332" width="280" height="114" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="724" y="354" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="724" y="377" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Gestión administrativa</text>
+<text x="724" y="400" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Catálogo, cuentas con permisos</text>
+<text x="724" y="419" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">y revisión autorizada</text>
+<rect x="410" y="467" width="280" height="114" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="424" y="489" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="424" y="512" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Experiencias de IA</text>
+<text x="424" y="535" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Consentimiento, valoraciones,</text>
+<text x="424" y="554" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">revocación y trazabilidad</text>
+<rect x="710" y="467" width="280" height="114" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="724" y="489" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="724" y="512" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Cliente de IA</text>
+<text x="724" y="535" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Envía contexto de catálogo al ML</text>
+<text x="724" y="554" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Valida filtros y respuesta</text>
+<rect x="1140" y="139" width="303" height="131" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="1154" y="161" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«component»</text>
+<text x="1154" y="184" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Python / FastAPI</text>
+<text x="1154" y="207" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">RandomForestClassifier · prioridad</text>
+<text x="1154" y="226" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Reglas jornada · selección y dosis base</text>
+<text x="1154" y="245" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Workbook y artefacto versionados</text>
+<rect x="1140" y="328" width="303" height="110" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="1154" y="350" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«external»</text>
+<text x="1154" y="373" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Google Identity Services</text>
+<text x="1154" y="396" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Inicio de sesión · OIDC</text>
+<text x="1154" y="415" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Spring verifica el ID token</text>
+<rect x="1140" y="463" width="303" height="110" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="1154" y="485" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«external»</text>
+<text x="1154" y="508" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Proveedor de correo</text>
+<text x="1154" y="531" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Resend / Brevo HTTPS o SMTP</text>
+<text x="1154" y="550" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">según configuración efectiva</text>
+<rect x="570" y="698" width="450" height="102" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="584" y="720" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«database»</text>
+<text x="584" y="743" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">PostgreSQL</text>
+<text x="584" y="766" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Datos operativos y vistas autorizadas</text>
+<text x="584" y="785" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">SQL de progreso · regresión lineal y agregación</text>
+<rect x="38" y="602" width="370" height="132" rx="10" fill="#f0eafa" stroke="#8274ad" stroke-width="1.3" stroke-dasharray="8 6"/>
+<text x="52" y="624" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«artifact»</text>
+<text x="52" y="647" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Exportación experimental local</text>
+<text x="52" y="670" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Extracción de vista autorizada</text>
+<text x="52" y="689" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Consentimiento, deduplicación y procedencia</text>
+<text x="52" y="708" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Entrenamiento futuro sujeto a revisión</text>
+<polyline points="276,210 390,210" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="288" y="198" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">REST HTTPS</text>
+<polyline points="276,412 390,412" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="288" y="401" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">REST HTTPS</text>
+<polyline points="1010,205 1140,205" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="1023" y="193" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">REST HTTPS</text>
+<polyline points="1010,380 1140,380" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="1030" y="369" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS</text>
+<polyline points="1010,518 1140,518" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="1018" y="507" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS / SMTP</text>
+<polyline points="815,670 815,698" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="826" y="689" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">JDBC</text>
+<polyline points="408,714 570,714" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)" stroke-dasharray="7 6"/>
+<text x="427" y="704" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">Lectura local</text>
+</svg>

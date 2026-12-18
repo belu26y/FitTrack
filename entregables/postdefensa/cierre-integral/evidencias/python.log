@@ -1,0 +1,37 @@
+test_counts_and_date_serials (test_importar_historial_demo_postgres.ParsingTests.test_counts_and_date_serials) ... ok
+test_hash_matches_spring_parameters_and_normalization (test_importar_historial_demo_postgres.ParsingTests.test_hash_matches_spring_parameters_and_normalization) ... ok
+test_jdbc_url_and_required_environment (test_importar_historial_demo_postgres.ParsingTests.test_jdbc_url_and_required_environment) ... ok
+test_apply_mapping_goals_series_cancelled_additional_and_idempotence (test_importar_historial_demo_postgres.PostgresImportTests.test_apply_mapping_goals_series_cancelled_additional_and_idempotence) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_dry_run_read_only_does_not_consume_ids (test_importar_historial_demo_postgres.PostgresImportTests.test_dry_run_read_only_does_not_consume_ids) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_duplicate_seed_marker_rejected (test_importar_historial_demo_postgres.PostgresImportTests.test_duplicate_seed_marker_rejected) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_email_collision_is_not_treated_as_owned_demo (test_importar_historial_demo_postgres.PostgresImportTests.test_email_collision_is_not_treated_as_owned_demo) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_failure_rolls_back_entire_package (test_importar_historial_demo_postgres.PostgresImportTests.test_failure_rolls_back_entire_package) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_foreign_routine_reference_rejected (test_importar_historial_demo_postgres.PostgresImportTests.test_foreign_routine_reference_rejected) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_live_crud_and_edited_seed_are_valid (test_importar_historial_demo_postgres.PostgresImportTests.test_live_crud_and_edited_seed_are_valid) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_remove_deletes_only_imported_demos (test_importar_historial_demo_postgres.PostgresImportTests.test_remove_deletes_only_imported_demos) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_technical_username_collision_rejected_before_insert (test_importar_historial_demo_postgres.PostgresImportTests.test_technical_username_collision_rejected_before_insert) ... skipped 'Defina FITTRACK_TEST_DB_URL para PostgreSQL aislado'
+test_2c_vs_2d1_same_context_preserves_ranking_restrictions_and_time (test_jornada.JornadaTests.test_2c_vs_2d1_same_context_preserves_ranking_restrictions_and_time) ... ok
+test_all_groups_with_dataset_candidates (test_jornada.JornadaTests.test_all_groups_with_dataset_candidates) ... ok
+test_contextual_preference_is_optional_and_never_a_predictor (test_jornada.JornadaTests.test_contextual_preference_is_optional_and_never_a_predictor) ... ok
+test_coverage_and_durations (test_jornada.JornadaTests.test_coverage_and_durations) ... ok
+test_forest_contribution_with_identical_candidates (test_jornada.JornadaTests.test_forest_contribution_with_identical_candidates) ... ok
+test_goals_include_domain_only_strategies (test_jornada.JornadaTests.test_goals_include_domain_only_strategies) ... ok
+test_legacy_is_partial_and_level_safe (test_jornada.JornadaTests.test_legacy_is_partial_and_level_safe) ... ok
+test_ranking_trace_matches_executed_choices_without_new_predictors (test_jornada.JornadaTests.test_ranking_trace_matches_executed_choices_without_new_predictors) ... ok
+test_additional_requires_complete_plan_in_original_positions (test_validar_dataset_historial.ValidationTests.test_additional_requires_complete_plan_in_original_positions) ... ok
+test_cancelled_and_future_sessions_fail (test_validar_dataset_historial.ValidationTests.test_cancelled_and_future_sessions_fail) ... ok
+test_full_dataset_totals_and_additional_evidence (test_validar_dataset_historial.ValidationTests.test_full_dataset_totals_and_additional_evidence) ... ok
+test_invalid_execution_rows_fail (test_validar_dataset_historial.ValidationTests.test_invalid_execution_rows_fail) ... ok
+test_mateo_preserves_two_completed_and_one_cancelled (test_validar_dataset_historial.ValidationTests.test_mateo_preserves_two_completed_and_one_cancelled) ... ok
+test_missing_and_corrupt_files_fail (test_validar_dataset_historial.ValidationTests.test_missing_and_corrupt_files_fail) ... ok
+test_pattern_catalog (test_validar_dataset_historial.ValidationTests.test_pattern_catalog) ... ok
+test_real_user (test_validar_dataset_historial.ValidationTests.test_real_user) ... ok
+test_series_dates_and_numeric_boundaries (test_validar_dataset_historial.ValidationTests.test_series_dates_and_numeric_boundaries) ... ok
+test_unplanned_replacement_still_warns (test_validar_dataset_historial.ValidationTests.test_unplanned_replacement_still_warns) ... ok
+test_zero_load_is_valid (test_validar_dataset_historial.ValidationTests.test_zero_load_is_valid) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 14.528s
+
+OK (skipped=9)
+PECHO/HIPERTROFIA: RF [44, 56, 52, 46]; reglas con prioridad neutral [44, 56, 51, 45]

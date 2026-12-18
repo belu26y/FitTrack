@@ -32,3 +32,7 @@ Con el Spring anterior, Android 1.0.3 puede mostrar el temporizador y registrar 
 ## Permiso de producción para quitar series
 
 El 7 de diciembre de 2026 se aplicó `GRANT DELETE ON TABLE public.series_entrenamiento TO fittrack_app_render` en la rama de producción de Neon. La verificación devolvió Flyway V34, historial exitoso y permiso efectivo. El rol ya contaba con los permisos de actualización requeridos para renumerar.
+
+## Referencia vigente para el próximo despliegue
+
+Este archivo conserva el alcance histórico de 2A. Para la candidata postdefensa y las migraciones V36–V37, seguir el [plan de publicación y recuperación del cierre](entregables/postdefensa/cierre-integral/06-RELEASE-Y-DESPLIEGUE.md). Registrar los despliegues sanos y la versión actual de Neon antes de autorizar la ventana.

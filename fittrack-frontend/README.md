@@ -189,3 +189,7 @@ Verificación del ajuste: 87 pruebas backend pertinentes aprobadas y suite compl
 - Recuperación y reenvío ofrecen mensajes genéricos. Limitación existente: registro devuelve 409 para un correo duplicado, por lo que no ofrece no enumeración completa a nivel API. Se mantiene el contrato validado.
 - Revisión estática de labels, mensajes, teclado, foco, movimiento reducido y breakpoints sin cambios visuales adicionales. Una auditoría formal con tecnologías de asistencia y todos los tamaños queda fuera de esta revisión.
 - `git diff --check` correcto. No se modificaron ML, Flutter, migraciones ni documentación académica. Sin commit ni push.
+
+## Cierre postdefensa
+
+Para aceptación Web y publicación, usa la [validación integral](../entregables/postdefensa/cierre-integral/05-VALIDACION-INTEGRAL.md) y el [plan de release](../entregables/postdefensa/cierre-integral/06-RELEASE-Y-DESPLIEGUE.md). Progreso incluye la comparación por ejercicio en Todo el tiempo. Admin incluye revisión de experiencias con consentimiento vigente.

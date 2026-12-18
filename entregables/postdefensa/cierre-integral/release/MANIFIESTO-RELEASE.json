@@ -1,0 +1,72 @@
+{
+  "fecha": "2026-12-18T02:06:35.8935739-04:00",
+  "rama": "codex/postdefensa-cierre-integral",
+  "revision_funcional": "c744a7b06ea5101e558516bac317e6e0d43c37d1",
+  "base_etapas": "15a8fee",
+  "estado": "candidata local; sin publicación",
+  "web": {
+    "inventario": "WEB-SHA256.json",
+    "archivos": 57,
+    "destino_api": "https://fittrack-backend-126q.onrender.com",
+    "ruta": "fittrack-frontend/dist",
+    "sha256_inventario": "64ebc736ad541c7e5bfdd2eebdfe0558d3ecac00d771480157df9a85f5bf5085",
+    "google_client_proceso": false,
+    "verificar_oauth_en_publicacion": true
+  },
+  "spring": {
+    "pendientes_efectivas": "verificar esquema de Neon antes de publicar",
+    "ruta": "fittrack-backend/target/fittrack-backend-0.0.1-SNAPSHOT.jar",
+    "sha256": "1a76996755e2f4e428d3950a5160ed4099fd0313b7719ba956e83cd458846700",
+    "migraciones_cierre": [
+      "V36__experiencias_recomendaciones_ia.sql",
+      "V37__permisos_experiencias_ia.sql"
+    ]
+  },
+  "ml": {
+    "dataset_filas": 900,
+    "version_sklearn": "1.9.1",
+    "requisitos_render_sha256": "5732556f858b6d8ce19a5f26c39237b9fefd7a08e8c79eab8a468f575ac91624",
+    "dataset_sha256": "06ec4ed8858f399387db2395f5106f852524cb07e6c6ae3f2f8575a15e7297fd",
+    "algoritmo": "RandomForestClassifier",
+    "modelo_sha256": "dd4d4172365e744c7cf5871a6abc976e0946467cc7c76a8666ad9e7aa7e4926f"
+  },
+  "android": {
+    "nombre_anterior": "1.0.8",
+    "referencia_local": "entregables/android/FITTRACK-Android-v1.0.8.apk",
+    "paquete": "com.yara.fittrack",
+    "motivo": "Firma original no disponible en el entorno",
+    "apk_release": null,
+    "codigo_anterior": 9,
+    "debug_qa_sha256": "48cdf4ea825e397fdd81fee0e0fb52578a3e15b4fc2d6690045d108e53644dc4",
+    "certificado_referencia_sha256": "4ce665ad3671959c4e87ac4a673951af9af3e35845f258b54f6c46f2949e92b8",
+    "sha256_referencia": "b6808afc12920a8dd780d8f8cae7de8a4ab2e96b0a1ca16868404b6df9c7a627",
+    "nombre_propuesto": "1.0.9",
+    "codigo_propuesto": 10
+  },
+  "orden_publicacion": [
+    "preflight y respaldo",
+    "FastAPI",
+    "migraciones",
+    "Spring",
+    "Vue",
+    "APK firmada",
+    "aceptación"
+  ],
+  "pruebas": {
+    "evidencia": "../05-VALIDACION-INTEGRAL.md",
+    "spring_omitidas": 21,
+    "python_omitidas": 9,
+    "python_aprobadas": 22,
+    "compilaciones": [
+      "Vue",
+      "Spring JAR",
+      "Android debug QA"
+    ],
+    "vue_aprobadas": 333,
+    "experimentos_aprobados": 2,
+    "spring_aprobadas": 481,
+    "flutter_aprobadas": 30,
+    "android_integracion_aprobadas": 0,
+    "android_integracion_fallidas": 1
+  }
+}

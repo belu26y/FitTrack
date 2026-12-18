@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="820" viewBox="0 0 1480 820" role="img">
+<title>FITTRACK · Diagrama de despliegue</title>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 1 L 9 5 L 0 9" fill="none" stroke="#5e429e" stroke-width="1.4"/></marker></defs>
+<rect width="1480" height="820" fill="#f6f8fc"/>
+<text x="38" y="52" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="31" font-weight="700">FITTRACK · Diagrama de despliegue</text>
+<text x="38" y="82" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="400">Topología de servicios existentes · La franja discontinua describe cambios candidatos, sin publicar</text>
+<rect x="38" y="146" width="245" height="112" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="52" y="168" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«device»</text>
+<text x="52" y="191" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Equipo del usuario</text>
+<text x="52" y="214" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«executionEnvironment» Navegador</text>
+<text x="52" y="233" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Carga SPA, ejecuta Vue</text>
+<rect x="38" y="353" width="245" height="112" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="52" y="375" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«device»</text>
+<text x="52" y="398" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Teléfono Android</text>
+<text x="52" y="421" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«executionEnvironment» Android</text>
+<text x="52" y="440" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«artifact» com.yara.fittrack</text>
+<rect x="411" y="146" width="322" height="112" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="425" y="168" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«node»</text>
+<text x="425" y="191" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Vercel · fittrack-web</text>
+<text x="425" y="214" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«artifact» paquete Vite / SPA</text>
+<text x="425" y="233" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Entrega estática y rutas de cliente</text>
+<rect x="411" y="353" width="322" height="132" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="425" y="375" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«node»</text>
+<text x="425" y="398" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Render · fittrack-backend</text>
+<text x="425" y="421" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«executionEnvironment» JVM</text>
+<text x="425" y="440" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«artifact» aplicación Spring Boot</text>
+<text x="425" y="459" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">API REST y arranque Flyway</text>
+<rect x="865" y="353" width="286" height="132" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="879" y="375" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«node»</text>
+<text x="879" y="398" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Render · fittrack-ml</text>
+<text x="879" y="421" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«executionEnvironment» Python / ASGI</text>
+<text x="879" y="440" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«artifact» FastAPI, XLSX y .joblib</text>
+<text x="879" y="459" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Mismos recursos productivos previstos</text>
+<rect x="411" y="558" width="322" height="110" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="425" y="580" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«node»</text>
+<text x="425" y="603" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Neon · PostgreSQL</text>
+<text x="425" y="626" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">«executionEnvironment» PostgreSQL</text>
+<text x="425" y="645" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Esquema existente; revisión por confirmar</text>
+<rect x="1193" y="145" width="250" height="112" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="1207" y="167" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«external»</text>
+<text x="1207" y="190" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Google Identity</text>
+<text x="1207" y="213" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">OIDC de cliente</text>
+<text x="1207" y="232" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Validación HTTPS en Spring</text>
+<rect x="1193" y="558" width="250" height="110" rx="10" fill="#ffffff" stroke="#8274ad" stroke-width="1.3"/>
+<text x="1207" y="580" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«external»</text>
+<text x="1207" y="603" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Correo transaccional</text>
+<text x="1207" y="626" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">HTTPS API o SMTP STARTTLS</text>
+<text x="1207" y="645" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Proveedor activo por confirmar</text>
+<rect x="38" y="715" width="1405" height="84" rx="10" fill="#f0eafa" stroke="#8274ad" stroke-width="1.3" stroke-dasharray="8 6"/>
+<text x="52" y="737" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400">«artifact»</text>
+<text x="52" y="760" fill="#182538" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">Candidata local · requiere ventana y autorización</text>
+<text x="52" y="783" fill="#485970" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="400">Migraciones V36 y V37 según versión observada; vistas y permisos · Build Web · APK 1.0.9+10 prevista, sin firma confirmada</text>
+<polyline points="283,190 411,190" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="302" y="180" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS SPA</text>
+<polyline points="184,258 184,302 540,302 540,353" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="289" y="291" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS API</text>
+<polyline points="283,411 411,411" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="300" y="401" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS API</text>
+<polyline points="733,410 865,410" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="749" y="398" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS JSON</text>
+<polyline points="568,485 568,558" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="581" y="526" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">JDBC/TLS</text>
+<polyline points="678,353 678,288 1318,288 1318,257" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="887" y="278" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS · verificación OIDC</text>
+<polyline points="733,451 793,451 793,613 1193,613" fill="none" stroke="#5e429e" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="873" y="603" fill="#5e429e" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600">HTTPS / SMTP STARTTLS</text>
+</svg>

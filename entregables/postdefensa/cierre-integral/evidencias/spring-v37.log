@@ -1,0 +1,188 @@
+[INFO] Scanning for projects...
+[INFO] Loaded 24813 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] 
+[INFO] -------------------< com.fittrack:fittrack-backend >--------------------
+[INFO] Building FitTrack Backend 0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] Loaded 24813 auto-discovered prefixes for remote repository maven-central (prefixes-maven-central.txt)
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ fittrack-backend ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 41 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ fittrack-backend ---
+[INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ fittrack-backend ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ fittrack-backend ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 42 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/test/java/com/fittrack/backend/entrenamiento/DemostracionIndividualTests.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/Yara/OneDrive/Desktop/FITTRACK/fittrack-backend/src/test/java/com/fittrack/backend/entrenamiento/DemostracionIndividualTests.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ fittrack-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.fittrack.backend.entrenamiento.FinalPostgresTests
+01:59:06.805 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.fittrack.backend.entrenamiento.FinalPostgresTests]: FinalPostgresTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+01:59:07.248 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.fittrack.backend.FitTrackBackendApplication for test class com.fittrack.backend.entrenamiento.FinalPostgresTests
+01:59:07.449 [main] INFO org.springframework.test.context.support.AnnotationConfigContextLoaderUtils -- Could not detect default configuration classes for test class [com.fittrack.backend.entrenamiento.FinalPostgresTests]: FinalPostgresTests does not declare any static, non-private, non-final, nested classes annotated with @Configuration.
+01:59:07.453 [main] INFO org.springframework.boot.test.context.SpringBootTestContextBootstrapper -- Found @SpringBootConfiguration com.fittrack.backend.FitTrackBackendApplication for test class com.fittrack.backend.entrenamiento.FinalPostgresTests
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-18T01:59:09.820-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:59:10.092-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.database.base.Schema   : Creating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" ...
+2026-12-18T01:59:10.105-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "final_test_61dafc50b8a3452982afd8f3f1f3fc06"."flyway_schema_history" ...
+2026-12-18T01:59:10.272-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06": null
+2026-12-18T01:59:10.339-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "1 - usuarios y catalogo base"
+2026-12-18T01:59:10.502-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "2 - rutinas y planificacion"
+2026-12-18T01:59:10.608-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "3 - entrenamientos e historial"
+2026-12-18T01:59:10.703-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "4 - analisis retroalimentacion notificaciones"
+2026-12-18T01:59:10.784-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "5 - solicitudes rutina ia"
+2026-12-18T01:59:10.832-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "6 - roles iniciales"
+2026-12-18T01:59:10.859-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "7 - seguridad cuenta y verificacion correo"
+2026-12-18T01:59:10.894-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "8 - identidades federadas google"
+2026-12-18T01:59:10.929-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "9 - recuperacion contrasena"
+2026-12-18T01:59:10.968-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "10 - perfil y onboarding"
+2026-12-18T01:59:10.997-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "11 - multiples objetivos perfil"
+2026-12-18T01:59:11.090-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "12 - catalogo ejercicios"
+2026-12-18T01:59:11.321-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "13 - flujo entrenamiento"
+2026-12-18T01:59:11.340-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "14 - series segmentos y adicionales"
+2026-12-18T01:59:11.367-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 14 migrations to schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06", now at version v14 (execution time 00:00.725s)
+2026-12-18T01:59:11.396-04:00  INFO 16356 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : Starting FinalPostgresTests using Java 21.0.13.0.2 with PID 16356 (started by Yara in C:\Users\Yara\OneDrive\Desktop\FITTRACK\fittrack-backend)
+2026-12-18T01:59:11.398-04:00  INFO 16356 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : The following 1 profile is active: "test"
+2026-12-18T01:59:12.917-04:00  INFO 16356 --- [FitTrackBackend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-18T01:59:13.211-04:00  INFO 16356 --- [FitTrackBackend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 278 ms. Found 13 JPA repository interfaces.
+2026-12-18T01:59:14.438-04:00  INFO 16356 --- [FitTrackBackend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-18T01:59:14.540-04:00  INFO 16356 --- [FitTrackBackend] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@352c3d70
+2026-12-18T01:59:14.547-04:00  INFO 16356 --- [FitTrackBackend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-18T01:59:14.587-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:59:14.679-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 38 migrations (execution time 00:00.053s)
+2026-12-18T01:59:14.721-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06": 14
+2026-12-18T01:59:14.725-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "15 - icono ejercicio"
+2026-12-18T01:59:14.770-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "16 - referencia tecnica video"
+2026-12-18T01:59:14.842-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "17 - completar catalogo ejercicios sistema"
+2026-12-18T01:59:15.039-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "18 - metricas tendencia"
+2026-12-18T01:59:15.072-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "19 - preferencias entrenamiento web"
+2026-12-18T01:59:15.117-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "20 - evaluacion inicial web"
+2026-12-18T01:59:15.168-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "21 - configuracion carga serie"
+2026-12-18T01:59:15.190-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "22 - asistencia cero explicita"
+2026-12-18T01:59:15.201-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "23 - recordatorios recuperacion"
+2026-12-18T01:59:15.227-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "24 - rir opcional serie"
+2026-12-18T01:59:15.242-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "25 - ajuste ergonomico equipo"
+2026-12-18T01:59:15.264-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "26 - ficha ergonomica force usa"
+2026-12-18T01:59:15.281-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "27 - limite usuario equipo"
+2026-12-18T01:59:15.293-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "28 - rangos ergonomicos y ajustes documentados"
+2026-12-18T01:59:15.309-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "29 - equipamiento personalizado ejercicio"
+2026-12-18T01:59:15.323-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "30 - administracion cuentas"
+2026-12-18T01:59:15.359-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "31 - atencion solicitudes ayuda"
+2026-12-18T01:59:15.414-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "32 - auditoria catalogo general"
+2026-12-18T01:59:15.438-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "33 - fotografias perfil"
+2026-12-18T01:59:15.469-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "34 - fecha finalizacion entrenamiento"
+2026-12-18T01:59:15.488-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "35 - registro actividad"
+2026-12-18T01:59:15.529-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "36 - experiencias recomendaciones ia"
+2026-12-18T01:59:15.584-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06" to version "37 - permisos experiencias ia"
+2026-12-18T01:59:15.600-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 23 migrations to schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06", now at version v37 (execution time 00:00.450s)
+2026-12-18T01:59:15.920-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-18T01:59:16.081-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-18T01:59:17.434-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-18T01:59:17.637-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://127.0.0.1:55439/postgres]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 18.6
+	Default catalog/schema: postgres/final_test_61dafc50b8a3452982afd8f3f1f3fc06
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-18T01:59:20.140-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-18T01:59:20.230-04:00  INFO 16356 --- [FitTrackBackend] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-18T01:59:20.495-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-18T01:59:26.835-04:00  INFO 16356 --- [FitTrackBackend] [           main] c.f.b.entrenamiento.FinalPostgresTests   : Started FinalPostgresTests in 19.187 seconds (process running for 22.501)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (C:\Users\Yara\.m2\repository\net\bytebuddy\byte-buddy-agent\1.18.15\byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+2026-12-18T01:59:27.626-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-18T01:59:27.627-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-18T01:59:27.632-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 4 ms
+2026-12-18T01:59:28.080-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:59:28.168-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.database.base.Schema   : Creating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" ...
+2026-12-18T01:59:28.175-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade"."flyway_schema_history" ...
+2026-12-18T01:59:28.286-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade": null
+2026-12-18T01:59:28.296-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "1 - usuarios y catalogo base"
+2026-12-18T01:59:28.455-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "2 - rutinas y planificacion"
+2026-12-18T01:59:28.510-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "3 - entrenamientos e historial"
+2026-12-18T01:59:28.560-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "4 - analisis retroalimentacion notificaciones"
+2026-12-18T01:59:28.627-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "5 - solicitudes rutina ia"
+2026-12-18T01:59:28.667-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "6 - roles iniciales"
+2026-12-18T01:59:28.677-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "7 - seguridad cuenta y verificacion correo"
+2026-12-18T01:59:28.712-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "8 - identidades federadas google"
+2026-12-18T01:59:28.738-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "9 - recuperacion contrasena"
+2026-12-18T01:59:28.775-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "10 - perfil y onboarding"
+2026-12-18T01:59:28.816-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "11 - multiples objetivos perfil"
+2026-12-18T01:59:28.868-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "12 - catalogo ejercicios"
+2026-12-18T01:59:29.143-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "13 - flujo entrenamiento"
+2026-12-18T01:59:29.168-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "14 - series segmentos y adicionales"
+2026-12-18T01:59:29.197-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "15 - icono ejercicio"
+2026-12-18T01:59:29.209-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "16 - referencia tecnica video"
+2026-12-18T01:59:29.247-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "17 - completar catalogo ejercicios sistema"
+2026-12-18T01:59:29.352-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "18 - metricas tendencia"
+2026-12-18T01:59:29.366-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "19 - preferencias entrenamiento web"
+2026-12-18T01:59:29.387-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "20 - evaluacion inicial web"
+2026-12-18T01:59:29.416-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "21 - configuracion carga serie"
+2026-12-18T01:59:29.438-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "22 - asistencia cero explicita"
+2026-12-18T01:59:29.453-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "23 - recordatorios recuperacion"
+2026-12-18T01:59:29.471-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "24 - rir opcional serie"
+2026-12-18T01:59:29.486-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "25 - ajuste ergonomico equipo"
+2026-12-18T01:59:29.512-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "26 - ficha ergonomica force usa"
+2026-12-18T01:59:29.532-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "27 - limite usuario equipo"
+2026-12-18T01:59:29.551-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "28 - rangos ergonomicos y ajustes documentados"
+2026-12-18T01:59:29.566-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "29 - equipamiento personalizado ejercicio"
+2026-12-18T01:59:29.581-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "30 - administracion cuentas"
+2026-12-18T01:59:29.620-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "31 - atencion solicitudes ayuda"
+2026-12-18T01:59:29.659-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "32 - auditoria catalogo general"
+2026-12-18T01:59:29.677-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "33 - fotografias perfil"
+2026-12-18T01:59:29.703-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "34 - fecha finalizacion entrenamiento"
+2026-12-18T01:59:29.715-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "35 - registro actividad"
+2026-12-18T01:59:29.744-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "36 - experiencias recomendaciones ia"
+2026-12-18T01:59:29.775-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 36 migrations to schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade", now at version v36 (execution time 00:01.046s)
+2026-12-18T01:59:29.879-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:59:29.929-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 38 migrations (execution time 00:00.032s)
+2026-12-18T01:59:30.003-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade": 36
+2026-12-18T01:59:30.007-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade" to version "37 - permisos experiencias ia"
+2026-12-18T01:59:30.022-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema "final_test_61dafc50b8a3452982afd8f3f1f3fc06_upgrade", now at version v37 (execution time 00:00.006s)
+2026-12-18T01:59:30.096-04:00  INFO 16356 --- [FitTrackBackend] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:postgresql://127.0.0.1:55439/postgres (PostgreSQL 18.6)
+2026-12-18T01:59:30.144-04:00  INFO 16356 --- [FitTrackBackend] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 38 migrations (execution time 00:00.031s)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 24.81 s -- in com.fittrack.backend.entrenamiento.FinalPostgresTests
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  38.085 s
+[INFO] Finished at: 2026-12-18T01:59:31-04:00
+[INFO] ------------------------------------------------------------------------

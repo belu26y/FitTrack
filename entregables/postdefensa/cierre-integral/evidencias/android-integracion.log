@@ -1,0 +1,6 @@
+Emulador aislado API 37. Spring y PostgreSQL desechable en loopback. Cuenta sintética.
+El segundo arranque completó. El runner compiló e instaló la APK de integración.
+Screen did not settle: Found 0 widgets with type "OutlinedButton" that are ancestors of widgets with
+00:28 +0 -1: Some tests failed.
+El fixture busca un OutlinedButton para cerrar sesión. MainShell ofrece esa acción como ListTile en Drawer.
+Resultado: 0 aprobadas, 1 fallida. No se completó el recorrido de progreso y avisos.
