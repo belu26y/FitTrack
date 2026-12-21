@@ -96,7 +96,7 @@ class TrainingRepository {
   );
   Future<Json> sessionHistory() async => object(
     'progreso/dashboard',
-    query: {'periodo': 'ULTIMO', 'zona': ?await deviceTimeZone()},
+    query: {'periodo': 'DIA', 'zona': ?await deviceTimeZone()},
   );
   Future<Json> summary(int id) => object('sesiones/$id/resumen');
   Future<Json> aiContext() =>
@@ -124,6 +124,8 @@ class TrainingRepository {
     String level,
     List<int> acknowledged, {
     List<int> additionalGoals = const [],
+    String? place,
+    String? energy,
   }) async => object(
     'rutinas/propuestas-ia/jornada-automatica',
     method: 'POST',
@@ -133,6 +135,8 @@ class TrainingRepository {
       if (additionalGoals.isNotEmpty) 'objetivosAdicionales': additionalGoals,
       'grupos': groups,
       'minutos': minutes,
+      if (place != null) 'lugar': place,
+      if (energy != null) 'energia': energy,
       'nivel': level,
       'sesionesReconocidas': acknowledged,
     },

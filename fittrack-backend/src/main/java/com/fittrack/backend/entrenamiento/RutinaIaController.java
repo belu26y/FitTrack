@@ -1,6 +1,9 @@
 package com.fittrack.backend.entrenamiento;
 
 import com.fittrack.backend.CantidadJson;
+import com.fittrack.backend.perfiles.PerfilEntrenamientoController;
+import com.fittrack.backend.perfiles.PerfilEntrenamientoController.Configuracion;
+import com.fittrack.backend.perfiles.PerfilEntrenamientoController.Lugar;
 import tools.jackson.databind.annotation.JsonDeserialize;
 
 import java.util.*;
@@ -25,12 +28,14 @@ public class RutinaIaController {
     private final MlClient ml;
     private final JdbcTemplate db;
     private final ObjectMapper json;
+    private final PerfilEntrenamientoController preferenciasPerfil;
 
-    public RutinaIaController(EntrenamientoService training, MlClient ml, JdbcTemplate db, ObjectMapper json) {
+    public RutinaIaController(EntrenamientoService training, MlClient ml, JdbcTemplate db, ObjectMapper json, PerfilEntrenamientoController preferenciasPerfil) {
         this.training = training;
         this.ml = ml;
         this.db = db;
         this.json = json;
+        this.preferenciasPerfil = preferenciasPerfil;
     }
 
     public record Preferencias(@Positive long objetivo, @Positive long grupo, int minutos,
@@ -46,14 +51,21 @@ public class RutinaIaController {
         ContextoFisicoJornada.exigirPerfil(perfil.faltantes());
         if (perfil.experiencia() == null)
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Completa el nivel de tu perfil.");
-        return construirJornada(user, solicitud, perfil.experiencia(), null);
+        return construirJornada(user, solicitud, perfil.experiencia(), null, null, null);
     }
 
-    public record JornadaAutomatica(@Positive long objetivo, @JsonDeserialize(using=CantidadJson.Entera.class) @Min(20) @Max(180) int minutos,
+    public enum Energia { CON_ENERGIA, NORMAL, MENOS_ENERGIA }
+
+    public record JornadaAutomatica(@Positive long objetivo, @JsonDeserialize(using=CantidadJson.Entera.class) @Min(20) @Max(180) Integer minutos,
             @NotBlank @Pattern(regexp="PRINCIPIANTE|INTERMEDIO|AVANZADO") String nivel,
             @Size(max=15) List<@NotNull @Positive Long> grupos,
             @Size(max=100) List<@NotNull @Positive Long> sesionesReconocidas,
-            @Size(max=9) List<@NotNull @Positive Long> objetivosAdicionales) {}
+            @Size(max=9) List<@NotNull @Positive Long> objetivosAdicionales, Lugar lugar, Energia energia) {
+        public JornadaAutomatica(long objetivo, int minutos, String nivel, List<Long> grupos,
+                List<Long> sesionesReconocidas, List<Long> objetivosAdicionales) {
+            this(objetivo,minutos,nivel,grupos,sesionesReconocidas,objetivosAdicionales,null,null);
+        }
+    }
 
     @GetMapping("/avisos-ayer")
     public List<EntrenamientoRepository.AvisoAyer> avisosAyer(@AuthenticationPrincipal UsuarioResumen user,
@@ -73,15 +85,46 @@ public class RutinaIaController {
         if (training.avisosAyer(user.idUsuario(),zona,grupos).stream()
                 .anyMatch(aviso->aviso.sesion()!=null && !reconocidas.contains(aviso.sesion())))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Revisa tus entrenamientos pendientes de ayer.");
+        var configuracion=preferenciasPerfil.buscar(user.idUsuario());
+        Integer minutos=solicitud.minutos();
+        Lugar lugar=solicitud.lugar();
+        String nivel=solicitud.nivel();
+        if(configuracion!=null) {
+            var fecha=contexto.ahora().toLocalDate();
+            var dias=configuracion.dias(fecha);
+            var previo=contexto.perfil();
+            var perfil=new com.fittrack.backend.perfiles.PerfilResponse(previo.identidad(),previo.nombre(),previo.apellidos(),
+                previo.nombreUsuario(),previo.fechaNacimiento(),previo.edad(),previo.estaturaCm(),previo.pesoKg(),
+                previo.nivelExperiencia(),dias.size(),previo.objetivos(),previo.genero(),previo.perfilCompleto());
+            contexto=new PersonalizacionJornada.Contexto(contexto.ahora(),perfil,contexto.exposiciones(),contexto.plan(),
+                contexto.cargas(),contexto.grupos(),!dias.containsKey(fecha.getDayOfWeek()),contexto.inicioGradual(),
+                contexto.limitarEquipo(),contexto.fechaPeso());
+
+            if(minutos==null) minutos=configuracion.dias(fecha).get(fecha.getDayOfWeek());
+            if(lugar==null && configuracion.lugar()!=Lugar.AMBOS) lugar=configuracion.lugar();
+            if(lugar==null || lugar==Lugar.AMBOS || (configuracion.lugar()!=Lugar.AMBOS && lugar!=configuracion.lugar()))
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Confirma el lugar de esta rutina.");
+            if(grupos.isEmpty() && !configuracion.prioridades().isEmpty()) {
+                int limite=configuracion.organizacion()==PerfilEntrenamientoController.Organizacion.ESPECIFICO ? 1
+                        : configuracion.organizacion()==PerfilEntrenamientoController.Organizacion.COMPLETO ? 3 : 2;
+                grupos=configuracion.prioridades().stream().distinct().limit(limite).toList();
+            }
+            if(configuracion.constancia()==PerfilEntrenamientoController.Constancia.RETOMANDO
+                    || configuracion.constancia()==PerfilEntrenamientoController.Constancia.COMENZANDO
+                    || configuracion.antiguedad()==PerfilEntrenamientoController.Antiguedad.MENOS_6)
+                nivel="PRINCIPIANTE";
+        }
+        if(minutos==null) throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"Confirma el tiempo de esta sesión.");
+        if(solicitud.energia()==Energia.MENOS_ENERGIA) minutos=Math.min(minutos,30);
         var objetivos = new ArrayList<Long>();
         objetivos.add(solicitud.objetivo());
-        if (solicitud.objetivosAdicionales() != null) objetivos.addAll(solicitud.objetivosAdicionales());
-        return construirJornada(user, new Jornada(objetivos, grupos, solicitud.minutos()),
-                solicitud.nivel(), contexto);
+        if (configuracion==null && solicitud.objetivosAdicionales()!=null) objetivos.addAll(solicitud.objetivosAdicionales());
+        return construirJornada(user, new Jornada(objetivos, grupos, minutos),
+                nivel, contexto, configuracion, lugar);
     }
 
     private Map<String,Object> construirJornada(UsuarioResumen user, Jornada solicitud, String nivel,
-            PersonalizacionJornada.Contexto contexto) {
+            PersonalizacionJornada.Contexto contexto, Configuracion configuracion, Lugar lugar) {
         var objetivos = new LinkedHashSet<String>();
         for (Long id : solicitud.objetivos()) {
             var filas = db.queryForList("select nombre from objetivos where activo and id_objetivo=?",String.class,id);
@@ -117,7 +160,46 @@ public class RutinaIaController {
             fila.put("nombre",r.getString("nombre")); fila.put("dificultad",r.getString("nivel_dificultad"));
             fila.put("principales",r.getArray("principales").getArray()); fila.put("secundarios",r.getArray("secundarios").getArray());
             return fila;
-        }, contexto != null && contexto.limitarEquipo(), user.idUsuario());
+        }, contexto != null && contexto.limitarEquipo() && configuracion==null, user.idUsuario());
+        var configuracionAplicada=new LinkedHashMap<String,Object>();
+        if(configuracion!=null) {
+            var equipo=lugar==Lugar.CASA ? configuracion.casa() : configuracion.gimnasio();
+            var ids=new LinkedHashSet<>(equipo.ids());
+            if(equipo.otro()!=null && !equipo.otro().isBlank()) {
+                String otro=sinAcentos(equipo.otro());
+                db.queryForList("SELECT id_equipamiento,codigo,nombre FROM equipamientos WHERE activo").stream()
+                    .filter(eq -> sinAcentos(eq.get("nombre").toString()).equals(otro)
+                            || sinAcentos(eq.get("codigo").toString()).equals(otro)
+                            || (otro.equals("maquina smith") && eq.get("codigo").equals("SMITH")))
+                    .forEach(eq->ids.add(((Number)eq.get("id_equipamiento")).longValue()));
+            }
+            Long[] sinEquipo=ids.toArray(Long[]::new);
+            var permitidos=new HashSet<>(db.queryForList("""
+                SELECT e.id_ejercicio FROM ejercicios e
+                WHERE EXISTS(SELECT 1 FROM ejercicios_equipamientos q WHERE q.id_ejercicio=e.id_ejercicio)
+                AND NOT EXISTS(
+                    SELECT 1 FROM ejercicios_equipamientos q JOIN equipamientos eq USING(id_equipamiento)
+                    WHERE q.id_ejercicio=e.id_ejercicio AND (NOT eq.activo OR
+                         (eq.codigo <> 'CORPORAL' AND NOT (eq.id_equipamiento=ANY(?))))
+                )
+                """,Long.class,(Object)sinEquipo));
+            catalogo=catalogo.stream().filter(e->permitidos.contains(e.get("id")))
+                .filter(e->!configuracion.evitar().contains(e.get("id")) && !configuracion.desconocidos().contains(e.get("id"))).toList();
+            if(configuracion.modalidad()==PerfilEntrenamientoController.Modalidad.LIBRES
+                    || configuracion.modalidad()==PerfilEntrenamientoController.Modalidad.MAQUINAS) {
+                var codigos=configuracion.modalidad()==PerfilEntrenamientoController.Modalidad.LIBRES
+                    ? new String[]{"MANCUERNAS","BARRA","KETTLEBELL"} : new String[]{"MAQUINA","POLEA","SMITH"};
+                var preferidos=new HashSet<>(db.queryForList("""
+                    SELECT DISTINCT q.id_ejercicio FROM ejercicios_equipamientos q JOIN equipamientos e USING(id_equipamiento)
+                    WHERE e.codigo=ANY(?)
+                    """,Long.class,(Object)codigos));
+                for(var ejercicio:catalogo) if(preferidos.contains(ejercicio.get("id"))) ejercicio.put("preferencia",1);
+            }
+            configuracionAplicada.put("lugar",lugar);
+            configuracionAplicada.put("minutos",solicitud.minutos());
+            configuracionAplicada.put("equipos",ids);
+            configuracionAplicada.put("evitados",configuracion.evitar().size()+configuracion.desconocidos().size());
+        }
         var catalogoPrevio = List.copyOf(catalogo);
         var equipoExcluido = contexto != null && contexto.limitarEquipo() ? db.queryForList("""
                 SELECT e.id_ejercicio FROM ejercicios e
@@ -144,6 +226,15 @@ public class RutinaIaController {
         if (seleccion != null && seleccion.grupos().isEmpty())
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "No hay candidatos compatibles con el nivel, el equipo y tu evaluación. Revisa tus preferencias; no se omiten restricciones.");
         if (seleccion != null) catalogo = seleccion.candidatos();
+        if(configuracion!=null) {
+            for(var ejercicio:catalogo) {
+                long idEjercicio=(Long)ejercicio.get("id");
+                if(configuracion.favoritos().contains(idEjercicio)) ejercicio.put("preferencia",2);
+                else if(configuracion.variedad()==PerfilEntrenamientoController.Variedad.HABITUALES
+                        && contexto.cargas().stream().anyMatch(registro->registro.ejercicio()==idEjercicio))
+                    ejercicio.put("preferencia",2);
+            }
+        }
         var idsGrupos = seleccion == null ? solicitud.grupos().stream().distinct().toList() : seleccion.grupos();
         var grupos = new ArrayList<String>();
         for (Long id : idsGrupos) {
@@ -162,6 +253,7 @@ public class RutinaIaController {
         if (seleccion != null) traza.put("personalizacion", Map.of("version",PersonalizacionJornada.VERSION,
                 "motivos",seleccion.motivos()));
         if(evaluacion!=null)traza.put("evaluacion",evaluacion.traza());
+        if(!configuracionAplicada.isEmpty()) traza.put("preferenciasPerfil",configuracionAplicada);
         if(contexto!=null) {
             traza.put("contextoIndividual",TrazabilidadJornada.contexto(contexto));
             var candidatosFinales=new HashSet<Long>();
@@ -321,6 +413,7 @@ public class RutinaIaController {
                 respuesta.put("presupuestoTiempo",traza.get("presupuestoTiempo"));
                 respuesta.put("dosificacion",dosis.detalle());
                 respuesta.put("explicacionesEjercicios",explicaciones);
+                if(!configuracionAplicada.isEmpty()) respuesta.put("perfilAplicado",configuracionAplicada);
                 respuesta.put("versionDosificacion",DosificacionJornada.VERSION);
                 respuesta.put("omitidosPorTiempo",dosis.omitidos());
                 var cubiertos=new HashSet<String>();
@@ -342,6 +435,11 @@ public class RutinaIaController {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"FitTrack ML devolvió una respuesta inválida.");
             throw error;
         }
+    }
+
+    private static String sinAcentos(String valor) {
+        return java.text.Normalizer.normalize(valor.strip().toLowerCase(Locale.ROOT),java.text.Normalizer.Form.NFD)
+            .replaceAll("\\p{M}","");
     }
 
     @PostMapping

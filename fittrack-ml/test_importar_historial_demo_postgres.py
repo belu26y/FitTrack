@@ -23,7 +23,7 @@ class ParsingTests(unittest.TestCase):
     def test_counts_and_date_serials(self):
         counts=module.source_counts(self.data)
         self.assertEqual({k:counts[k] for k in ('usuarios','objetivos','mediciones','rutinas','series','completadas','canceladas','adicionales')},
-                         dict(usuarios=10,objetivos=16,mediciones=53,rutinas=34,series=9012,completadas=661,canceladas=3,adicionales=49))
+                         dict(usuarios=10,objetivos=16,mediciones=53,rutinas=34,series=10830,completadas=802,canceladas=3,adicionales=49))
         self.assertEqual(self.data['users'][0]['profile']['Fecha nacimiento'].isoformat(),'2002-03-14')
 
     def test_hash_matches_spring_parameters_and_normalization(self):
@@ -72,14 +72,14 @@ class PostgresImportTests(unittest.TestCase):
         with self.conn.transaction():
             self.conn.execute('SET TRANSACTION READ ONLY')
             result=module.execute(self.conn,self.data,'dry-run')
-            self.assertEqual(result['insertaria']['series'],9012)
+            self.assertEqual(result['insertaria']['series'],10830)
         with self.conn.transaction():
             self.assertEqual(self.conn.execute('SELECT last_value FROM usuarios_id_usuario_seq').fetchone()['last_value'],before)
             self.assertEqual(self.conn.execute('SELECT count(*) n FROM usuarios').fetchone()['n'],1)
 
     def test_apply_mapping_goals_series_cancelled_additional_and_idempotence(self):
         first=self.apply()
-        self.assertEqual(first['conteos']['series'],9012)
+        self.assertEqual(first['conteos']['series'],10830)
         with self.conn.transaction():
             second=module.execute(self.conn,self.data,'apply')
             self.assertEqual(second['mapping_usuarios'],first['mapping_usuarios'])
@@ -92,7 +92,7 @@ class PostgresImportTests(unittest.TestCase):
         original_users = []
         for user in self.data['users']:
             tables = user['tables']
-            old = [row for row in tables['SESIONES'] if row['NOTA'] != module.EXTENSION]
+            old = [row for row in tables['SESIONES'] if row['NOTA'] not in (module.EXTENSION,module.BACKFILL)]
             old_ids = {row['ID_SESION'] for row in old}
             original_users.append(dict(user, tables=dict(tables, SESIONES=old, EJECUCIONES=[
                 row for row in tables['EJECUCIONES'] if row['ID_SESION'] in old_ids])))
@@ -113,6 +113,9 @@ class PostgresImportTests(unittest.TestCase):
             self.assertEqual(first['U001']['omitidas_por_historial'], 1)
             self.assertEqual(sum(r['agregadas'] for r in second.values()), 0)
             self.assertEqual(sum(r['actuales'] for r in second.values()), 664)
+            backfill = module.execute(self.conn, self.data, 'backfill')
+            self.assertEqual(sum(r['agregadas'] for r in backfill.values()), 141)
+            self.assertEqual(sum(r['agregadas'] for r in module.execute(self.conn, self.data, 'backfill').values()), 0)
             self.assertEqual(self.conn.execute('SELECT count(*) n FROM usuarios').fetchone()['n'], 11)
 
     def test_failure_rolls_back_entire_package(self):

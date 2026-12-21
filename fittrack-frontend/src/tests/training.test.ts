@@ -135,7 +135,7 @@ it('ships read-only training routes and loads the current day with GET only', as
     .map(([, init]) => init?.method)).toEqual(['GET', 'GET'])
 })
 
-it('filters historical results by muscle, formats trend dates and shows only maximum load records', async () => {
+it('synchronizes comparison figures and keeps the training calendar and streaks', async () => {
   const fallback = network('RUTINA', false, true)
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const request = new URL(url)
@@ -159,10 +159,10 @@ it('filters historical results by muscle, formats trend dates and shows only max
   const { view } = await page('/app/progreso', fetch)
   await button(view, 'Todo el tiempo').trigger('click')
   await flushPromises()
-  expect(view.findAll('.progress-metrics article')).toHaveLength(5)
+  expect(view.findAll('.progress-metrics article')).toHaveLength(4)
   await view.get('svg g[aria-label="Pecho"]').trigger('click')
-  expect(view.findAll('.result-button').map(item => item.text())).toEqual(['Press banca', 'Flexiones'])
-  await view.get('#load-exercise').setValue('2')
+  expect(view.findAll('svg g[aria-label="Pecho"][aria-pressed="true"]')).toHaveLength(2)
+  expect((view.get('.selectors select').element as HTMLSelectElement).value).toBe('PECHO')
   const calendar = view.findAll('details.flow-panel')[0]!
   ;(calendar.element as HTMLDetailsElement).open = true
   await calendar.trigger('toggle')
@@ -170,8 +170,7 @@ it('filters historical results by muscle, formats trend dates and shows only max
   expect(calendar.text()).toContain('Mejor racha: 4')
   await calendar.get('button[data-state="COMPLETADO"]').trigger('click')
   expect(calendar.text()).toContain('Rutina A')
-  expect(view.findAll('.records li').map(row => row.text())).toEqual(['PR en Press banca — 25 kg', 'PR en Remo — 30 kg'])
-  expect(view.text()).toContain('Carga · Progreso')
+  expect(view.find('.records').exists()).toBe(false)
   expect(view.text()).not.toContain('Comparación fotográfica')
   expect(view.find('input[type="file"]').exists()).toBe(false)
 })
@@ -659,8 +658,8 @@ it('renders real progress, chart values and session history', async () => {
   expect(view.get('.summary-sets').text()).toContain('15 LB')
   expect(view.text()).not.toContain('Mapa muscular')
   await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
-  expect(view.get('.history-list a').attributes('href')).toBe('/app/entrenamientos/4/resumen')
-  expect(view.text()).toContain('Peso corporal')
+  expect(view.find('.history-list').exists()).toBe(false)
+  expect(view.text()).not.toContain('Peso corporal')
 })
 it('completed session detail disables recording controls', async () => {
   const { view } = await page('/app/progreso/sesiones/4')
@@ -1061,74 +1060,16 @@ it('home has local artwork and footer without quick actions', async () => {
   expect(view.text()).not.toContain('Acciones rápidas'); expect(view.get('footer').text()).toContain('FitTrack')
   expect(view.get('.today-art img').attributes('src')).toBe(fullArt)
 })
-it('charts historical frequency, muscles, body weight and full exercise observations', async () => {
+it('charts recorded exercise observations and keeps comparison separate', async () => {
   const { view, fetch } = await page('/app/progreso', network('RUTINA', false, true))
   await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
   expect(view.text()).toContain('Primer entrenamiento')
   expect(view.text()).toContain('Entrenamientos acumulados')
   const count = view.findAll('.metric-chart').length
-  await view.get('#load-exercise').setValue('2'); await flushPromises()
-  expect(view.findAll('.metric-chart')).toHaveLength(count + 2)
+  await view.get('#exercise-results .result-button').trigger('click'); await flushPromises()
+  expect(view.findAll('.metric-chart')).toHaveLength(count + 1)
   expect(fetch.mock.calls.some(([url]) => url.includes('periodo=HISTORICO&ejercicio=2'))).toBe(true)
-  expect(view.text()).toContain('Pecho')
-})
-it.each([0, 3, 5, 6, 10, 12, 30])('shows recent history in groups of five with %i workouts', async count => {
-  const base = network('RUTINA', false, true)
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.includes('&antes=')) return response({ historial: [] })
-    const result = await base(url, init)
-    if (!url.includes('periodo=HISTORICO')) return result
-    const data = await result.json()
-    return response({ ...data, historial: Array.from({ length: count }, (_, index) => ({
-      ...data.historial[0], id: count - index, nombre: 'Rutina ' + (count - index),
-      estado: index === 2 ? 'CANCELADO' : 'COMPLETADO',
-    })) })
-  })
-  const { view } = await page('/app/progreso', fetch)
-  const english = count === 12
-  if (english) { i18n.global.locale.value = 'en'; await flushPromises() }
-  await button(view, english ? 'All time' : 'Todo el tiempo').trigger('click'); await flushPromises()
-  const rows = () => view.findAll('.history-list li')
-  const more = () => button(view, english ? 'Show more' : 'Ver más')
-  const less = () => button(view, english ? 'Show less' : 'Ver menos')
-  expect(rows()).toHaveLength(Math.min(count, 5))
-  expect(Boolean(more())).toBe(count > 5)
-  expect(less()).toBeUndefined()
-  for (let shown = 5; shown < count; shown += 5) {
-    await more().trigger('click'); await flushPromises()
-    expect(rows()).toHaveLength(Math.min(count, shown + 5))
-  }
-  expect(more()).toBeUndefined()
-  expect(rows().map(row => row.get('a').text())).toEqual(Array.from({ length: count }, (_, i) => 'Rutina ' + (count - i)))
-  if (count >= 3) expect(rows()[2]!.text()).toContain(english ? 'Cancelled' : 'Cancelado')
-  if (count > 5) {
-    await less().trigger('click')
-    expect(rows()).toHaveLength(5)
-    expect(more()).toBeDefined()
-    expect(less()).toBeUndefined()
-  }
-  expect(fetch.mock.calls.filter(([url]) => url.includes('&antes='))).toHaveLength(count === 30 ? 1 : 0)
-})
-it('pages through older workouts without reloading the historical charts', async () => {
-  const base = network('RUTINA', false, true)
-  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.includes('antes=1')) return response({ historial: [{ id: 42, fecha: '2025-04-02', nombre: 'Primera rutina', estado: 'COMPLETADO', duracion: 30 }] })
-    const result = await base(url, init)
-    if (!url.includes('periodo=HISTORICO')) return result
-    const summary = await result.json()
-    return response({ ...summary, historial: Array.from({ length: 30 }, (_, index) => ({ ...summary.historial[0], id: 30 - index })) })
-  })
-  const { view } = await page('/app/progreso', fetch)
-  await button(view, 'Todo el tiempo').trigger('click'); await flushPromises()
-  expect(view.findAll('.history-list li')).toHaveLength(5)
-  const charts = view.findAll('.metric-chart').length
-  for (let i = 0; i < 6; i++) {
-    await button(view, 'Ver más').trigger('click'); await flushPromises()
-  }
-  expect(view.findAll('.history-list li')).toHaveLength(31)
-  expect(view.get('.history-list').text()).toContain('Primera rutina')
-  expect(view.findAll('.metric-chart')).toHaveLength(charts)
-  expect(button(view, 'Ver más')).toBeUndefined()
+  expect(view.get('#exercise-results').find('.comparison-cards').exists()).toBe(false)
 })
 it('previews and uploads a device image using multipart without a JSON content type', async () => {
   vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:preview'); static revokeObjectURL = vi.fn() })
@@ -1351,7 +1292,7 @@ it.each(['es', 'en'] as const)('renders actual physical evaluation, effects and 
   })
   const { view } = await page('/app/rutinas/generar-ia', fetch)
   i18n.global.locale.value = locale
-  expect(view.findAll('.ia-grid select')).toHaveLength(3)
+  expect(view.findAll('.ia-grid select')).toHaveLength(4)
   await view.get('form').trigger('submit'); await flushPromises()
   const exercise = view.get('.ia-exercise').element
   const explanation = view.get('.ia-personalization').element

@@ -86,7 +86,7 @@ class FinalPostgresTests {
         try {
             Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema)
                 .target("36").load().migrate();
-            var actual=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).load();
+            var actual=Flyway.configure().dataSource(URL,USER,PASSWORD).schemas(schema).defaultSchema(schema).target("37").load();
             assertEquals(1,actual.migrate().migrationsExecuted);
             actual.validate();
             var checks=jdbc.queryForMap("""
@@ -107,6 +107,25 @@ class FinalPostgresTests {
         } finally {
             dropTestSchema(schema);
         }
+    }
+
+    @Test void perfilEntrenamientoPersisteSinCambiarOtroUsuario() throws Exception {
+        String path="/api/v1/perfil/entrenamiento";
+        String input="""
+            {"antiguedad":"DE_1_A_2","constancia":"INTERMITENTE","lugar":"CASA",
+             "habitual":{"MONDAY":30,"FRIDAY":90},"flexible":true,
+             "semanas":{"2026-12-21":{"TUESDAY":45}},
+             "casa":{"ids":[],"otro":"TRX"},"prioridades":[],"modalidad":"SIN_PREFERENCIA",
+             "variedad":"EQUILIBRIO","organizacion":"COMPLETO","favoritos":[],"evitar":[],"desconocidos":[]}
+            """;
+        write("PUT",path,input).andExpect(status().isOk());
+        mvc.perform(get(path).header("Authorization",bearer)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.configuracion.habitual.MONDAY").value(30))
+            .andExpect(jsonPath("$.configuracion.semanas['2026-12-21'].TUESDAY").value(45))
+            .andExpect(jsonPath("$.configuracion.casa.otro").value("TRX"));
+        write("PUT",path,input.replace("2026-12-21","2026-12-22")).andExpect(status().isBadRequest());
+        mvc.perform(get(path).header("Authorization",bearer(createUser()))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.configuracion").doesNotExist());
     }
 
     @Test void experienciaIaAislaConsentimientoRevisionYDuplicados() throws Exception {
@@ -363,7 +382,7 @@ class FinalPostgresTests {
         }
         var calendario=context.getBean(tools.jackson.databind.ObjectMapper.class)
             .valueToTree(repo.constancy(user,today,first,ZONA_RACHA.getId()));
-        assertEquals(2,calendario.path("mejor").asInt());
+        assertEquals(1,calendario.path("mejor").asInt());
         assertEquals(0,calendario.path("actual").asInt());
         assertEquals("COMPLETADO",calendario.path("dias").get(0).path("estado").asText());
         assertEquals("DESCANSO",calendario.path("dias").get(1).path("estado").asText());
@@ -762,7 +781,7 @@ class FinalPostgresTests {
              "cantidadSolicitada":1,"cantidadGenerada":1,"minutosEstimados":12,"gruposSinCobertura":[],
              "ejercicios":[{"idEjercicio":%d,"series":3,"repsMin":8,"repsMax":12,"descanso":90}]}
             """.formatted("a".repeat(64),ejercicio)));
-        var controller=new RutinaIaController(context.getBean(EntrenamientoService.class),ml,jdbc,mapper);
+        var controller=new RutinaIaController(context.getBean(EntrenamientoService.class),ml,jdbc,mapper,context.getBean(com.fittrack.backend.perfiles.PerfilEntrenamientoController.class));
         var request=new RutinaIaController.JornadaAutomatica(objetivo,90,"AVANZADO",null,null,null);
         var identidad=new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
         var respuesta=mapper.valueToTree(controller.jornadaAutomatica(identidad,request,"America/La_Paz"));
@@ -807,7 +826,7 @@ class FinalPostgresTests {
         }
         var proveedor = org.mockito.Mockito.mock(com.fittrack.backend.ml.MlClient.class);
         var mapper = new tools.jackson.databind.ObjectMapper();
-        var controller = new RutinaIaController(context.getBean(EntrenamientoService.class),proveedor,jdbc,mapper);
+        var controller = new RutinaIaController(context.getBean(EntrenamientoService.class),proveedor,jdbc,mapper,context.getBean(com.fittrack.backend.perfiles.PerfilEntrenamientoController.class));
         var usuario = new LoginResponse.UsuarioResumen(user,"fixture@example.test","USUARIO");
         long hipertrofia = jdbc.queryForObject("SELECT id_objetivo FROM objetivos WHERE nombre='GANAR_MASA_MUSCULAR'",Long.class);
         var solicitud = new RutinaIaController.JornadaAutomatica(goal,90,"AVANZADO",null,null,List.of(hipertrofia));

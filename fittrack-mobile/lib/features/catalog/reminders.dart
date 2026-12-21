@@ -127,6 +127,7 @@ class ReminderScheduler {
           .onError((_, _) => null),
       training.plan().onError((_, _) => <String, dynamic>{}),
       training.routines().onError((_, _) => <Json>[]),
+      profile.trainingProfile().onError((_, _) => <String, dynamic>{}),
     ).wait;
     if (!isCurrent()) return;
     final name = data.$1?.trim();
@@ -134,6 +135,27 @@ class ReminderScheduler {
       for (final routine in data.$3)
         routine['id']: (routine['musculos'] as String?)?.trim(),
     };
+    final preferences = data.$4['configuracion'] as Json?;
+    final now = DateTime.now();
+    final monday = now
+        .subtract(Duration(days: now.weekday - 1))
+        .toIso8601String()
+        .substring(0, 10);
+    final availability = preferences == null
+        ? null
+        : preferences['flexible'] == true
+        ? ((preferences['semanas'] as Json)[monday] as Json? ??
+              <String, dynamic>{})
+        : preferences['habitual'] as Json;
+    const weekdays = [
+      'MONDAY',
+      'TUESDAY',
+      'WEDNESDAY',
+      'THURSDAY',
+      'FRIDAY',
+      'SATURDAY',
+      'SUNDAY',
+    ];
     final bodies = <String, String>{};
     for (final day in (data.$2['dias'] as List? ?? []).whereType<Json>()) {
       if (day['dia'] is! String) continue;
@@ -141,8 +163,14 @@ class ReminderScheduler {
       if (weekday == 0) continue;
       bodies['$weekday'] = reminderBody(
         strings,
-        rest: day['descanso'] == true,
-        planned: day['idRutina'] != null,
+        rest:
+            day['descanso'] == true ||
+            (availability != null &&
+                !availability.containsKey(weekdays[weekday - 1])),
+        planned:
+            day['idRutina'] != null &&
+            (availability == null ||
+                availability.containsKey(weekdays[weekday - 1])),
         muscles: muscles[day['idRutina']],
       );
     }

@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppLayout from '../layouts/AppLayout.vue'
+import TrainingProfileForm from '../components/TrainingProfileForm.vue'
 import ProfilePhoto from '../components/ProfilePhoto.vue'
 import { ApiError } from '../api/client'
 import { getGoals, localDate, profileErrors, profileGenders } from '../api/profile'
@@ -70,6 +71,7 @@ onUnmounted(() => { alive = false })
     <section class="flow-panel">
       <ProfilePhoto :initials="(store.profile?.nombre || 'FT').slice(0, 2).toUpperCase()" editable />
     </section>
+    <TrainingProfileForm v-if="ready" />
     <p v-if="loadError" class="error" role="alert">
       {{ t('profile.loadError') }} <button class="text-button" @click="load">
         {{ t('profile.retry') }}
@@ -142,8 +144,8 @@ onUnmounted(() => { alive = false })
               {{ t('profile.goalsHelp') }}
             </p>
             <div id="profile-idsObjetivos" class="goal-choices" role="group" tabindex="-1" aria-labelledby="goals-label" :aria-invalid="!!errors.idsObjetivos" :aria-describedby="errors.idsObjetivos ? 'goals-help error-idsObjetivos' : 'goals-help'">
-              <label v-for="goal in goals" :key="goal.idObjetivo" class="goal-choice" :class="{ selected: form.idsObjetivos.includes(goal.idObjetivo) }">
-                <input v-model="form.idsObjetivos" type="checkbox" :value="goal.idObjetivo">
+              <label v-for="goal in goals" :key="goal.idObjetivo" class="goal-choice" :class="{ selected: form.idsObjetivos[0] === goal.idObjetivo }">
+                <input type="radio" name="primary-goal" :checked="form.idsObjetivos[0] === goal.idObjetivo" @change="form.idsObjetivos = [goal.idObjetivo]">
                 <span>{{ goalName(goal) }}</span>
               </label>
             </div>

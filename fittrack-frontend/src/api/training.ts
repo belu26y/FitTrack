@@ -35,7 +35,7 @@ export interface ProgressComparison {
 export interface Progress { comparaciones?: ProgressComparison[]; completados: number; segundos: number; volumen: number; semana: number; mes: number; historial: History[]; evolucion: { fecha: string; volumen: number }[]; frecuencia?: { fecha: string; sesiones: number }[]; distribucion?: { codigo: string; nombre: string; realizados: number }[]; ejercicios?: { id: number; nombre: string; nombreEn?: string }[] }
 export type DashboardPeriod = 'DIA' | 'SEMANA' | 'MES' | 'HISTORICO'
 export type DashboardSession = Pick<History, 'id' | 'fecha' | 'nombre' | 'duracion' | 'estado'>
-export interface DashboardExercise { id: number; nombre: string; nombreEn?: string; codigosGrupos?: string | null; mejorCarga?: number | null }
+export interface DashboardExercise { id: number; nombre: string; nombreEn?: string; codigosGrupos?: string | null; mejorCarga?: number | null; realizados?: number }
 export type DashboardSignal = ProgressComparison['ejercicios'][number] & { sesion?: number; fecha?: string }
 export interface ProgressDashboard {
   hoy: string
@@ -49,6 +49,7 @@ export interface ProgressDashboard {
   actividad?: { fecha: string; sesiones: number; dias: number }[]
   frecuencia?: { fecha: string; sesiones: number }[]
   ejercicios?: DashboardExercise[]
+  actividadMuscular?: { codigo: string; mes: string; ultima: string; sesiones: number; series: number; repeticiones: number | null }[]
   evolucionMuscular?: { codigo: string; fecha: string; realizados: number; carga?: number | null; volumen: number | null }[]
   comparacion?: Omit<ProgressComparison, 'tipo'>
   historial?: History[]
@@ -141,6 +142,7 @@ export interface PhysicalEvaluation {
   reglasDosificacion: string[]
 }
 export interface AutomaticIaProposal extends IaProposal {
+  perfilAplicado?: { minutos: number; lugar: string; evitados: number }
   explicacionesEjercicios?: Record<number, string[]>
   evaluacionFisica?: PhysicalEvaluation
   ajustesEstatura?: Record<number, { es: string; en: string }>
@@ -161,7 +163,7 @@ export interface YesterdayNotice {
 }
 export const getYesterdayNotices = (groups: number[]) =>
   api<YesterdayNotice[]>(`rutinas/propuestas-ia/avisos-ayer?${zone()}&grupos=${groups.join(',')}`)
-export const generateIa = (input: { objetivo: number; minutos: number; nivel: string; grupos?: number[]; sesionesReconocidas?: number[] }) =>
+export const generateIa = (input: { objetivo: number; minutos: number; nivel: string; lugar?: string; energia?: string; grupos?: number[]; sesionesReconocidas?: number[] }) =>
   api<AutomaticIaProposal>(`rutinas/propuestas-ia/jornada-automatica?${zone()}`, 'POST', input)
 export const saveIa = (id: number, routine: Routine) => api<Routine>(`rutinas/propuestas-ia/${id}/guardar`, 'POST', routine)
 export const discardIa = (id: number) => api<void>(`rutinas/propuestas-ia/${id}/descartar`, 'POST')

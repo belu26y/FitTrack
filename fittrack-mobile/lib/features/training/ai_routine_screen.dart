@@ -32,6 +32,21 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
   int preparation = 0;
   int? error;
   int minutes = 45;
+  String? habitualPlace, place, energy;
+  bool profilePending = false;
+
+  String text(String es, String en) =>
+      Localizations.localeOf(context).languageCode == 'en' ? en : es;
+
+  Future<Json?> optionalTrainingProfile() async {
+    try {
+      return await ProfileRepository(widget.repository.session)
+          .trainingProfile();
+    } on ApiFailure {
+      return null;
+    }
+  }
+
   String? requestedLevel;
 
   @override
@@ -48,13 +63,38 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       ready = false;
     });
     try {
-      final (context, metadata, activeGoals) = await (
+      final (context, metadata, activeGoals, advancedProfile) = await (
         widget.repository.aiContext(),
         widget.repository.object('ejercicios/metadata'),
         ProfileRepository(widget.repository.session).goals(),
+        optionalTrainingProfile(),
       ).wait;
       if (!mounted) return;
       profile = context;
+      profilePending = advancedProfile?['pendiente'] == true;
+      final trainingProfile = advancedProfile?['configuracion'] as Json?;
+      if (trainingProfile != null) {
+        habitualPlace = trainingProfile['lugar'] as String?;
+        place = habitualPlace == 'AMBOS' ? null : habitualPlace;
+        final today = DateTime.now();
+        final monday = today
+            .subtract(Duration(days: today.weekday - 1))
+            .toIso8601String()
+            .substring(0, 10);
+        const days = [
+          'MONDAY',
+          'TUESDAY',
+          'WEDNESDAY',
+          'THURSDAY',
+          'FRIDAY',
+          'SATURDAY',
+          'SUNDAY',
+        ];
+        final schedule = trainingProfile['flexible'] == true
+            ? (trainingProfile['semanas'] as Json)[monday] as Json?
+            : trainingProfile['habitual'] as Json?;
+        minutes = schedule?[days[today.weekday - 1]] as int? ?? minutes;
+      }
       catalog = (metadata['grupos'] as List).cast<Json>();
       objectives = [
         for (final goal in activeGoals) {'id': goal.id, 'nombre': goal.name},
@@ -67,11 +107,20 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
           .map((g) => g['idObjetivo'] as int)
           .where((id) => objectives.any((g) => g['id'] == id))
           .firstOrNull;
-      blocked = missingProfile.isNotEmpty || context['experiencia'] == null;
+      blocked =
+          profilePending ||
+          missingProfile.isNotEmpty ||
+          context['experiencia'] == null;
       if (!blocked) unawaited(prepare());
     } on ParallelWaitError catch (failure) {
-      final errors = failure.errors as (AsyncError?, AsyncError?, AsyncError?);
-      final cause = errors.$1?.error ?? errors.$2?.error ?? errors.$3?.error;
+      final errors =
+          failure.errors
+              as (AsyncError?, AsyncError?, AsyncError?, AsyncError?);
+      final cause =
+          errors.$1?.error ??
+          errors.$2?.error ??
+          errors.$3?.error ??
+          errors.$4?.error;
       blocked = cause is ApiFailure && cause.status == 409;
       error = blocked ? null : 0;
     } catch (_) {
@@ -235,6 +284,8 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
       minutes,
       requestedLevel ?? profile!['experiencia'] as String,
       acknowledged,
+      place: place,
+      energy: energy,
     );
     final days = value['dias'];
     if (days is! List || days.isEmpty || days.first is! Json)
@@ -351,6 +402,7 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       DropdownButtonFormField<String>(
+                        key: const ValueKey("ia-level"),
                         initialValue:
                             requestedLevel ??
                             profile?['experiencia'] as String?,
@@ -413,7 +465,17 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                         initialValue: minutes,
                         decoration: InputDecoration(labelText: s.iaDuration),
                         items: [
-                          for (final option in [30, 45, 60, 75, 90, 120])
+                          for (final option in {
+                            20,
+                            30,
+                            45,
+                            60,
+                            75,
+                            90,
+                            120,
+                            180,
+                            minutes,
+                          }.toList()..sort())
                             DropdownMenuItem(
                               value: option,
                               child: Text('$option min'),
@@ -423,9 +485,70 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                             ? null
                             : (value) => setState(() => minutes = value!),
                       ),
+                      if (habitualPlace != null)
+                        DropdownButtonFormField<String>(
+                          initialValue: place,
+                          decoration: InputDecoration(
+                            labelText: text(
+                              'Lugar de esta sesión',
+                              'Location for this session',
+                            ),
+                          ),
+                          items: [
+                            if (habitualPlace != 'GIMNASIO')
+                              DropdownMenuItem(
+                                value: 'CASA',
+                                child: Text(text('Casa', 'Home')),
+                              ),
+                            if (habitualPlace != 'CASA')
+                              DropdownMenuItem(
+                                value: 'GIMNASIO',
+                                child: Text(text('Gimnasio', 'Gym')),
+                              ),
+                          ],
+                          onChanged: busy
+                              ? null
+                              : (value) => setState(() => place = value),
+                        ),
+                      DropdownButtonFormField<String>(
+                        initialValue: energy,
+                        decoration: InputDecoration(
+                          labelText: text(
+                            'Energía de hoy (opcional)',
+                            'Energy today (optional)',
+                          ),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: '',
+                            child: Text(text('Sin respuesta', 'No answer')),
+                          ),
+                          DropdownMenuItem(
+                            value: 'CON_ENERGIA',
+                            child: Text(text('Con energía', 'Energized')),
+                          ),
+                          DropdownMenuItem(
+                            value: 'NORMAL',
+                            child: Text(text('Normal', 'Normal')),
+                          ),
+                          DropdownMenuItem(
+                            value: 'MENOS_ENERGIA',
+                            child: Text(text('Menos energía', 'Lower energy')),
+                          ),
+                        ],
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(
+                                () => energy = value == '' ? null : value,
+                              ),
+                      ),
                       const SizedBox(height: 12),
                       FilledButton(
-                        onPressed: busy || !ready || goal == null
+                        onPressed:
+                            busy ||
+                                !ready ||
+                                goal == null ||
+                                (habitualPlace != null && place == null)
                             ? null
                             : generate,
                         child: Text(busy ? s.iaGenerating : s.iaGenerate),
@@ -447,7 +570,21 @@ class _AiRoutineScreenState extends State<AiRoutineScreen> {
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                       Text(routine['nombre'] as String),
-                      Text(s.iaEstimated(result['minutosEstimados'], minutes)),
+                      Text(
+                        s.iaEstimated(
+                          result['minutosEstimados'],
+                          (result['perfilAplicado'] as Json?)?['minutos']
+                                  as int? ??
+                              minutes,
+                        ),
+                      ),
+                      if (result['perfilAplicado'] != null)
+                        Text(
+                          text(
+                            'Usamos el tiempo y el equipamiento del lugar elegido.',
+                            'We used the available time and equipment at your selected location.',
+                          ),
+                        ),
                       for (final exercise
                           in (routine['ejercicios'] as List).cast<Json>())
                         FittrackPanel(

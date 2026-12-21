@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-defineProps<{ activity: { codigo: string; realizados: number }[] }>()
+defineProps<{ activity: { codigo: string; realizados: number }[]; compact?: boolean }>()
 const selected = defineModel<string>({ required: true })
 const { t } = useI18n()
 const silhouette = 'M60 9a10 13 0 1 0 0 26a10 13 0 1 0 0-26 M54 34l-1 7l-17 5l-9 12l-6 41l-9 28l7 3l15-26l7-27l2 27l-4 22l5 40l-1 37l-5 12h16l4-48l2-31l2 31l4 48h16l-5-12l-1-37l5-40l-4-22l2-27l7 27l15 26l7-3l-9-28l-6-41l-9-12l-17-5l-1-7z'
@@ -32,17 +32,17 @@ function toggle(code: string) { selected.value = selected.value === code ? '' : 
       <figcaption>{{ t('analysisHub.' + side) }}</figcaption>
       <svg viewBox="0 0 120 222" :aria-label="t('analysisHub.' + side)">
         <path :d="silhouette" class="body" />
-        <g v-for="[code, shape] in regions" :key="code" role="button" tabindex="0"
+        <g v-for="[code, shape] in regions" :key="code" role="button" :tabindex="!compact || activity.some(item => item.codigo === code) ? 0 : -1"
            :aria-label="t('ex.options.' + code)" :aria-pressed="selected === code"
            :class="{ active: selected === code, trained: activity.some(item => item.codigo === code && item.realizados > 0) }"
-           @click="toggle(code)" @keydown.enter.prevent="toggle(code)" @keydown.space.prevent="toggle(code)">
+           @click="(!compact || activity.some(item => item.codigo === code)) && toggle(code)" @keydown.enter.prevent="toggle(code)" @keydown.space.prevent="toggle(code)">
           <title>{{ t('ex.options.' + code) }}</title>
           <path :d="shape" /><path :d="shape" transform="translate(120 0) scale(-1 1)" />
         </g>
       </svg>
     </figure>
   </div>
-  <div class="groups" role="group" :aria-label="t('analysisHub.map')">
+  <div v-if="!compact" class="groups" role="group" :aria-label="t('analysisHub.map')">
     <button type="button" :class="selected ? 'secondary' : 'primary'" :aria-pressed="!selected" @click="selected = ''">{{ t('analysisHub.allGroups') }}</button>
     <button v-for="code in groups" :key="code" type="button" :class="selected === code ? 'primary' : 'secondary'"
       :aria-pressed="selected === code" @click="toggle(code)">{{ t('ex.options.' + code) }}</button>

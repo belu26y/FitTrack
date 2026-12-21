@@ -8,6 +8,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../auth/auth_repository.dart';
 import 'profile_repository.dart';
 import 'profile_view_model.dart';
+import 'training_profile_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen(
@@ -534,13 +535,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             for (final goal in goals!)
                               FilterChip(
                                 label: Text(goalName(s, goal)),
-                                selected: selected.contains(goal.id),
+                                selected: selected.firstOrNull == goal.id,
                                 onSelected: saving
                                     ? null
                                     : (checked) {
                                         setState(() {
                                           if (checked) {
-                                            selected.add(goal.id);
+                                            selected
+                                              ..clear()
+                                              ..add(goal.id);
                                           } else {
                                             selected.remove(goal.id);
                                           }
@@ -569,6 +572,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     requiredError: s.profileRequired,
                   ),
                 ]),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          TrainingProfileScreen(widget.model.repository),
+                    ),
+                  ),
+                  child: Text(
+                    Localizations.localeOf(context).languageCode == 'en'
+                        ? 'Training profile'
+                        : 'Perfil de entrenamiento',
+                  ),
+                ),
                 const SizedBox(height: 16),
                 if (saveError != null)
                   Semantics(

@@ -10,14 +10,17 @@ import static com.fittrack.backend.entrenamiento.EntrenamientoDto.*;
 @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
 public class EntrenamientoService {
     private final EntrenamientoRepository repository;
+    private final com.fittrack.backend.perfiles.PerfilEntrenamientoController preferencias;
     private final com.fittrack.backend.perfiles.PerfilService perfiles;
     public record ContextoIa(java.util.List<com.fittrack.backend.perfiles.ObjetivoResponse> objetivos,String experiencia,Integer disponibilidad,boolean disponible,boolean orientativa,List<String> faltantes) {}
     private final org.springframework.context.ApplicationEventPublisher eventos;
     public EntrenamientoService(EntrenamientoRepository repository,com.fittrack.backend.perfiles.PerfilService perfiles,
-                                org.springframework.context.ApplicationEventPublisher eventos) {
+                                org.springframework.context.ApplicationEventPublisher eventos,
+                                com.fittrack.backend.perfiles.PerfilEntrenamientoController preferencias) {
         this.repository=repository;
         this.perfiles=perfiles;
         this.eventos=eventos;
+        this.preferencias=preferencias;
     }
     LocalDate date(String zone) {
         try { return LocalDate.now(ZoneId.of(zone)); }
@@ -45,7 +48,21 @@ public class EntrenamientoService {
         var today = date(zone);
         var start = (month == null ? today : month).withDayOfMonth(1);
         if (start.isAfter(today) || start.isBefore(LocalDate.of(1900,1,1))) throw EntrenamientoRepository.invalid();
-        return repository.constancy(u,today,start,zone);
+        var calendario=repository.constancy(u,today,start,zone);
+        var perfil=preferencias.buscar(u);
+        if(perfil!=null && calendario.get("dias") instanceof List<?> dias) {
+            for(var valor:dias) {
+                if(!(valor instanceof Map<?,?> fila) || !"INCUMPLIDO".equals(fila.get("estado"))) continue;
+                var fecha=LocalDate.parse(fila.get("fecha").toString());
+                if(!perfil.dias(fecha).containsKey(fecha.getDayOfWeek())) {
+                    @SuppressWarnings("unchecked") var dia=(Map<String,Object>)fila;
+                    dia.put("estado",perfil.flexible()?"SIN_REGISTRO":"DESCANSO");
+                    dia.put("rutina",null);
+                    dia.put("gruposProgramados",null);
+                }
+            }
+        }
+        return calendario;
     }
     @Transactional public Map<String,Object> start(long u,String zone,String idioma) {
         if(!Set.of("es","en").contains(idioma)) throw EntrenamientoRepository.invalid();
@@ -75,7 +92,11 @@ public class EntrenamientoService {
                 ContextoFisicoJornada.faltantesPerfil(p,date("America/La_Paz")));
     }
     List<EntrenamientoRepository.AvisoAyer> avisosAyer(long usuario,String zona,List<Long> grupos) {
-        return repository.avisosAyer(usuario,date(zona).minusDays(1),grupos);
+        var ayer=date(zona).minusDays(1);
+        var perfil=preferencias.buscar(usuario);
+        var avisos=repository.avisosAyer(usuario,ayer,grupos);
+        if(perfil==null || perfil.dias(ayer).containsKey(ayer.getDayOfWeek())) return avisos;
+        return avisos.stream().filter(aviso->!"PROGRAMADO".equals(aviso.estado())).toList();
     }
     public PersonalizacionJornada.Contexto contextoAutomatico(
             com.fittrack.backend.usuarios.LoginResponse.UsuarioResumen usuario, String zona) {

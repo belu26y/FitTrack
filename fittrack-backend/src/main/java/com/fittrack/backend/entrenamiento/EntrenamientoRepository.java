@@ -205,12 +205,17 @@ public class EntrenamientoRepository {
     }
     Map<String,Object> constancy(long user, LocalDate today, LocalDate month, String zone) {
         var first = db.queryForObject(
-            "SELECT (fecha_creacion AT TIME ZONE ?)::date FROM usuarios WHERE id_usuario=?",
+            """
+            SELECT least((u.fecha_creacion AT TIME ZONE ?)::date,
+                (SELECT min(s.fecha_entrenamiento) FROM sesiones_entrenamiento s WHERE s.id_usuario=u.id_usuario AND s.estado='COMPLETADO'))
+            FROM usuarios u WHERE u.id_usuario=?
+            """,
             LocalDate.class, zone, user);
         var days = db.queryForList("""
             SELECT d.fecha::date::text AS fecha,
                 CASE WHEN d.fecha::date>? THEN 'FUTURO'
                      WHEN s.estado='COMPLETADO' THEN 'COMPLETADO'
+                     WHEN s.estado IN ('EN_PROGRESO','PENDIENTE_COMPLETAR') THEN 'PENDIENTE'
                      WHEN p.es_descanso THEN 'DESCANSO'
                      WHEN d.fecha::date=? AND (p.id_rutina IS NOT NULL OR s.id_sesion IS NOT NULL) THEN 'PENDIENTE'
                      WHEN p.id_rutina IS NOT NULL THEN 'INCUMPLIDO'
@@ -243,35 +248,20 @@ public class EntrenamientoRepository {
             ) s ON true
             ORDER BY fecha
             """, today,today,today,zone,today,zone,month,month.plusMonths(1).minusDays(1),user,first,user,user);
-        int best = db.queryForObject("""
-            WITH finalizados AS (
-                SELECT DISTINCT fecha_entrenamiento AS fecha
-                FROM sesiones_entrenamiento
-                WHERE id_usuario=? AND estado='COMPLETADO' AND finalizado_en IS NOT NULL
-                  AND zona_entrenamiento IS NOT NULL AND fecha_entrenamiento<=?
-                  AND (finalizado_en AT TIME ZONE zona_entrenamiento)::date=fecha_entrenamiento
-            ), actividad AS (
-                SELECT d.fecha::date AS fecha, f.fecha IS NOT NULL AS entreno,
-                    f.fecha IS NULL AND NOT COALESCE((
-                        SELECT pd.es_descanso FROM planes_entrenamiento p JOIN plan_dias pd USING(id_plan)
-                        WHERE p.id_usuario=? AND p.fecha_inicio<=d.fecha
-                          AND (p.fecha_fin IS NULL OR p.fecha_fin>d.fecha)
-                          AND pd.dia_semana=(ARRAY['LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO','DOMINGO'])
-                              [EXTRACT(ISODOW FROM d.fecha)::int]
-                        ORDER BY p.fecha_inicio DESC,p.id_plan DESC LIMIT 1
-                    ), false) AS corte
-                FROM generate_series((SELECT min(fecha) FROM finalizados),CAST(? AS date),interval '1 day') d(fecha)
-                LEFT JOIN finalizados f ON f.fecha=d.fecha::date
-            ), rachas AS (
-                SELECT entreno,count(*) FILTER (WHERE corte) OVER (ORDER BY fecha) AS grupo
-                FROM actividad
+        var rachas = db.queryForMap("""
+            WITH fechas AS (
+                SELECT DISTINCT fecha_entrenamiento AS fecha FROM sesiones_entrenamiento
+                WHERE id_usuario=? AND estado='COMPLETADO' AND fecha_entrenamiento<=?
+            ), islas AS (
+                SELECT fecha, fecha-row_number() OVER (ORDER BY fecha)::int AS inicio FROM fechas
+            ), tramos AS (
+                SELECT count(*) AS dias,max(fecha) AS fin FROM islas GROUP BY inicio
             )
-            SELECT COALESCE(max(total),0) FROM (
-                SELECT count(*) FILTER (WHERE entreno) AS total FROM rachas GROUP BY grupo
-            ) totales
-            """,Integer.class,user,today,user,today);
+            SELECT coalesce(max(dias),0) AS mejor,
+                   coalesce(max(dias) FILTER (WHERE fin>=?),0) AS actual FROM tramos
+            """,user,today,today.minusDays(1));
         return Map.of("hoy",today.toString(),"desde",first.toString(),
-            "actual",streak(user,today),"mejor",best,"dias",days);
+            "actual",rachas.get("actual"),"mejor",rachas.get("mejor"),"dias",days);
     }
     List<Map<String,Object>> personalRecords(long user) {
         // Volumen comparable por sesión y ejercicio: suma de kg normalizados × repeticiones.
@@ -706,7 +696,7 @@ public class EntrenamientoRepository {
     }
 
     private static final String SESIONES_DASHBOARD = """
-        SELECT id_sesion, fecha_entrenamiento, hora_inicio, nombre_rutina_snapshot, duracion_segundos
+        SELECT id_sesion, fecha_entrenamiento, hora_inicio, hora_fin, nombre_rutina_snapshot, duracion_segundos
         FROM sesiones_entrenamiento
         WHERE id_usuario=? AND estado='COMPLETADO' AND fecha_entrenamiento BETWEEN ? AND ?
         """;
@@ -771,6 +761,7 @@ public class EntrenamientoRepository {
         datos.put("ejercicios", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
             )
             SELECT ex.id_ejercicio AS id, ex.nombre, ex.nombre_en AS "nombreEn",
+                count(DISTINCT e.id_sesion_ejercicio) AS realizados,
                 max(t.carga_kg_normalizada) FILTER (WHERE t.carga_kg_normalizada>0) AS "mejorCarga",
                 (SELECT string_agg(g.codigo, ',' ORDER BY g.codigo) FROM ejercicios_musculos m JOIN grupos_musculares g USING(id_grupo_muscular)
                       WHERE m.id_ejercicio=ex.id_ejercicio AND m.tipo_participacion='PRINCIPAL') AS "codigosGrupos"
@@ -814,6 +805,24 @@ public class EntrenamientoRepository {
                 ) SELECT date_trunc('week',fecha_entrenamiento::timestamp)::date::text AS fecha,count(*) AS sesiones
                 FROM sesiones GROUP BY 1 ORDER BY 1
                 """, usuario, rango.inicio().minusWeeks(11), rango.fin()));
+        }
+        if (alcance == EntrenamientoService.AlcanceProgreso.HISTORICO) {
+            datos.put("actividadMuscular", db.queryForList("WITH sesiones AS ("+SESIONES_DASHBOARD+"""
+                ), por_ejercicio AS (
+                  SELECT s.id_sesion, s.fecha_entrenamiento, e.id_ejercicio_realizado,
+                         count(DISTINCT t.id_serie) AS series, sum(t.repeticiones) AS repeticiones
+                  FROM sesiones s JOIN sesion_ejercicios e USING(id_sesion)
+                  JOIN serie_tramos t USING(id_sesion_ejercicio)
+                  GROUP BY s.id_sesion,s.fecha_entrenamiento,e.id_ejercicio_realizado
+                )
+                SELECT g.codigo, date_trunc('month',e.fecha_entrenamiento::timestamp)::date::text AS mes,
+                       max(e.fecha_entrenamiento)::text AS ultima, count(DISTINCT e.id_sesion) AS sesiones,
+                       sum(e.series) AS series, sum(e.repeticiones) AS repeticiones
+                FROM por_ejercicio e JOIN ejercicios_musculos m
+                  ON m.id_ejercicio=e.id_ejercicio_realizado AND m.tipo_participacion='PRINCIPAL'
+                JOIN grupos_musculares g USING(id_grupo_muscular)
+                GROUP BY g.codigo,mes ORDER BY mes,g.codigo
+                """, args));
         }
         if (alcance == EntrenamientoService.AlcanceProgreso.HISTORICO) datos.put("historial", historialProgreso(usuario, null));
         if (alcance == EntrenamientoService.AlcanceProgreso.HISTORICO) datos.put("pesoCorporal", db.queryForList("""
@@ -867,7 +876,7 @@ public class EntrenamientoRepository {
                   SELECT 1 FROM sesion_ejercicios e JOIN series_entrenamiento t USING(id_sesion_ejercicio)
                   WHERE e.id_sesion=s.id_sesion AND e.id_ejercicio_realizado=?
               )
-              ORDER BY hora_inicio DESC,id_sesion DESC
+              ORDER BY fecha_entrenamiento DESC,coalesce(hora_fin,hora_inicio) DESC NULLS FIRST,id_sesion DESC
             """, args[0], args[1], args[2], ejercicio, ejercicio);
     }
 

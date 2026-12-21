@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent
 TAG = "FITTRACK_DEMO_DATASET2_V1"
 ORIGINAL_HASH = "db59d1130873ea2db71a6f2090075dddec05e36a6680b1336696e8288e528ca3"
 EXTENSION = "DEMO_SINTETICO_20261218"
+BACKFILL = "DEMO_SINTETICO_20261221"
+EXTENDED_HASH = "6c519be74775f51170c61e1aca8d4f10307ad9e9f2e4b1adf95d8fb4b41dcaad"
 ZONE = timezone(timedelta(hours=-4))
 GOALS = {"HIPERTROFIA":"GANAR_MASA_MUSCULAR", "FUERZA":"AUMENTAR_FUERZA",
          "RESISTENCIA_MUSCULAR":"MEJORAR_CONDICION"}
@@ -119,7 +121,7 @@ def existing_users(conn,data,check_source=True):
         actual=[r["descripcion"] for r in descriptions if r["descripcion"] and r["descripcion"].startswith(TAG+"|")]
         # El texto y el ciclo pueden editarse. Identificar el origen por paquete, usuario y fila fuente.
         origins=[tuple(s.split("|",4)[:4]) for s in actual]
-        expected={tuple(marker(user,r,fingerprint).split("|",4)[:4]) for r in user["tables"]["RUTINAS"] for fingerprint in (data["hash"], ORIGINAL_HASH)}
+        expected={tuple(marker(user,r,fingerprint).split("|",4)[:4]) for r in user["tables"]["RUTINAS"] for fingerprint in (data["hash"], ORIGINAL_HASH, EXTENDED_HASH)}
         require(row["nombre_usuario"] is not None and row["rol"]=="USUARIO" and
                 (row["nombre_usuario"]=="demo_"+user["id"].lower() or (check_source and bool(expected.intersection(origins)))),
                 f"Conflicto de propiedad demo: {user['id']}")
@@ -175,6 +177,7 @@ def insert_history(conn,user,data,exercises,uid,routines,names,planned):
             fecha_entrenamiento=validator.as_date(r["FECHA"]),duracion_segundos=r["DURACION_MIN"]*60 if r["DURACION_MIN"] is not None else None,
             estado=STATES[r["ESTADO"]],nombre_rutina_snapshot=r["RUTINA"],notas=f"{TAG}|{r['ID_SESION']}|{r['NOTA']}"),"id_sesion")
     source_sessions={r["ID_SESION"]:r for r in t["SESIONES"]}
+    series_rows=[]
     extras={r["ejecucion"] for r in data["audit"].additionals if r["usuario"]==user["id"]}
     for r in t["EJECUCIONES"]:
         eid=exercises[r["ID_EJERCICIO"]]
@@ -192,7 +195,12 @@ def insert_history(conn,user,data,exercises,uid,routines,names,planned):
             descanso_segundos=plan[1]["DESCANSO_SEG"] if plan else None,unidad_programada="KG",
             notas=f"{TAG}|{r['ID_SESION_EJERCICIO']}|DROPSET={r['DROPSET']}"),"id_sesion_ejercicio")
         for i,load,reps in slots:
-            insert(conn,"series_entrenamiento",dict(id_sesion_ejercicio=xid,numero_serie=i,carga=load,unidad_carga="KG",carga_kg_normalizada=load,repeticiones=reps),"id_serie")
+            series_rows.append((xid,i,load,load,reps))
+    with conn.cursor() as cursor:
+        cursor.executemany("""
+            INSERT INTO series_entrenamiento(id_sesion_ejercicio,numero_serie,carga,unidad_carga,carga_kg_normalizada,repeticiones)
+            VALUES (%s,%s,%s,'KG',%s,%s)
+            """,series_rows)
 
 
 def verify_initial(conn,data,existing,refs):
@@ -308,7 +316,7 @@ def remove(conn,data,existing):
     return dict(usuarios_eliminados=len(existing))
 
 
-def extend_history(conn, data, existing):
+def extend_history(conn, data, existing, backfill=False):
     require(len(existing) == 10, "Deben existir las diez cuentas demo originales")
     conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (TAG,))
     exercises = references(conn, data)[0]
@@ -319,14 +327,15 @@ def extend_history(conn, data, existing):
         conn.execute("SELECT id_usuario FROM usuarios WHERE id_usuario=%s FOR UPDATE", (uid,))
         rows = conn.execute("SELECT fecha_entrenamiento, notas FROM sesiones_entrenamiento WHERE id_usuario=%s", (uid,)).fetchall()
         source = user["tables"]
-        extension = [r for r in source["SESIONES"] if r["NOTA"] == EXTENSION]
+        extension = [r for r in source["SESIONES"] if r["NOTA"] == (BACKFILL if backfill else EXTENSION)]
         seen = {(r["notas"] or "").split("|")[1] for r in rows if (r["notas"] or "").startswith(TAG+"|")}
         missing = [r for r in extension if r["ID_SESION"] not in seen]
         occupied = {r["fecha_entrenamiento"] for r in rows}
         latest_original = max((r["fecha_entrenamiento"] for r in rows
                                if not (r["notas"] or "").endswith("|"+EXTENSION)), default=None)
         require(not missing or latest_original, f"Sin sesiones originales: {user['id']}")
-        pending = [r for r in missing if validator.as_date(r["FECHA"]) > latest_original]
+        pending = [r for r in missing if (validator.as_date(r["FECHA"]) not in occupied if backfill
+                                          else validator.as_date(r["FECHA"]) > latest_original)]
         require(all(validator.as_date(r["FECHA"]) not in occupied for r in pending),
                 f"Fecha de ampliación ocupada: {user['id']}")
         skipped = len(missing)-len(pending)
@@ -353,10 +362,49 @@ def extend_history(conn, data, existing):
     return results
 
 
+def seed_training_profiles(conn, data, existing):
+    """Configura solo las diez cuentas sintéticas identificadas y preserva ajustes previos."""
+    require(len(existing)==10, "Deben existir las diez cuentas demo originales")
+    equipment={r["codigo"]:r["id_equipamiento"] for r in conn.execute("SELECT id_equipamiento,codigo FROM equipamientos WHERE activo")}
+    muscle={r["codigo"]:r["id_grupo_muscular"] for r in conn.execute(
+        "SELECT id_grupo_muscular,codigo FROM grupos_musculares WHERE activo AND es_catalogo_sistema")}
+    names=("MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY","SUNDAY")
+    count=0
+    for user in data["users"]:
+        uid=user["id"]
+        rows=user["tables"]["SESIONES"]
+        dates=Counter(validator.as_date(r["FECHA"]).weekday() for r in rows if r["ESTADO"]=="COMPLETADA")
+        chosen=dates.most_common(user["profile"]["Frecuencia objetivo"])
+        number=int(uid[1:])
+        habitual={names[day]:(30,45,60,90)[(number+index)%4] for index,(day,_) in enumerate(chosen)}
+        muscles=Counter(r["GRUPO_PRINCIPAL"] for r in user["tables"]["EJECUCIONES"])
+        priorities=[muscle[code] for group,_ in muscles.most_common(3)
+                    if (code:="CORE" if group=="ABDOMINALES" else group) in muscle]
+        flexible=number in {4,5,8}
+        gym=[identity for code,identity in equipment.items() if code!="OTRO"]
+        home=[equipment[code] for code in ("CORPORAL","MANCUERNAS","BANDAS","BANCO") if code in equipment]
+        config=dict(antiguedad={"PRINCIPIANTE":"MENOS_6","INTERMEDIO":"DE_1_A_2","AVANZADO":"MAS_2"}[user["profile"]["Nivel"]],
+                    constancia="INTERMITENTE" if number in {4,8} else "RETOMANDO" if number==5 else "CONSTANTE",
+                    lugar="AMBOS" if number in {4,6,9} else "GIMNASIO",
+                    habitual=habitual,flexible=flexible,
+                    semanas={"2026-12-21":{} if number==5 else habitual} if flexible else {},
+                    casa=dict(ids=home,otro=""),gimnasio=dict(ids=gym,otro="Máquina Smith" if number==1 else ""),
+                    prioridades=priorities[:1] if number in {2,8} else [],
+                    modalidad="LIBRES" if number in {1,2,6} else "SIN_PREFERENCIA",
+                    variedad="VARIEDAD" if number in {4,9} else "EQUILIBRIO",
+                    organizacion="ESPECIFICO" if number in {2,8} else "AUTOMATICA",
+                    favoritos=[],evitar=[],desconocidos=[])
+        count+=conn.execute("""
+            INSERT INTO perfil_entrenamiento(id_usuario,configuracion) VALUES (%s,%s::jsonb)
+            ON CONFLICT (id_usuario) DO NOTHING
+            """,(existing[uid],json.dumps(config))).rowcount
+    return count
+
+
 def execute(conn,data,mode,secret=None):
     existing=existing_users(conn,data,check_source=mode!="remove")
-    if mode=="extend":
-        return extend_history(conn,data,existing)
+    if mode in ("extend","backfill"):
+        return extend_history(conn,data,existing,backfill=mode=="backfill")
     if mode=="remove":
         return remove(conn,data,existing)
     if existing:
@@ -377,10 +425,10 @@ def execute(conn,data,mode,secret=None):
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     modes=parser.add_mutually_exclusive_group(required=True)
-    for mode in ("dry-run","apply","verify","remove","extend"):
+    for mode in ("dry-run","apply","verify","remove","extend","backfill"):
         modes.add_argument("--"+mode,action="store_true")
     args=parser.parse_args(argv)
-    mode=next(m for m in ("dry-run","apply","verify","remove","extend") if getattr(args,m.replace("-","_")))
+    mode=next(m for m in ("dry-run","apply","verify","remove","extend","backfill") if getattr(args,m.replace("-","_")))
     try:
         data=load_dataset()
         with psycopg.connect(**connection_options(os.environ)) as conn:

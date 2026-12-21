@@ -11,6 +11,7 @@ import { ApiError } from '../api/client'
 import { useMlReadiness } from '../api/mlReadiness'
 import { discardIa, generateIa, getYesterdayNotices, routineValid, saveIa, type AutomaticIaProposal, type RoutineExercise, type PhysicalAttributeEvaluation, type YesterdayNotice } from '../api/training'
 import { getExercise, metadata, type Exercise, type Metadata } from '../api/exercises'
+import { availability, getTrainingProfile, type TrainingProfile } from '../api/trainingProfile'
 import { getGoals, getProfile, profileErrors } from '../api/profile'
 import { useAuthStore } from '../stores/auth'
 import { useToastStore } from '../stores/toast'
@@ -23,6 +24,9 @@ const options = ref<Metadata>(), proposal = ref<AutomaticIaProposal>()
 const loading = ref(true), error = ref(false)
 const busy = ref(false), actionError = ref(''), canRetry = ref(false)
 const objective = ref(0), duration = ref<number | string>(45), customMinutes = ref<number | string>(45)
+const trainingProfile = ref<TrainingProfile>()
+const trainingPlace = ref(''), energy = ref(''), profilePending = ref(false)
+const language = (es: string, en: string) => locale.value === 'en' ? en : es
 const levels = ['PRINCIPIANTE', 'INTERMEDIO', 'AVANZADO']
 const experience = ref('')
 const requestedGroups = ref<number[]>([])
@@ -102,8 +106,20 @@ function rememberDraft() {
 async function load() {
   loading.value = true; error.value = false
   try {
-    const [catalog, activeGoals, profile] = await Promise.all([metadata(), getGoals(), getProfile()])
+    const [catalog, activeGoals, profile, advanced] = await Promise.all([metadata(), getGoals(), getProfile(), getTrainingProfile().catch(() => undefined)])
     if (alive) {
+      profilePending.value = advanced?.pendiente === true
+      trainingProfile.value = advanced?.configuracion
+      const config = trainingProfile.value
+      if (config) {
+        trainingPlace.value = config.lugar === 'AMBOS' ? '' : config.lugar
+        const { day, days } = availability(config)
+        const planned = days[day]
+        if (planned != null) {
+          duration.value = [30, 45, 60, 90].includes(planned) ? planned : 'custom'
+          customMinutes.value = planned
+        }
+      }
       options.value = catalog
       goals.value = activeGoals
       const validation = profileErrors({ ...profile, nombre: profile.nombre ?? '', apellidos: profile.apellidos ?? '',
@@ -157,6 +173,7 @@ const generate = () => perform(async () => {
   }
   if (pendingNotice.value) return
   const generated = await generateIa({ objetivo: objective.value, minutos: minutes.value, nivel: experience.value,
+    ...(trainingPlace.value && { lugar: trainingPlace.value }), ...(energy.value && { energia: energy.value }),
     ...(requestedGroups.value.length ? { grupos: requestedGroups.value, sesionesReconocidas: acknowledgedSessions.value } : {}) })
   if (!alive) return
   originalReps.value = Object.fromEntries((generated.dias[0]?.ejercicios ?? []).map(e => [e.idEjercicio, e.repsMax]))
@@ -253,7 +270,11 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
           </button>
         </section>
 
-        <form v-if="!routine && options" class="ia-panel" :aria-busy="busy" @submit.prevent="generate">
+        <section v-if="profilePending" class="ia-panel">
+          <h2>{{ language('Completa tu perfil de entrenamiento', 'Complete your training profile') }}</h2>
+          <RouterLink to="/app/perfil">{{ language('Abrir perfil', 'Open profile') }}</RouterLink>
+        </section>
+        <form v-if="!routine && options && !profilePending" class="ia-panel" :aria-busy="busy" @submit.prevent="generate">
           <h2>{{ t('routineIa.preferences') }}</h2>
           <p>{{ t('round.iaOrientative') }}</p>
           <fieldset :disabled="busy">
@@ -276,6 +297,21 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
                   v-if="duration === 'custom'" id="ia-minutes" v-model.number="customMinutes" v-quantity type="text" inputmode="numeric"
                   min="20" max="180" step="1" required :aria-label="t('routineIa.customDuration')"
                 >
+              </label>
+              <label v-if="trainingProfile">{{ language('Lugar de esta sesión', 'Location for this session') }}
+                <select v-model="trainingPlace" required>
+                  <option value="">{{ t('profile.choose') }}</option>
+                  <option v-if="trainingProfile.lugar !== 'GIMNASIO'" value="CASA">{{ language('Casa', 'Home') }}</option>
+                  <option v-if="trainingProfile.lugar !== 'CASA'" value="GIMNASIO">{{ language('Gimnasio', 'Gym') }}</option>
+                </select>
+              </label>
+              <label>{{ language('Energía de hoy (opcional)', 'Energy today (optional)') }}
+                <select v-model="energy">
+                  <option value="">{{ language('Sin respuesta', 'No answer') }}</option>
+                  <option value="CON_ENERGIA">{{ language('Con energía', 'Energized') }}</option>
+                  <option value="NORMAL">{{ language('Normal', 'Normal') }}</option>
+                  <option value="MENOS_ENERGIA">{{ language('Menos energía', 'Lower energy') }}</option>
+                </select>
               </label>
               <label>{{ t('routineIa.level') }}
                 <select id="ia-level" v-model="experience" required>
@@ -328,6 +364,10 @@ onMounted(() => { void load(); prepareMl() }); onUnmounted(() => { alive = false
               </h2>
               <span class="ia-chip">{{ t(partial ? 'routineIa.partial' : 'routineIa.complete') }}</span>
             </header>
+            <p v-if="proposal?.perfilAplicado">
+              {{ language('Se usaron el tiempo y el equipamiento compatibles con el lugar seleccionado.', 'The routine used the available time and equipment for your selected location.') }}
+              <span v-if="proposal.perfilAplicado.evitados">{{ language('Se excluyeron los ejercicios que marcaste para evitar o que todavía no conoces.', 'Exercises you marked to avoid or have not learned were excluded.') }}</span>
+            </p>
             <p>{{ t('routineIa.estimated', { estimated, available: minutes }) }}</p>
           </section>
           <fieldset :disabled="busy">

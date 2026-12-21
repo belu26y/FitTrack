@@ -55,10 +55,10 @@ async function page(path: string, fetch = network(), authenticated = true) {
   await flushPromises()
   return { router, auth, fetch, store: useProfileStore(), view: wrapper }
 }
-async function fill(view: VueWrapper) {
+async function fill(view: VueWrapper, chooseGoal = true) {
   for (const field of ['nombre', 'apellidos', 'nombreUsuario', 'fechaNacimiento', 'estaturaCm', 'pesoKg', 'nivelExperiencia', 'disponibilidadSemanal'] as const)
     await view.get(`#profile-${field}`).setValue(String(input[field]))
-  await view.get('.goal-choice input').setValue(true)
+  if (chooseGoal) await view.get('.goal-choice input').setValue(true)
   await view.get('#profile-genero').setValue(input.genero!)
 }
 
@@ -115,16 +115,14 @@ it('populates existing complete profile and does not invite onboarding', async (
   await router.push('/app'); await flushPromises()
   expect(view.find('.profile-invitation').exists()).toBe(false)
 })
-it('selects and deselects several goals with visible checked states', async () => {
+it('selects one primary goal with a visible checked state', async () => {
   const { view, router, fetch } = await page('/app/perfil')
   await fill(view)
   const choices = view.findAll('.goal-choice input')
   await choices[1]!.setValue(true)
-  expect(view.findAll('.goal-choice.selected')).toHaveLength(2)
-  expect((choices[0]!.element as HTMLInputElement).checked).toBe(true)
-  expect((choices[1]!.element as HTMLInputElement).checked).toBe(true)
-  await choices[0]!.setValue(false)
   expect(view.findAll('.goal-choice.selected')).toHaveLength(1)
+  expect((choices[0]!.element as HTMLInputElement).checked).toBe(false)
+  expect((choices[1]!.element as HTMLInputElement).checked).toBe(true)
   await view.get('form').trigger('submit'); await flushPromises()
   const put = fetch.mock.calls.find(([, init]) => init?.method === 'PUT')!
   expect(JSON.parse(put[1]!.body as string).idsObjetivos).toEqual([2])
@@ -132,16 +130,16 @@ it('selects and deselects several goals with visible checked states', async () =
 })
 it('requires at least one goal and announces the error on the selection group', async () => {
   const { view, fetch } = await page('/app/perfil')
-  await fill(view); await view.get('.goal-choice input').setValue(false)
+  await fill(view, false)
   await view.get('form').trigger('submit'); await flushPromises()
   expect(view.get('#profile-idsObjetivos').attributes('aria-invalid')).toBe('true')
   expect(view.get('#error-idsObjetivos').text()).toBe('Selecciona al menos un objetivo.')
   expect(fetch.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false)
 })
-it('restores multiple saved goals and redirects after editing an existing profile', async () => {
+it('shows the primary saved goal and redirects after editing an existing profile', async () => {
   const existing = { ...complete, objetivos: [...complete.objetivos, { idObjetivo: 2, nombre: 'AUMENTAR_FUERZA' }] }
   const { view, router } = await page('/app/perfil', network(existing))
-  expect(view.findAll('.goal-choice.selected')).toHaveLength(2)
+  expect(view.findAll('.goal-choice.selected')).toHaveLength(1)
   await view.get('#profile-nombre').setValue('Ana María')
   await view.get('#profile-genero').setValue('HOMBRE')
   await view.get('form').trigger('submit'); await flushPromises()
@@ -266,7 +264,7 @@ it('clears success notifications when logging out', async () => {
 it('keeps profile personal and opens training and account options from Preferences', async () => {
   const { view, router } = await page('/app/perfil', network(complete))
   expect(view.find('.profile-form').exists()).toBe(true)
-  expect(view.find('details').exists()).toBe(false)
+  expect(view.find('.training-profile').exists()).toBe(true)
   expect(view.text()).not.toContain('Vincular cuenta de Google')
   await view.get('.preferences-trigger').trigger('click')
   const settings = view.get('.preferences-popover a[href="/app/preferencias"]')

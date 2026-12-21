@@ -127,6 +127,29 @@ class ProfileRepository {
   Future<Profile> save(Map<String, Object?> input) async =>
       Profile.fromJson(await _request('perfil/web', body: input) as Json);
 
+  Future<Json> trainingProfile({Json? input}) async =>
+      await _request('perfil/entrenamiento', body: input) as Json;
+
+  Future<Json> trainingCatalog() async =>
+      await _request('ejercicios/metadata') as Json;
+
+  Future<List<Json>> trainingExercises() async {
+    final rows = <Json>[];
+    var page = 0;
+    int total;
+    do {
+      final data = await _request(
+        'ejercicios',
+        query: {'tamano': '60', 'pagina': '${page++}', 'origen': 'SISTEMA'},
+      ) as Json;
+      final items = (data['contenido'] as List).cast<Json>();
+      if (items.isEmpty) break;
+      rows.addAll(items);
+      total = data['total'] as int;
+    } while (rows.length < total);
+    return rows;
+  }
+
   Future<Json> trainingPreferences({Json? input}) async =>
       await _request('perfil/web/entrenamiento', body: input) as Json;
 

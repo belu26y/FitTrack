@@ -30,14 +30,14 @@ class ValidationTests(unittest.TestCase):
                 row[rows[0].index(field)] = value
             rows[row_index] = tuple(row)
         with patch.object(audit, "workbook", return_value=(sheets, epoch)):
-            audit.user(path, date(2026, 12, 18), {"INTERMEDIO"}, {"HIPERTROFIA", "FUERZA"})
+            audit.user(path, date(2026, 12, 21), {"INTERMEDIO"}, {"HIPERTROFIA", "FUERZA"})
         return audit
 
     def test_real_user(self):
         audit = self.audit_user()
         self.assertEqual(audit.errors, [])
-        self.assertEqual(audit.stats["sesiones"], 107)
-        self.assertEqual(audit.stats["series"], 1523)
+        self.assertEqual(audit.stats["sesiones"], 125)
+        self.assertEqual(audit.stats["series"], 1766)
         self.assertEqual(audit.stats["adicionales"], 8)
         self.assertTrue(all(w.startswith("INFORMATIVA:") for w in audit.warnings))
 
@@ -67,7 +67,7 @@ class ValidationTests(unittest.TestCase):
     def test_mateo_preserves_two_completed_and_one_cancelled(self):
         audit = self.audit_user(user_index=1)
         self.assertEqual(audit.errors, [])
-        self.assertEqual(audit.stats["COMPLETADA"], 80)
+        self.assertEqual(audit.stats["COMPLETADA"], 93)
         self.assertEqual(audit.stats["CANCELADA"], 1)
         self.assertEqual(audit.users[0]["weekly"]["2026-10-26"], 2)
         self.assertTrue(all(w.startswith("INFORMATIVA:") for w in audit.warnings))
@@ -80,8 +80,8 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(audit.errors, [])
         self.assertTrue(all(w.startswith("INFORMATIVA:") for w in audit.warnings))
         self.assertEqual(len(audit.users), 10)
-        for key, expected in {"COMPLETADA": 661, "CANCELADA": 3, "mediciones": 53,
-                              "ejecuciones": 2902, "series": 9012, "adicionales": 49}.items():
+        for key, expected in {"COMPLETADA": 802, "CANCELADA": 3, "mediciones": 53,
+                              "ejecuciones": 3508, "series": 10830, "adicionales": 49}.items():
             self.assertEqual(audit.stats[key], expected)
         self.assertEqual(audit.unknown, set())
         self.assertEqual(audit.mismatches, set())
@@ -126,7 +126,7 @@ class ValidationTests(unittest.TestCase):
     def test_cancelled_and_future_sessions_fail(self):
         audit = self.audit_user("SESIONES", {"ESTADO": "CANCELADA"})
         self.assertTrue(any("CANCELADA contiene series" in error for error in audit.errors))
-        audit = self.audit_user("SESIONES", {"FECHA": date(2026, 12, 19)})
+        audit = self.audit_user("SESIONES", {"FECHA": date(2026, 12, 22)})
         self.assertTrue(any("posterior a fecha máxima" in error for error in audit.errors))
 
     def test_pattern_catalog(self):

@@ -374,7 +374,7 @@ void main() {
     expect(exercise['repsMax'], 12);
   });
 
-  testWidgets('Progreso: error de carga, historial y detalle con series', (
+  testWidgets('Progreso diario: error de carga y detalle con series', (
     tester,
   ) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -392,7 +392,7 @@ void main() {
             return reply(user);
           case '/api/v1/progreso/dashboard':
             final period = request.url.queryParameters['periodo'];
-            expect(period, anyOf('DIA', 'ULTIMO'));
+            expect(period, 'DIA');
             if (period == 'DIA' && ++attempts == 1) return reply({}, 503);
             return reply({
               'sesiones': [
@@ -489,14 +489,7 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text(s.periodInsufficient), findsNothing);
     expect(find.textContaining('10 KG'), findsOneWidget);
-    await tester.tap(find.text(s.history));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(ListTile, 'Rutina A'));
-    await tester.tap(find.widgetWithText(ListTile, 'Rutina A'));
-    await tester.pumpAndSettle();
-    expect(find.text(s.trainfinal_summaryTitle), findsOneWidget);
-    expect(find.text('Sentadilla'), findsOneWidget);
-    expect(find.textContaining('10 KG'), findsOneWidget);
+    expect(find.text(s.history), findsNothing);
   });
 
   test(
@@ -506,6 +499,7 @@ void main() {
       final repo = await repository(
         MockClient((request) async {
           final path = request.url.path;
+          if (path.endsWith('/perfil/entrenamiento')) return reply({});
           if (path.endsWith('/login')) return reply(session);
           if (path.endsWith('/me')) return reply(user);
           expect(request.headers['authorization'], 'Bearer test-access');
@@ -558,6 +552,7 @@ void main() {
     final repo = await repository(
       MockClient((request) async {
         final path = request.url.path;
+        if (path.endsWith('/perfil/entrenamiento')) return reply({});
         if (path.endsWith('/login')) return reply(session);
         if (path.endsWith('/me')) return reply(user);
         expect(request.headers['authorization'], 'Bearer test-access');
@@ -623,6 +618,7 @@ void main() {
       final repo = await repository(
         MockClient((request) async {
           final path = request.url.path;
+          if (path.endsWith('/perfil/entrenamiento')) return reply({});
           if (path.endsWith('/login')) return reply(session);
           if (path.endsWith('/me')) return reply(user);
           if (request.method != 'GET') writes.add(path);
@@ -736,7 +732,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(healthChecks, 2);
       expect(find.text(s.iaPreparing), findsNothing);
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byKey(const ValueKey('ia-level')));
       await tester.pumpAndSettle();
       await tester.tap(find.text(s.profilelevels_AVANZADO).last);
       await tester.pumpAndSettle();

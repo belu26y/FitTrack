@@ -60,14 +60,6 @@ class _ProgressScreenState extends State<ProgressScreen>
       children: [
         Text(s.progress, style: Theme.of(context).textTheme.headlineMedium),
         Text(s.progressIntro),
-        TextButton(
-          onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) => SessionHistoryScreen(widget.repository),
-            ),
-          ),
-          child: Text(s.history),
-        ),
         const SizedBox(height: 16),
         FutureBuilder(
           future: data,
